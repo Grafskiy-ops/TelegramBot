@@ -61,11 +61,30 @@ async def add_transaction(
 # ---- Статистика --------------------------------------------------------------
 
 
+def category_key(kind: TransactionKind, category: Category, title: str | None) -> str:
+    """Стабильный ключ строки статистики: «вид:категория:название».
+
+    Название различает строки только в «Другое» (как и в самой статистике).
+    По ключу категория исключается из статистики; ключи хранятся в FSM-данных.
+    """
+    return f"{kind.value}:{category.value}:{title or ''}"
+
+
+def transaction_key(item: Transaction) -> str:
+    title = item.custom_title if item.category is Category.OTHER else None
+    return category_key(item.kind, item.category, title)
+
+
 @dataclass(frozen=True, slots=True)
 class CategoryTotal:
+    kind: TransactionKind
     category: Category
     custom_title: str | None
     amount: Decimal
+
+    @property
+    def key(self) -> str:
+        return category_key(self.kind, self.category, self.custom_title)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,7 +102,9 @@ class PeriodStats:
     end: date  # последний день периода (включительно)
     income: KindSummary
     expense: KindSummary
-    operations_count: int
+    operations_count: int  # операции, попавшие в статистику (без исключённых)
+    excluded: tuple[CategoryTotal, ...] = ()  # исключённые категории периода
+    excluded_count: int = 0  # сколько операций скрыто исключением
 
     @property
     def balance(self) -> Decimal:
@@ -92,8 +113,13 @@ class PeriodStats:
     def balance_by_method(self, method: PaymentMethod) -> Decimal:
         return self.income.by_method[method] - self.expense.by_method[method]
 
+    @property
+    def has_operations(self) -> bool:
+        """Есть ли за период хоть одна операция (в том числе исключённая)."""
+        return self.operations_count + self.excluded_count > 0
 
-def _summarize(items: list[Transaction]) -> KindSummary:
+
+def _summarize(kind: TransactionKind, items: list[Transaction]) -> KindSummary:
     by_method = dict.fromkeys(PaymentMethod, Decimal(0))
     by_category: dict[tuple[Category, str | None], Decimal] = defaultdict(Decimal)
 
@@ -106,10 +132,12 @@ def _summarize(items: list[Transaction]) -> KindSummary:
         by_category[(item.category, title)] += item.amount
 
     categories = [
-        CategoryTotal(category, title, amount)
+        CategoryTotal(kind, category, title, amount)
         for (category, title), amount in by_category.items()
     ]
-    categories.sort(key=lambda entry: entry.amount, reverse=True)
+    # Одинаковые суммы упорядочиваем по ключу: нумерация в списке исключения
+    # не должна «прыгать» между запросами.
+    categories.sort(key=lambda entry: (-entry.amount, entry.key))
 
     return KindSummary(
         total=sum(by_method.values(), Decimal(0)),
@@ -118,24 +146,66 @@ def _summarize(items: list[Transaction]) -> KindSummary:
     )
 
 
-def build_stats(start: date, end: date, items: list[Transaction]) -> PeriodStats:
+def build_stats(
+    start: date,
+    end: date,
+    items: list[Transaction],
+    excluded: frozenset[str] = frozenset(),
+) -> PeriodStats:
+    """Статистика по операциям; категории с ключами из excluded не учитываются."""
+    kept = [item for item in items if transaction_key(item) not in excluded]
+    hidden = [item for item in items if transaction_key(item) in excluded]
+
+    hidden_entries = [
+        entry
+        for kind in (TransactionKind.INCOME, TransactionKind.EXPENSE)
+        for entry in _summarize(kind, [i for i in hidden if i.kind is kind]).by_category
+    ]
     return PeriodStats(
         start=start,
         end=end,
-        income=_summarize([i for i in items if i.kind is TransactionKind.INCOME]),
-        expense=_summarize([i for i in items if i.kind is TransactionKind.EXPENSE]),
-        operations_count=len(items),
+        income=_summarize(
+            TransactionKind.INCOME, [i for i in kept if i.kind is TransactionKind.INCOME]
+        ),
+        expense=_summarize(
+            TransactionKind.EXPENSE, [i for i in kept if i.kind is TransactionKind.EXPENSE]
+        ),
+        operations_count=len(kept),
+        excluded=tuple(hidden_entries),
+        excluded_count=len(hidden),
     )
 
 
-async def collect_period_stats(db: Database, start: date, end: date) -> PeriodStats:
-    """Статистика за дни с start по end включительно."""
-    period_start = datetime.combine(start, time.min)
-    # Конец берём как начало следующего дня: так целиком входит последний день.
-    period_end = datetime.combine(end + timedelta(days=1), time.min)
+def period_bounds(start: date, end: date) -> tuple[datetime, datetime]:
+    """Дни с start по end включительно -> [начало, конец) для запроса в БД.
 
+    Конец берём как начало следующего дня: так целиком входит последний день.
+    """
+    return datetime.combine(start, time.min), datetime.combine(
+        end + timedelta(days=1), time.min
+    )
+
+
+async def collect_period_stats(
+    db: Database,
+    start: date,
+    end: date,
+    excluded: frozenset[str] = frozenset(),
+) -> PeriodStats:
+    """Статистика за дни с start по end включительно (без исключённых категорий)."""
+    period_start, period_end = period_bounds(start, end)
     items = await transactions.get_between(db.conn, period_start, period_end)
-    return build_stats(start, end, items)
+    return build_stats(start, end, items, excluded)
+
+
+async def collect_period_categories(
+    db: Database, start: date, end: date
+) -> list[CategoryTotal]:
+    """Все категории периода для списка исключения (без учёта исключений):
+    сначала доходы, затем расходы, внутри вида от большей суммы к меньшей.
+    Порядок = сквозная нумерация в списке (1, 2, 3, ...)."""
+    stats = await collect_period_stats(db, start, end)
+    return [*stats.income.by_category, *stats.expense.by_category]
 
 
 # ---- Просмотр, удаление и изменение записей ------------------------------------

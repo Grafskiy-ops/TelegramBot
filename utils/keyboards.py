@@ -14,9 +14,13 @@ def numbered_list_keyboard(
     prev_callback: str | None,
     next_callback: str | None,
     back_callback: str,
+    extra_buttons: Sequence[tuple[str, str]] = (),
 ) -> InlineKeyboardMarkup:
     """Кнопки с порядковыми номерами записей (first_number, first_number + 1, ...),
     ниже стрелки листания (если есть куда листать) и «Назад».
+
+    extra_buttons: пары (текст, callback), каждая отдельной строкой между
+    стрелками и «Назад».
 
     Номер на кнопке только для пользователя; в callback зашит настоящий id записи,
     поэтому нажатие всегда попадёт в нужную запись, даже если список успел измениться.
@@ -34,6 +38,9 @@ def numbered_list_keyboard(
         builder.button(text="▶️", callback_data=next_callback)
         nav_count += 1
 
+    for text, callback_data in extra_buttons:
+        builder.button(text=text, callback_data=callback_data)
+
     builder.button(text=BACK_TEXT, callback_data=back_callback)
 
     count = len(record_callbacks)
@@ -42,6 +49,6 @@ def numbered_list_keyboard(
         sizes.append(count % NUMBERS_PER_ROW)
     if nav_count:
         sizes.append(nav_count)
-    sizes.append(1)
+    sizes.extend([1] * (len(extra_buttons) + 1))
     builder.adjust(*sizes)
     return builder.as_markup()

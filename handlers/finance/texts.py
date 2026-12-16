@@ -1,5 +1,6 @@
 """Тексты сообщений раздела «Финансы»."""
 
+from datetime import date
 from decimal import Decimal
 
 from database.models import Category, PaymentMethod, Transaction, TransactionKind
@@ -174,19 +175,40 @@ def _balance_block(stats: PeriodStats) -> str:
     return "\n".join(lines)
 
 
-def _period_range(stats: PeriodStats) -> str:
-    start = stats.start.strftime("%d.%m.%Y")
-    if stats.start == stats.end:
-        return start
-    return f"{start} — {stats.end.strftime('%d.%m.%Y')}"
+def period_range(start: date, end: date) -> str:
+    first = start.strftime("%d.%m.%Y")
+    if start == end:
+        return first
+    return f"{first} — {end.strftime('%d.%m.%Y')}"
+
+
+_KIND_MARK = {
+    TransactionKind.INCOME: "📈",
+    TransactionKind.EXPENSE: "📉",
+}
+
+
+def _excluded_line(excluded: tuple[CategoryTotal, ...]) -> str:
+    names = [
+        f"{_KIND_MARK[entry.kind]} {category_text(entry.category, entry.custom_title)}"
+        for entry in excluded[:CATEGORIES_LIMIT]
+    ]
+    if len(excluded) > CATEGORIES_LIMIT:
+        names.append(f"…и ещё {len(excluded) - CATEGORIES_LIMIT}")
+    return f"🚫 Исключено: {', '.join(names)}"
 
 
 def period_stats(title: str, stats: PeriodStats) -> str:
     """title: «за день», «за неделю», «за месяц», «за период»."""
-    header = f"📊 Статистика {title}\n🗓 {_period_range(stats)}"
-    if stats.operations_count == 0:
-        what = "день" if stats.start == stats.end else "период"
+    header = f"📊 Статистика {title}\n🗓 {period_range(stats.start, stats.end)}"
+    if stats.excluded:
+        header = f"{header}\n{_excluded_line(stats.excluded)}"
+
+    what = "день" if stats.start == stats.end else "период"
+    if not stats.has_operations:
         return f"{header}\n\nОпераций за этот {what} нет."
+    if stats.operations_count == 0:
+        return f"{header}\n\nВсе операции за этот {what} исключены."
 
     return "\n\n".join(
         [
@@ -196,6 +218,46 @@ def period_stats(title: str, stats: PeriodStats) -> str:
             _balance_block(stats),
         ]
     )
+
+
+# ---- Исключение категорий из статистики -----------------------------------------
+
+EXCLUDE_STALE = "Статистика устарела. Откройте её заново."
+EXCLUDE_NOTHING = "За этот период нет категорий для исключения."
+EXCLUDE_CATEGORY_GONE = "Список изменился, откройте его заново."
+
+
+def exclude_list(
+    start: date,
+    end: date,
+    page: Page[CategoryTotal],
+    excluded_keys: frozenset[str],
+) -> str:
+    """Список категорий периода со сквозными номерами (доходы, затем расходы)."""
+    header = (
+        f"🚫 Исключение категорий\n🗓 {period_range(start, end)} · "
+        f"страница {page.page + 1} из {page.pages}"
+    )
+
+    lines: list[str] = []
+    current_kind: TransactionKind | None = None
+    for offset, entry in enumerate(page.items):
+        if entry.kind is not current_kind:
+            current_kind = entry.kind
+            if lines:
+                lines.append("")
+            lines.append("📈 Доходы" if current_kind is TransactionKind.INCOME else "📉 Расходы")
+        mark = "🚫 " if entry.key in excluded_keys else ""
+        lines.append(
+            f"{page.first_number + offset}. {mark}"
+            f"{category_text(entry.category, entry.custom_title)} — {format_number(entry.amount)}"
+        )
+
+    hint = (
+        "Выберите номер категории, чтобы исключить её из статистики. "
+        "Повторное нажатие вернёт категорию (🚫 — исключена)."
+    )
+    return f"{header}\n\n" + "\n".join(lines) + f"\n\n{hint}"
 
 
 # ---- Удаление и редактирование записей ----------------------------------------

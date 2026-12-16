@@ -44,10 +44,25 @@ class StatsAction(StrEnum):
     WEEK = "week"
     MONTH = "month"
     CUSTOM = "custom"
+    SHOW = "show"  # снова показать статистику выбранного периода
+    RESET = "reset"  # вернуть все исключённые категории
 
 
 class StatsCallback(CallbackData, prefix="fin_stats"):
     action: StatsAction
+
+
+class ExcludeListCallback(CallbackData, prefix="fin_xlist"):
+    """Список категорий периода для исключения из статистики (page с нуля)."""
+
+    page: int = 0
+
+
+class ExcludeToggleCallback(CallbackData, prefix="fin_xtog"):
+    """Исключить категорию с номером number (или вернуть её), остаться на странице page."""
+
+    number: int
+    page: int = 0
 
 
 class RecordMode(StrEnum):

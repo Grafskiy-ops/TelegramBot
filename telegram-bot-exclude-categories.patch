@@ -1,0 +1,710 @@
+diff --git a/README.md b/README.md
+index b8b9529..f343ce0 100644
+--- a/README.md
++++ b/README.md
+@@ -70,6 +70,12 @@ handlers/
+ - Суммы можно вводить с запятой (`1 250,75`, до двух знаков после неё).
+ - В поле «свой период» (статистика финансов) можно ввести одну дату вместо периода:
+   покажется статистика за этот день.
++- Под статистикой финансов есть кнопка «🚫 Исключить»: она открывает пронумерованный
++  список категорий периода (сначала доходы, потом расходы, по 10 на странице).
++  Нажатие на номер исключает категорию из статистики, повторное нажатие возвращает её.
++  «🔙 Назад» из списка показывает статистику без исключённых категорий. Исключения
++  действуют, пока открыта статистика этого периода (при выходе в меню статистики или
++  перезапуске бота сбрасываются).
+ 
+ ## Потребление памяти
+ 
+diff --git a/handlers/finance/callbacks.py b/handlers/finance/callbacks.py
+index 023f739..61f71ff 100644
+--- a/handlers/finance/callbacks.py
++++ b/handlers/finance/callbacks.py
+@@ -44,12 +44,27 @@ class StatsAction(StrEnum):
+     WEEK = "week"
+     MONTH = "month"
+     CUSTOM = "custom"
++    SHOW = "show"  # снова показать статистику выбранного периода
++    RESET = "reset"  # вернуть все исключённые категории
+ 
+ 
+ class StatsCallback(CallbackData, prefix="fin_stats"):
+     action: StatsAction
+ 
+ 
++class ExcludeListCallback(CallbackData, prefix="fin_xlist"):
++    """Список категорий периода для исключения из статистики (page с нуля)."""
++
++    page: int = 0
++
++
++class ExcludeToggleCallback(CallbackData, prefix="fin_xtog"):
++    """Исключить категорию с номером number (или вернуть её), остаться на странице page."""
++
++    number: int
++    page: int = 0
++
++
+ class RecordMode(StrEnum):
+     """Для чего открыт список записей."""
+ 
+diff --git a/handlers/finance/keyboards.py b/handlers/finance/keyboards.py
+index 0e05c69..efabcd8 100644
+--- a/handlers/finance/keyboards.py
++++ b/handlers/finance/keyboards.py
+@@ -10,6 +10,8 @@ from handlers.finance.callbacks import (
+     EditCategoryCallback,
+     EditField,
+     EditMethodCallback,
++    ExcludeListCallback,
++    ExcludeToggleCallback,
+     FinanceAction,
+     FinanceCallback,
+     ListCallback,
+@@ -25,6 +27,7 @@ from handlers.finance.catalog import (
+     METHOD_LABELS,
+     SELECTABLE_METHODS,
+ )
++from services.finance import CategoryTotal
+ from services.pagination import Page
+ from utils.keyboards import numbered_list_keyboard
+ 
+@@ -128,6 +131,47 @@ def back_to_stats() -> InlineKeyboardMarkup:
+     return builder.as_markup()
+ 
+ 
++def stats_result(show_exclude: bool = True) -> InlineKeyboardMarkup:
++    """Под сообщением со статистикой: «Исключить» (если есть что исключать) и «Назад»."""
++    builder = InlineKeyboardBuilder()
++    if show_exclude:
++        builder.button(
++            text="🚫 Исключить",
++            callback_data=ExcludeListCallback(page=0).pack(),
++        )
++    builder.button(
++        text=BACK_TEXT,
++        callback_data=FinanceCallback(action=FinanceAction.STATS).pack(),
++    )
++    builder.adjust(2 if show_exclude else 1)
++    return builder.as_markup()
++
++
++def exclude_list(page: Page[CategoryTotal], has_excluded: bool) -> InlineKeyboardMarkup:
++    """Кнопки с номерами категорий, листание, «Сбросить» и «Назад» к статистике."""
++    has_prev = page.page > 0
++    has_next = page.page < page.pages - 1
++    extra = (
++        [("♻️ Вернуть все", StatsCallback(action=StatsAction.RESET).pack())]
++        if has_excluded else []
++    )
++    return numbered_list_keyboard(
++        first_number=page.first_number,
++        record_callbacks=[
++            ExcludeToggleCallback(number=page.first_number + offset, page=page.page).pack()
++            for offset in range(len(page.items))
++        ],
++        prev_callback=(
++            ExcludeListCallback(page=page.page - 1).pack() if has_prev else None
++        ),
++        next_callback=(
++            ExcludeListCallback(page=page.page + 1).pack() if has_next else None
++        ),
++        back_callback=StatsCallback(action=StatsAction.SHOW).pack(),
++        extra_buttons=extra,
++    )
++
++
+ # ---- Удаление и редактирование записей --------------------------------------
+ 
+ _KIND_BUTTONS = (
+diff --git a/handlers/finance/statistics.py b/handlers/finance/statistics.py
+index aa34ea5..6c6eb44 100644
+--- a/handlers/finance/statistics.py
++++ b/handlers/finance/statistics.py
+@@ -1,19 +1,23 @@
++from dataclasses import dataclass
+ from datetime import date
+ 
+ from aiogram import Bot, F, Router
+ from aiogram.fsm.context import FSMContext
+-from aiogram.types import CallbackQuery, Message
++from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+ 
+ from database import Database
+ from handlers.finance import keyboards, texts
+ from handlers.finance.callbacks import (
++    ExcludeListCallback,
++    ExcludeToggleCallback,
+     FinanceAction,
+     FinanceCallback,
+     StatsAction,
+     StatsCallback,
+ )
+ from handlers.finance.states import FinanceStatsPeriod
+-from services.finance import collect_period_stats
++from services.finance import collect_period_categories, collect_period_stats
++from services.pagination import paginate
+ from services.periods import (
+     DateFormatError,
+     DateParseError,
+@@ -41,22 +45,216 @@ async def show_stats_menu(callback: CallbackQuery, state: FSMContext) -> None:
+     await callback.answer()
+ 
+ 
+-@router.callback_query(StatsCallback.filter(F.action == StatsAction.WEEK))
+-async def stats_for_week(callback: CallbackQuery, db: Database) -> None:
+-    start, end = week_period(date.today())
+-    stats = await collect_period_stats(db, start, end)
+-    await edit_callback_message(
+-        callback, texts.period_stats("за неделю", stats), keyboards.back_to_stats()
++# ---- Выбранный период и исключённые категории --------------------------------
++#
++# Период, заголовок и исключённые категории хранятся в FSM-данных (по ним
++# статистику можно пересобрать после «Исключить»/«Назад»). Это просто данные,
++# состояния у диалога при этом нет. Выход в меню статистики их очищает.
++
++_TITLE = "stats_title"
++_START = "stats_start"
++_END = "stats_end"
++_EXCLUDED = "stats_excluded"
++
++
++@dataclass(frozen=True, slots=True)
++class _StatsContext:
++    title: str
++    start: date
++    end: date
++    excluded: frozenset[str]
++
++
++async def _remember_period(
++    state: FSMContext, title: str, start: date, end: date
++) -> None:
++    """Запоминает период; исключений у только что выбранного периода нет."""
++    await state.set_data(
++        {
++            _TITLE: title,
++            _START: start.isoformat(),
++            _END: end.isoformat(),
++            _EXCLUDED: [],
++        }
++    )
++
++
++async def _load_context(state: FSMContext) -> _StatsContext | None:
++    data = await state.get_data()
++    if _START not in data or _END not in data:
++        return None  # например, бот перезапускался после показа статистики
++    return _StatsContext(
++        title=data.get(_TITLE, "за период"),
++        start=date.fromisoformat(data[_START]),
++        end=date.fromisoformat(data[_END]),
++        excluded=frozenset(data.get(_EXCLUDED, [])),
++    )
++
++
++async def _save_excluded(state: FSMContext, excluded: frozenset[str]) -> None:
++    await state.update_data({_EXCLUDED: sorted(excluded)})
++
++
++async def _stats_view(
++    db: Database, context: _StatsContext
++) -> tuple[str, InlineKeyboardMarkup]:
++    stats = await collect_period_stats(
++        db, context.start, context.end, context.excluded
++    )
++    return (
++        texts.period_stats(context.title, stats),
++        keyboards.stats_result(show_exclude=stats.has_operations),
+     )
++
++
++async def _show_stats(
++    callback: CallbackQuery, db: Database, context: _StatsContext
++) -> None:
++    text, markup = await _stats_view(db, context)
++    await edit_callback_message(callback, text, markup)
++
++
++async def _stale(callback: CallbackQuery) -> None:
++    """Данные периода потеряны: возвращаем в меню статистики."""
++    await edit_callback_message(callback, texts.STATS_MENU, keyboards.stats_menu())
++    await callback.answer(texts.EXCLUDE_STALE, show_alert=True)
++
++
++async def _period_stats(
++    callback: CallbackQuery,
++    state: FSMContext,
++    db: Database,
++    title: str,
++    start: date,
++    end: date,
++) -> None:
++    await _remember_period(state, title, start, end)
++    await _show_stats(callback, db, _StatsContext(title, start, end, frozenset()))
+     await callback.answer()
+ 
+ 
++@router.callback_query(StatsCallback.filter(F.action == StatsAction.WEEK))
++async def stats_for_week(
++    callback: CallbackQuery, state: FSMContext, db: Database
++) -> None:
++    start, end = week_period(date.today())
++    await _period_stats(callback, state, db, "за неделю", start, end)
++
++
+ @router.callback_query(StatsCallback.filter(F.action == StatsAction.MONTH))
+-async def stats_for_month(callback: CallbackQuery, db: Database) -> None:
++async def stats_for_month(
++    callback: CallbackQuery, state: FSMContext, db: Database
++) -> None:
+     start, end = month_period(date.today())
+-    stats = await collect_period_stats(db, start, end)
++    await _period_stats(callback, state, db, "за месяц", start, end)
++
++
++@router.callback_query(StatsCallback.filter(F.action == StatsAction.SHOW))
++async def show_stats_again(
++    callback: CallbackQuery, state: FSMContext, db: Database
++) -> None:
++    """«Назад» из списка исключения: статистика с учётом исключённых категорий."""
++    context = await _load_context(state)
++    if context is None:
++        await _stale(callback)
++        return
++    await _show_stats(callback, db, context)
++    await callback.answer()
++
++
++# ---- Исключение категорий -----------------------------------------------------
++
++
++async def _render_exclude_list(
++    callback: CallbackQuery,
++    db: Database,
++    context: _StatsContext,
++    page_number: int,
++) -> bool:
++    """Показывает страницу списка категорий. False, если категорий нет."""
++    entries = await collect_period_categories(db, context.start, context.end)
++    if not entries:
++        return False
++
++    page = paginate(entries, page_number)
+     await edit_callback_message(
+-        callback, texts.period_stats("за месяц", stats), keyboards.back_to_stats()
++        callback,
++        texts.exclude_list(context.start, context.end, page, context.excluded),
++        keyboards.exclude_list(page, has_excluded=bool(context.excluded)),
++    )
++    return True
++
++
++async def _open_exclude_list(
++    callback: CallbackQuery,
++    state: FSMContext,
++    db: Database,
++    page_number: int,
++) -> None:
++    context = await _load_context(state)
++    if context is None:
++        await _stale(callback)
++        return
++    if not await _render_exclude_list(callback, db, context, page_number):
++        await callback.answer(texts.EXCLUDE_NOTHING, show_alert=True)
++        return
++    await callback.answer()
++
++
++@router.callback_query(ExcludeListCallback.filter())
++async def show_exclude_list(
++    callback: CallbackQuery,
++    callback_data: ExcludeListCallback,
++    state: FSMContext,
++    db: Database,
++) -> None:
++    await _open_exclude_list(callback, state, db, callback_data.page)
++
++
++@router.callback_query(StatsCallback.filter(F.action == StatsAction.RESET))
++async def reset_excluded(
++    callback: CallbackQuery, state: FSMContext, db: Database
++) -> None:
++    context = await _load_context(state)
++    if context is None:
++        await _stale(callback)
++        return
++    await _save_excluded(state, frozenset())
++    await _open_exclude_list(callback, state, db, 0)
++
++
++@router.callback_query(ExcludeToggleCallback.filter())
++async def toggle_excluded(
++    callback: CallbackQuery,
++    callback_data: ExcludeToggleCallback,
++    state: FSMContext,
++    db: Database,
++) -> None:
++    context = await _load_context(state)
++    if context is None:
++        await _stale(callback)
++        return
++
++    entries = await collect_period_categories(db, context.start, context.end)
++    index = callback_data.number - 1
++    if not 0 <= index < len(entries):
++        # Записи успели измениться: перерисуем актуальный список.
++        if await _render_exclude_list(callback, db, context, callback_data.page):
++            await callback.answer(texts.EXCLUDE_CATEGORY_GONE, show_alert=True)
++        else:
++            await callback.answer(texts.EXCLUDE_NOTHING, show_alert=True)
++        return
++
++    key = entries[index].key
++    excluded = set(context.excluded)
++    excluded.symmetric_difference_update({key})  # было — вернуть, не было — исключить
++    await _save_excluded(state, frozenset(excluded))
++
++    await _render_exclude_list(
++        callback,
++        db,
++        _StatsContext(context.title, context.start, context.end, frozenset(excluded)),
++        callback_data.page,
+     )
+     await callback.answer()
+ 
+@@ -91,13 +289,10 @@ async def process_period(
+         )
+         return
+ 
+-    stats = await collect_period_stats(db, start, end)
+     await state.clear()
+ 
+     # Введена одна дата: это статистика за день (заголовок «за день» и одна дата).
+     title = "за день" if start == end else "за период"
+-    await edit_prompt(
+-        bot, message.chat.id, prompt_id,
+-        texts.period_stats(title, stats),
+-        keyboards.back_to_stats(),
+-    )
++    await _remember_period(state, title, start, end)
++    text, markup = await _stats_view(db, _StatsContext(title, start, end, frozenset()))
++    await edit_prompt(bot, message.chat.id, prompt_id, text, markup)
+diff --git a/handlers/finance/texts.py b/handlers/finance/texts.py
+index e48daa8..11c587e 100644
+--- a/handlers/finance/texts.py
++++ b/handlers/finance/texts.py
+@@ -1,5 +1,6 @@
+ """Тексты сообщений раздела «Финансы»."""
+ 
++from datetime import date
+ from decimal import Decimal
+ 
+ from database.models import Category, PaymentMethod, Transaction, TransactionKind
+@@ -174,19 +175,40 @@ def _balance_block(stats: PeriodStats) -> str:
+     return "\n".join(lines)
+ 
+ 
+-def _period_range(stats: PeriodStats) -> str:
+-    start = stats.start.strftime("%d.%m.%Y")
+-    if stats.start == stats.end:
+-        return start
+-    return f"{start} — {stats.end.strftime('%d.%m.%Y')}"
++def period_range(start: date, end: date) -> str:
++    first = start.strftime("%d.%m.%Y")
++    if start == end:
++        return first
++    return f"{first} — {end.strftime('%d.%m.%Y')}"
++
++
++_KIND_MARK = {
++    TransactionKind.INCOME: "📈",
++    TransactionKind.EXPENSE: "📉",
++}
++
++
++def _excluded_line(excluded: tuple[CategoryTotal, ...]) -> str:
++    names = [
++        f"{_KIND_MARK[entry.kind]} {category_text(entry.category, entry.custom_title)}"
++        for entry in excluded[:CATEGORIES_LIMIT]
++    ]
++    if len(excluded) > CATEGORIES_LIMIT:
++        names.append(f"…и ещё {len(excluded) - CATEGORIES_LIMIT}")
++    return f"🚫 Исключено: {', '.join(names)}"
+ 
+ 
+ def period_stats(title: str, stats: PeriodStats) -> str:
+     """title: «за день», «за неделю», «за месяц», «за период»."""
+-    header = f"📊 Статистика {title}\n🗓 {_period_range(stats)}"
+-    if stats.operations_count == 0:
+-        what = "день" if stats.start == stats.end else "период"
++    header = f"📊 Статистика {title}\n🗓 {period_range(stats.start, stats.end)}"
++    if stats.excluded:
++        header = f"{header}\n{_excluded_line(stats.excluded)}"
++
++    what = "день" if stats.start == stats.end else "период"
++    if not stats.has_operations:
+         return f"{header}\n\nОпераций за этот {what} нет."
++    if stats.operations_count == 0:
++        return f"{header}\n\nВсе операции за этот {what} исключены."
+ 
+     return "\n\n".join(
+         [
+@@ -198,6 +220,46 @@ def period_stats(title: str, stats: PeriodStats) -> str:
+     )
+ 
+ 
++# ---- Исключение категорий из статистики -----------------------------------------
++
++EXCLUDE_STALE = "Статистика устарела. Откройте её заново."
++EXCLUDE_NOTHING = "За этот период нет категорий для исключения."
++EXCLUDE_CATEGORY_GONE = "Список изменился, откройте его заново."
++
++
++def exclude_list(
++    start: date,
++    end: date,
++    page: Page[CategoryTotal],
++    excluded_keys: frozenset[str],
++) -> str:
++    """Список категорий периода со сквозными номерами (доходы, затем расходы)."""
++    header = (
++        f"🚫 Исключение категорий\n🗓 {period_range(start, end)} · "
++        f"страница {page.page + 1} из {page.pages}"
++    )
++
++    lines: list[str] = []
++    current_kind: TransactionKind | None = None
++    for offset, entry in enumerate(page.items):
++        if entry.kind is not current_kind:
++            current_kind = entry.kind
++            if lines:
++                lines.append("")
++            lines.append("📈 Доходы" if current_kind is TransactionKind.INCOME else "📉 Расходы")
++        mark = "🚫 " if entry.key in excluded_keys else ""
++        lines.append(
++            f"{page.first_number + offset}. {mark}"
++            f"{category_text(entry.category, entry.custom_title)} — {format_number(entry.amount)}"
++        )
++
++    hint = (
++        "Выберите номер категории, чтобы исключить её из статистики. "
++        "Повторное нажатие вернёт категорию (🚫 — исключена)."
++    )
++    return f"{header}\n\n" + "\n".join(lines) + f"\n\n{hint}"
++
++
+ # ---- Удаление и редактирование записей ----------------------------------------
+ 
+ _KIND_NAMES = {
+diff --git a/services/finance.py b/services/finance.py
+index 53ad0b5..751b97d 100644
+--- a/services/finance.py
++++ b/services/finance.py
+@@ -61,12 +61,31 @@ async def add_transaction(
+ # ---- Статистика --------------------------------------------------------------
+ 
+ 
++def category_key(kind: TransactionKind, category: Category, title: str | None) -> str:
++    """Стабильный ключ строки статистики: «вид:категория:название».
++
++    Название различает строки только в «Другое» (как и в самой статистике).
++    По ключу категория исключается из статистики; ключи хранятся в FSM-данных.
++    """
++    return f"{kind.value}:{category.value}:{title or ''}"
++
++
++def transaction_key(item: Transaction) -> str:
++    title = item.custom_title if item.category is Category.OTHER else None
++    return category_key(item.kind, item.category, title)
++
++
+ @dataclass(frozen=True, slots=True)
+ class CategoryTotal:
++    kind: TransactionKind
+     category: Category
+     custom_title: str | None
+     amount: Decimal
+ 
++    @property
++    def key(self) -> str:
++        return category_key(self.kind, self.category, self.custom_title)
++
+ 
+ @dataclass(frozen=True, slots=True)
+ class KindSummary:
+@@ -83,7 +102,9 @@ class PeriodStats:
+     end: date  # последний день периода (включительно)
+     income: KindSummary
+     expense: KindSummary
+-    operations_count: int
++    operations_count: int  # операции, попавшие в статистику (без исключённых)
++    excluded: tuple[CategoryTotal, ...] = ()  # исключённые категории периода
++    excluded_count: int = 0  # сколько операций скрыто исключением
+ 
+     @property
+     def balance(self) -> Decimal:
+@@ -92,8 +113,13 @@ class PeriodStats:
+     def balance_by_method(self, method: PaymentMethod) -> Decimal:
+         return self.income.by_method[method] - self.expense.by_method[method]
+ 
++    @property
++    def has_operations(self) -> bool:
++        """Есть ли за период хоть одна операция (в том числе исключённая)."""
++        return self.operations_count + self.excluded_count > 0
++
+ 
+-def _summarize(items: list[Transaction]) -> KindSummary:
++def _summarize(kind: TransactionKind, items: list[Transaction]) -> KindSummary:
+     by_method = dict.fromkeys(PaymentMethod, Decimal(0))
+     by_category: dict[tuple[Category, str | None], Decimal] = defaultdict(Decimal)
+ 
+@@ -106,10 +132,12 @@ def _summarize(items: list[Transaction]) -> KindSummary:
+         by_category[(item.category, title)] += item.amount
+ 
+     categories = [
+-        CategoryTotal(category, title, amount)
++        CategoryTotal(kind, category, title, amount)
+         for (category, title), amount in by_category.items()
+     ]
+-    categories.sort(key=lambda entry: entry.amount, reverse=True)
++    # Одинаковые суммы упорядочиваем по ключу: нумерация в списке исключения
++    # не должна «прыгать» между запросами.
++    categories.sort(key=lambda entry: (-entry.amount, entry.key))
+ 
+     return KindSummary(
+         total=sum(by_method.values(), Decimal(0)),
+@@ -118,24 +146,66 @@ def _summarize(items: list[Transaction]) -> KindSummary:
+     )
+ 
+ 
+-def build_stats(start: date, end: date, items: list[Transaction]) -> PeriodStats:
++def build_stats(
++    start: date,
++    end: date,
++    items: list[Transaction],
++    excluded: frozenset[str] = frozenset(),
++) -> PeriodStats:
++    """Статистика по операциям; категории с ключами из excluded не учитываются."""
++    kept = [item for item in items if transaction_key(item) not in excluded]
++    hidden = [item for item in items if transaction_key(item) in excluded]
++
++    hidden_entries = [
++        entry
++        for kind in (TransactionKind.INCOME, TransactionKind.EXPENSE)
++        for entry in _summarize(kind, [i for i in hidden if i.kind is kind]).by_category
++    ]
+     return PeriodStats(
+         start=start,
+         end=end,
+-        income=_summarize([i for i in items if i.kind is TransactionKind.INCOME]),
+-        expense=_summarize([i for i in items if i.kind is TransactionKind.EXPENSE]),
+-        operations_count=len(items),
++        income=_summarize(
++            TransactionKind.INCOME, [i for i in kept if i.kind is TransactionKind.INCOME]
++        ),
++        expense=_summarize(
++            TransactionKind.EXPENSE, [i for i in kept if i.kind is TransactionKind.EXPENSE]
++        ),
++        operations_count=len(kept),
++        excluded=tuple(hidden_entries),
++        excluded_count=len(hidden),
+     )
+ 
+ 
+-async def collect_period_stats(db: Database, start: date, end: date) -> PeriodStats:
+-    """Статистика за дни с start по end включительно."""
+-    period_start = datetime.combine(start, time.min)
+-    # Конец берём как начало следующего дня: так целиком входит последний день.
+-    period_end = datetime.combine(end + timedelta(days=1), time.min)
++def period_bounds(start: date, end: date) -> tuple[datetime, datetime]:
++    """Дни с start по end включительно -> [начало, конец) для запроса в БД.
++
++    Конец берём как начало следующего дня: так целиком входит последний день.
++    """
++    return datetime.combine(start, time.min), datetime.combine(
++        end + timedelta(days=1), time.min
++    )
++
+ 
++async def collect_period_stats(
++    db: Database,
++    start: date,
++    end: date,
++    excluded: frozenset[str] = frozenset(),
++) -> PeriodStats:
++    """Статистика за дни с start по end включительно (без исключённых категорий)."""
++    period_start, period_end = period_bounds(start, end)
+     items = await transactions.get_between(db.conn, period_start, period_end)
+-    return build_stats(start, end, items)
++    return build_stats(start, end, items, excluded)
++
++
++async def collect_period_categories(
++    db: Database, start: date, end: date
++) -> list[CategoryTotal]:
++    """Все категории периода для списка исключения (без учёта исключений):
++    сначала доходы, затем расходы, внутри вида от большей суммы к меньшей.
++    Порядок = сквозная нумерация в списке (1, 2, 3, ...)."""
++    stats = await collect_period_stats(db, start, end)
++    return [*stats.income.by_category, *stats.expense.by_category]
+ 
+ 
+ # ---- Просмотр, удаление и изменение записей ------------------------------------
+diff --git a/services/pagination.py b/services/pagination.py
+index 665892c..6894824 100644
+--- a/services/pagination.py
++++ b/services/pagination.py
+@@ -24,3 +24,16 @@ def page_count(total: int) -> int:
+ 
+ def clamp_page(page: int, total: int) -> int:
+     return min(max(page, 0), page_count(total) - 1)
++
++
++def paginate[T](items: list[T], page: int) -> Page[T]:
++    """Страница списка, уже загруженного целиком (page приводится к допустимому)."""
++    total = len(items)
++    page = clamp_page(page, total)
++    start = page * PAGE_SIZE
++    return Page(
++        items=items[start : start + PAGE_SIZE],
++        page=page,
++        pages=page_count(total),
++        total=total,
++    )
+diff --git a/utils/keyboards.py b/utils/keyboards.py
+index 6c6bce5..81e56cf 100644
+--- a/utils/keyboards.py
++++ b/utils/keyboards.py
+@@ -14,10 +14,14 @@ def numbered_list_keyboard(
+     prev_callback: str | None,
+     next_callback: str | None,
+     back_callback: str,
++    extra_buttons: Sequence[tuple[str, str]] = (),
+ ) -> InlineKeyboardMarkup:
+     """Кнопки с порядковыми номерами записей (first_number, first_number + 1, ...),
+     ниже стрелки листания (если есть куда листать) и «Назад».
+ 
++    extra_buttons: пары (текст, callback), каждая отдельной строкой между
++    стрелками и «Назад».
++
+     Номер на кнопке только для пользователя; в callback зашит настоящий id записи,
+     поэтому нажатие всегда попадёт в нужную запись, даже если список успел измениться.
+     """
+@@ -34,6 +38,9 @@ def numbered_list_keyboard(
+         builder.button(text="▶️", callback_data=next_callback)
+         nav_count += 1
+ 
++    for text, callback_data in extra_buttons:
++        builder.button(text=text, callback_data=callback_data)
++
+     builder.button(text=BACK_TEXT, callback_data=back_callback)
+ 
+     count = len(record_callbacks)
+@@ -42,6 +49,6 @@ def numbered_list_keyboard(
+         sizes.append(count % NUMBERS_PER_ROW)
+     if nav_count:
+         sizes.append(nav_count)
+-    sizes.append(1)
++    sizes.extend([1] * (len(extra_buttons) + 1))
+     builder.adjust(*sizes)
+     return builder.as_markup()

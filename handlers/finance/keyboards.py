@@ -10,6 +10,8 @@ from handlers.finance.callbacks import (
     EditCategoryCallback,
     EditField,
     EditMethodCallback,
+    ExcludeListCallback,
+    ExcludeToggleCallback,
     FinanceAction,
     FinanceCallback,
     ListCallback,
@@ -25,6 +27,7 @@ from handlers.finance.catalog import (
     METHOD_LABELS,
     SELECTABLE_METHODS,
 )
+from services.finance import CategoryTotal
 from services.pagination import Page
 from utils.keyboards import numbered_list_keyboard
 
@@ -126,6 +129,47 @@ def back_to_stats() -> InlineKeyboardMarkup:
         callback_data=FinanceCallback(action=FinanceAction.STATS).pack(),
     )
     return builder.as_markup()
+
+
+def stats_result(show_exclude: bool = True) -> InlineKeyboardMarkup:
+    """Под сообщением со статистикой: «Исключить» (если есть что исключать) и «Назад»."""
+    builder = InlineKeyboardBuilder()
+    if show_exclude:
+        builder.button(
+            text="🚫 Исключить",
+            callback_data=ExcludeListCallback(page=0).pack(),
+        )
+    builder.button(
+        text=BACK_TEXT,
+        callback_data=FinanceCallback(action=FinanceAction.STATS).pack(),
+    )
+    builder.adjust(2 if show_exclude else 1)
+    return builder.as_markup()
+
+
+def exclude_list(page: Page[CategoryTotal], has_excluded: bool) -> InlineKeyboardMarkup:
+    """Кнопки с номерами категорий, листание, «Сбросить» и «Назад» к статистике."""
+    has_prev = page.page > 0
+    has_next = page.page < page.pages - 1
+    extra = (
+        [("♻️ Вернуть все", StatsCallback(action=StatsAction.RESET).pack())]
+        if has_excluded else []
+    )
+    return numbered_list_keyboard(
+        first_number=page.first_number,
+        record_callbacks=[
+            ExcludeToggleCallback(number=page.first_number + offset, page=page.page).pack()
+            for offset in range(len(page.items))
+        ],
+        prev_callback=(
+            ExcludeListCallback(page=page.page - 1).pack() if has_prev else None
+        ),
+        next_callback=(
+            ExcludeListCallback(page=page.page + 1).pack() if has_next else None
+        ),
+        back_callback=StatsCallback(action=StatsAction.SHOW).pack(),
+        extra_buttons=extra,
+    )
 
 
 # ---- Удаление и редактирование записей --------------------------------------
