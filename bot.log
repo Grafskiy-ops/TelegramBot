@@ -1,0 +1,496 @@
+2026-12-08 07:52:45,283 - __main__ - INFO - Бот запущен.
+2026-12-08 07:52:45,283 - aiogram.dispatcher - INFO - Start polling
+2026-12-08 07:52:45,604 - aiogram.dispatcher - INFO - Run polling for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-08 07:52:57,138 - aiogram.event - INFO - Update id=698470488 is handled. Duration 344 ms by bot id=9284473957
+2026-12-08 07:53:01,073 - aiogram.event - INFO - Update id=698470489 is handled. Duration 154 ms by bot id=9284473957
+2026-12-08 07:53:07,893 - aiogram.event - INFO - Update id=698470490 is handled. Duration 124 ms by bot id=9284473957
+2026-12-08 07:53:09,119 - aiogram.event - INFO - Update id=698470491 is handled. Duration 202 ms by bot id=9284473957
+2026-12-08 07:53:11,253 - aiogram.event - INFO - Update id=698470492 is handled. Duration 144 ms by bot id=9284473957
+2026-12-08 07:53:15,496 - aiogram.event - INFO - Update id=698470493 is handled. Duration 137 ms by bot id=9284473957
+2026-12-08 07:53:17,552 - aiogram.event - INFO - Update id=698470494 is handled. Duration 215 ms by bot id=9284473957
+2026-12-08 07:53:18,392 - aiogram.event - INFO - Update id=698470495 is handled. Duration 174 ms by bot id=9284473957
+2026-12-08 07:53:19,414 - aiogram.event - INFO - Update id=698470496 is handled. Duration 197 ms by bot id=9284473957
+2026-12-08 07:53:20,857 - aiogram.event - INFO - Update id=698470497 is handled. Duration 778 ms by bot id=9284473957
+2026-12-08 07:53:21,234 - aiogram.event - INFO - Update id=698470498 is handled. Duration 138 ms by bot id=9284473957
+2026-12-08 07:53:22,962 - aiogram.event - INFO - Update id=698470499 is handled. Duration 153 ms by bot id=9284473957
+2026-12-08 07:53:23,776 - aiogram.event - INFO - Update id=698470500 is handled. Duration 133 ms by bot id=9284473957
+2026-12-08 07:53:26,134 - aiogram.event - INFO - Update id=698470501 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 07:53:54,764 - aiogram.event - INFO - Update id=698470502 is handled. Duration 132 ms by bot id=9284473957
+2026-12-08 07:53:58,843 - aiogram.event - INFO - Update id=698470503 is handled. Duration 152 ms by bot id=9284473957
+2026-12-08 07:55:09,890 - aiogram.event - INFO - Update id=698470504 is handled. Duration 173 ms by bot id=9284473957
+2026-12-08 07:55:14,830 - aiogram.event - INFO - Update id=698470505 is handled. Duration 168 ms by bot id=9284473957
+2026-12-08 07:55:18,309 - aiogram.event - INFO - Update id=698470506 is handled. Duration 179 ms by bot id=9284473957
+2026-12-08 07:55:19,693 - aiogram.event - INFO - Update id=698470507 is handled. Duration 151 ms by bot id=9284473957
+2026-12-08 07:55:32,496 - aiogram.event - INFO - Update id=698470508 is handled. Duration 150 ms by bot id=9284473957
+2026-12-08 07:55:33,844 - aiogram.event - INFO - Update id=698470509 is handled. Duration 143 ms by bot id=9284473957
+2026-12-08 07:55:38,467 - aiogram.event - INFO - Update id=698470510 is handled. Duration 144 ms by bot id=9284473957
+2026-12-08 07:55:39,860 - aiogram.event - INFO - Update id=698470511 is handled. Duration 152 ms by bot id=9284473957
+2026-12-08 07:55:41,928 - aiogram.event - INFO - Update id=698470512 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 07:56:04,050 - aiogram.event - INFO - Update id=698470513 is handled. Duration 138 ms by bot id=9284473957
+2026-12-08 07:56:42,090 - aiogram.event - INFO - Update id=698470514 is handled. Duration 152 ms by bot id=9284473957
+2026-12-08 07:56:58,268 - aiogram.event - INFO - Update id=698470515 is handled. Duration 146 ms by bot id=9284473957
+2026-12-08 07:56:59,766 - aiogram.event - INFO - Update id=698470516 is handled. Duration 135 ms by bot id=9284473957
+2026-12-08 07:57:01,512 - aiogram.event - INFO - Update id=698470517 is handled. Duration 146 ms by bot id=9284473957
+2026-12-08 07:57:02,441 - aiogram.event - INFO - Update id=698470518 is handled. Duration 141 ms by bot id=9284473957
+2026-12-08 07:57:34,837 - aiogram.event - INFO - Update id=698470519 is handled. Duration 186 ms by bot id=9284473957
+2026-12-08 07:57:37,014 - aiogram.event - INFO - Update id=698470520 is handled. Duration 174 ms by bot id=9284473957
+2026-12-08 07:57:37,909 - aiogram.event - INFO - Update id=698470521 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 07:57:39,152 - aiogram.event - INFO - Update id=698470522 is handled. Duration 136 ms by bot id=9284473957
+2026-12-08 07:57:39,831 - aiogram.event - INFO - Update id=698470523 is handled. Duration 142 ms by bot id=9284473957
+2026-12-08 07:57:43,605 - aiogram.event - INFO - Update id=698470524 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 07:57:45,117 - aiogram.event - INFO - Update id=698470525 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 07:57:46,156 - aiogram.event - INFO - Update id=698470526 is handled. Duration 143 ms by bot id=9284473957
+2026-12-08 07:57:48,536 - aiogram.event - INFO - Update id=698470527 is handled. Duration 144 ms by bot id=9284473957
+2026-12-08 07:57:51,301 - aiogram.event - INFO - Update id=698470528 is handled. Duration 189 ms by bot id=9284473957
+2026-12-08 07:57:52,915 - aiogram.event - INFO - Update id=698470529 is handled. Duration 144 ms by bot id=9284473957
+2026-12-08 07:57:54,076 - aiogram.event - INFO - Update id=698470530 is handled. Duration 143 ms by bot id=9284473957
+2026-12-08 07:57:56,895 - aiogram.event - INFO - Update id=698470531 is handled. Duration 136 ms by bot id=9284473957
+2026-12-08 07:57:59,989 - aiogram.event - INFO - Update id=698470532 is handled. Duration 143 ms by bot id=9284473957
+2026-12-08 07:58:08,069 - aiogram.event - INFO - Update id=698470533 is handled. Duration 207 ms by bot id=9284473957
+2026-12-08 07:58:12,753 - aiogram.event - INFO - Update id=698470534 is handled. Duration 159 ms by bot id=9284473957
+2026-12-08 07:58:15,625 - aiogram.event - INFO - Update id=698470535 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 07:58:16,867 - aiogram.event - INFO - Update id=698470536 is handled. Duration 265 ms by bot id=9284473957
+2026-12-08 07:58:18,013 - aiogram.event - INFO - Update id=698470537 is handled. Duration 142 ms by bot id=9284473957
+2026-12-08 07:58:25,554 - aiogram.event - INFO - Update id=698470538 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 07:58:33,320 - aiogram.event - INFO - Update id=698470539 is handled. Duration 146 ms by bot id=9284473957
+2026-12-08 07:58:35,018 - aiogram.event - INFO - Update id=698470540 is handled. Duration 143 ms by bot id=9284473957
+2026-12-08 07:58:40,213 - aiogram.event - INFO - Update id=698470541 is handled. Duration 138 ms by bot id=9284473957
+2026-12-08 07:58:41,330 - aiogram.event - INFO - Update id=698470542 is handled. Duration 145 ms by bot id=9284473957
+2026-12-08 07:58:42,678 - aiogram.event - INFO - Update id=698470543 is handled. Duration 177 ms by bot id=9284473957
+2026-12-08 07:58:44,547 - aiogram.event - INFO - Update id=698470544 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 07:58:48,397 - aiogram.event - INFO - Update id=698470545 is handled. Duration 164 ms by bot id=9284473957
+2026-12-08 07:58:49,931 - aiogram.event - INFO - Update id=698470546 is handled. Duration 177 ms by bot id=9284473957
+2026-12-08 07:58:52,050 - aiogram.event - INFO - Update id=698470547 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 07:58:53,268 - aiogram.event - INFO - Update id=698470548 is handled. Duration 142 ms by bot id=9284473957
+2026-12-08 07:58:55,507 - aiogram.event - INFO - Update id=698470549 is handled. Duration 136 ms by bot id=9284473957
+2026-12-08 07:58:58,661 - aiogram.event - INFO - Update id=698470550 is handled. Duration 415 ms by bot id=9284473957
+2026-12-08 07:59:01,160 - aiogram.event - INFO - Update id=698470551 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 07:59:04,311 - aiogram.event - INFO - Update id=698470552 is handled. Duration 193 ms by bot id=9284473957
+2026-12-08 07:59:05,053 - aiogram.event - INFO - Update id=698470553 is handled. Duration 148 ms by bot id=9284473957
+2026-12-08 07:59:06,916 - aiogram.event - INFO - Update id=698470554 is handled. Duration 158 ms by bot id=9284473957
+2026-12-08 07:59:08,881 - aiogram.event - INFO - Update id=698470555 is handled. Duration 155 ms by bot id=9284473957
+2026-12-08 07:59:10,635 - aiogram.event - INFO - Update id=698470556 is handled. Duration 148 ms by bot id=9284473957
+2026-12-08 07:59:11,843 - aiogram.event - INFO - Update id=698470557 is handled. Duration 146 ms by bot id=9284473957
+2026-12-08 07:59:13,061 - aiogram.event - INFO - Update id=698470558 is handled. Duration 262 ms by bot id=9284473957
+2026-12-08 07:59:23,655 - aiogram.event - INFO - Update id=698470559 is handled. Duration 144 ms by bot id=9284473957
+2026-12-08 07:59:27,750 - aiogram.event - INFO - Update id=698470560 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 07:59:30,555 - aiogram.event - INFO - Update id=698470561 is handled. Duration 145 ms by bot id=9284473957
+2026-12-08 07:59:31,270 - aiogram.event - INFO - Update id=698470562 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 07:59:32,469 - aiogram.event - INFO - Update id=698470563 is handled. Duration 166 ms by bot id=9284473957
+2026-12-08 07:59:33,802 - aiogram.event - INFO - Update id=698470564 is handled. Duration 136 ms by bot id=9284473957
+2026-12-08 07:59:35,462 - aiogram.event - INFO - Update id=698470565 is handled. Duration 153 ms by bot id=9284473957
+2026-12-08 08:02:19,819 - aiogram.event - INFO - Update id=698470566 is handled. Duration 148 ms by bot id=9284473957
+2026-12-08 08:02:22,300 - aiogram.event - INFO - Update id=698470567 is handled. Duration 146 ms by bot id=9284473957
+2026-12-08 08:02:24,778 - aiogram.event - INFO - Update id=698470568 is handled. Duration 185 ms by bot id=9284473957
+2026-12-08 08:02:26,012 - aiogram.event - INFO - Update id=698470569 is handled. Duration 145 ms by bot id=9284473957
+2026-12-08 08:02:27,212 - aiogram.event - INFO - Update id=698470570 is handled. Duration 138 ms by bot id=9284473957
+2026-12-08 08:02:33,893 - aiogram.event - INFO - Update id=698470571 is handled. Duration 141 ms by bot id=9284473957
+2026-12-08 08:02:37,619 - aiogram.event - INFO - Update id=698470572 is handled. Duration 137 ms by bot id=9284473957
+2026-12-08 08:02:39,098 - aiogram.event - INFO - Update id=698470573 is handled. Duration 266 ms by bot id=9284473957
+2026-12-08 08:02:40,194 - aiogram.event - INFO - Update id=698470574 is handled. Duration 143 ms by bot id=9284473957
+2026-12-08 08:02:41,270 - aiogram.event - INFO - Update id=698470575 is handled. Duration 142 ms by bot id=9284473957
+2026-12-08 08:02:41,941 - aiogram.event - INFO - Update id=698470576 is handled. Duration 150 ms by bot id=9284473957
+2026-12-08 08:02:43,361 - aiogram.event - INFO - Update id=698470577 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 08:02:47,823 - aiogram.event - INFO - Update id=698470578 is handled. Duration 181 ms by bot id=9284473957
+2026-12-08 08:02:49,342 - aiogram.event - INFO - Update id=698470579 is handled. Duration 187 ms by bot id=9284473957
+2026-12-08 08:02:50,604 - aiogram.event - INFO - Update id=698470580 is handled. Duration 143 ms by bot id=9284473957
+2026-12-08 08:03:03,403 - aiogram.event - INFO - Update id=698470581 is handled. Duration 355 ms by bot id=9284473957
+2026-12-08 08:03:04,739 - aiogram.event - INFO - Update id=698470582 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 08:03:07,723 - aiogram.event - INFO - Update id=698470583 is handled. Duration 169 ms by bot id=9284473957
+2026-12-08 08:03:08,998 - aiogram.event - INFO - Update id=698470584 is handled. Duration 149 ms by bot id=9284473957
+2026-12-08 08:03:09,890 - aiogram.event - INFO - Update id=698470585 is handled. Duration 141 ms by bot id=9284473957
+2026-12-08 08:03:10,603 - aiogram.event - INFO - Update id=698470586 is handled. Duration 137 ms by bot id=9284473957
+2026-12-08 08:03:12,329 - aiogram.event - INFO - Update id=698470587 is handled. Duration 164 ms by bot id=9284473957
+2026-12-08 08:03:16,012 - aiogram.event - INFO - Update id=698470588 is handled. Duration 170 ms by bot id=9284473957
+2026-12-08 08:03:17,035 - aiogram.event - INFO - Update id=698470589 is handled. Duration 143 ms by bot id=9284473957
+2026-12-08 08:03:18,324 - aiogram.event - INFO - Update id=698470590 is handled. Duration 144 ms by bot id=9284473957
+2026-12-08 08:03:19,634 - aiogram.event - INFO - Update id=698470591 is handled. Duration 135 ms by bot id=9284473957
+2026-12-08 08:03:20,466 - aiogram.event - INFO - Update id=698470592 is handled. Duration 136 ms by bot id=9284473957
+2026-12-08 08:03:21,574 - aiogram.event - INFO - Update id=698470593 is handled. Duration 151 ms by bot id=9284473957
+2026-12-08 08:03:22,621 - aiogram.event - INFO - Update id=698470594 is handled. Duration 147 ms by bot id=9284473957
+2026-12-08 08:03:23,929 - aiogram.event - INFO - Update id=698470595 is handled. Duration 137 ms by bot id=9284473957
+2026-12-08 08:03:24,762 - aiogram.event - INFO - Update id=698470596 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 08:03:26,082 - aiogram.event - INFO - Update id=698470597 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 08:03:30,942 - aiogram.event - INFO - Update id=698470598 is handled. Duration 253 ms by bot id=9284473957
+2026-12-08 08:03:31,936 - aiogram.event - INFO - Update id=698470599 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 08:03:37,529 - aiogram.event - INFO - Update id=698470600 is handled. Duration 336 ms by bot id=9284473957
+2026-12-08 08:03:39,387 - aiogram.event - INFO - Update id=698470601 is handled. Duration 157 ms by bot id=9284473957
+2026-12-08 08:03:41,232 - aiogram.event - INFO - Update id=698470602 is handled. Duration 139 ms by bot id=9284473957
+2026-12-08 08:03:50,410 - aiogram.event - INFO - Update id=698470603 is handled. Duration 160 ms by bot id=9284473957
+2026-12-08 08:03:55,708 - aiogram.event - INFO - Update id=698470604 is handled. Duration 168 ms by bot id=9284473957
+2026-12-08 08:03:59,106 - aiogram.event - INFO - Update id=698470605 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 08:03:59,898 - aiogram.event - INFO - Update id=698470606 is handled. Duration 146 ms by bot id=9284473957
+2026-12-08 08:04:01,742 - aiogram.event - INFO - Update id=698470607 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 08:04:09,794 - aiogram.event - INFO - Update id=698470608 is handled. Duration 428 ms by bot id=9284473957
+2026-12-08 08:04:11,101 - aiogram.event - INFO - Update id=698470609 is handled. Duration 137 ms by bot id=9284473957
+2026-12-08 08:04:15,342 - aiogram.event - INFO - Update id=698470610 is handled. Duration 172 ms by bot id=9284473957
+2026-12-08 08:04:24,130 - aiogram.dispatcher - INFO - Polling stopped
+2026-12-08 08:04:24,186 - aiogram.dispatcher - ERROR - Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+2026-12-08 08:04:24,187 - aiogram.dispatcher - WARNING - Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9284473957)
+2026-12-08 08:04:24,445 - aiogram.dispatcher - INFO - Polling stopped for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-08 08:04:24,447 - __main__ - INFO - Бот остановлен.
+2026-12-08 15:39:40,717 - database.db - INFO - Миграция: таблица transactions обновлена (способ 'unspecified').
+2026-12-08 15:39:40,884 - __main__ - INFO - Бот запущен.
+2026-12-08 15:39:40,885 - aiogram.dispatcher - INFO - Start polling
+2026-12-08 15:39:41,240 - aiogram.dispatcher - INFO - Run polling for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-08 15:39:48,219 - aiogram.event - INFO - Update id=698470634 is handled. Duration 336 ms by bot id=9284473957
+2026-12-08 15:39:51,209 - aiogram.event - INFO - Update id=698470635 is handled. Duration 247 ms by bot id=9284473957
+2026-12-08 15:39:52,807 - aiogram.event - INFO - Update id=698470636 is handled. Duration 324 ms by bot id=9284473957
+2026-12-08 15:39:53,623 - aiogram.event - INFO - Update id=698470637 is handled. Duration 252 ms by bot id=9284473957
+2026-12-08 15:39:57,461 - aiogram.event - INFO - Update id=698470638 is handled. Duration 238 ms by bot id=9284473957
+2026-12-08 15:40:14,809 - aiogram.event - INFO - Update id=698470639 is handled. Duration 147 ms by bot id=9284473957
+2026-12-08 15:40:16,051 - aiogram.event - INFO - Update id=698470640 is handled. Duration 170 ms by bot id=9284473957
+2026-12-08 15:40:16,802 - aiogram.event - INFO - Update id=698470641 is handled. Duration 136 ms by bot id=9284473957
+2026-12-08 15:40:18,693 - aiogram.event - INFO - Update id=698470642 is handled. Duration 150 ms by bot id=9284473957
+2026-12-08 15:40:27,969 - aiogram.event - INFO - Update id=698470643 is handled. Duration 147 ms by bot id=9284473957
+2026-12-08 15:41:03,316 - aiogram.event - INFO - Update id=698470644 is handled. Duration 153 ms by bot id=9284473957
+2026-12-08 15:41:40,887 - aiogram.event - INFO - Update id=698470645 is handled. Duration 176 ms by bot id=9284473957
+2026-12-08 15:41:41,865 - aiogram.event - INFO - Update id=698470646 is handled. Duration 153 ms by bot id=9284473957
+2026-12-08 15:41:42,737 - aiogram.event - INFO - Update id=698470647 is handled. Duration 150 ms by bot id=9284473957
+2026-12-08 15:41:43,464 - aiogram.event - INFO - Update id=698470648 is handled. Duration 159 ms by bot id=9284473957
+2026-12-08 15:41:44,734 - aiogram.event - INFO - Update id=698470649 is handled. Duration 138 ms by bot id=9284473957
+2026-12-08 15:41:49,143 - aiogram.event - INFO - Update id=698470650 is handled. Duration 202 ms by bot id=9284473957
+2026-12-08 15:42:08,766 - aiogram.event - INFO - Update id=698470651 is handled. Duration 156 ms by bot id=9284473957
+2026-12-08 15:42:09,785 - aiogram.event - INFO - Update id=698470652 is handled. Duration 184 ms by bot id=9284473957
+2026-12-08 15:42:35,204 - aiogram.event - INFO - Update id=698470653 is handled. Duration 277 ms by bot id=9284473957
+2026-12-08 15:42:36,978 - aiogram.event - INFO - Update id=698470654 is handled. Duration 254 ms by bot id=9284473957
+2026-12-08 15:42:38,834 - aiogram.event - INFO - Update id=698470655 is handled. Duration 235 ms by bot id=9284473957
+2026-12-08 15:42:39,982 - aiogram.event - INFO - Update id=698470656 is handled. Duration 136 ms by bot id=9284473957
+2026-12-08 15:42:40,784 - aiogram.event - INFO - Update id=698470657 is handled. Duration 153 ms by bot id=9284473957
+2026-12-08 15:42:41,471 - aiogram.event - INFO - Update id=698470658 is handled. Duration 146 ms by bot id=9284473957
+2026-12-08 15:42:44,044 - aiogram.event - INFO - Update id=698470659 is handled. Duration 206 ms by bot id=9284473957
+2026-12-08 15:42:44,859 - aiogram.event - INFO - Update id=698470660 is handled. Duration 153 ms by bot id=9284473957
+2026-12-08 15:42:46,359 - aiogram.event - INFO - Update id=698470661 is handled. Duration 213 ms by bot id=9284473957
+2026-12-08 15:42:47,292 - aiogram.event - INFO - Update id=698470662 is handled. Duration 346 ms by bot id=9284473957
+2026-12-08 15:42:48,446 - aiogram.event - INFO - Update id=698470663 is handled. Duration 156 ms by bot id=9284473957
+2026-12-08 15:42:49,340 - aiogram.event - INFO - Update id=698470664 is handled. Duration 203 ms by bot id=9284473957
+2026-12-08 15:42:53,277 - aiogram.event - INFO - Update id=698470665 is handled. Duration 438 ms by bot id=9284473957
+2026-12-08 15:42:57,727 - aiogram.event - INFO - Update id=698470666 is handled. Duration 140 ms by bot id=9284473957
+2026-12-08 15:42:58,814 - aiogram.event - INFO - Update id=698470667 is handled. Duration 170 ms by bot id=9284473957
+2026-12-08 15:42:59,956 - aiogram.event - INFO - Update id=698470668 is handled. Duration 166 ms by bot id=9284473957
+2026-12-08 15:43:02,898 - aiogram.event - INFO - Update id=698470669 is handled. Duration 177 ms by bot id=9284473957
+2026-12-08 15:43:04,032 - aiogram.event - INFO - Update id=698470670 is handled. Duration 169 ms by bot id=9284473957
+2026-12-08 15:43:05,420 - aiogram.event - INFO - Update id=698470671 is handled. Duration 141 ms by bot id=9284473957
+2026-12-08 15:43:06,367 - aiogram.event - INFO - Update id=698470672 is handled. Duration 123 ms by bot id=9284473957
+2026-12-08 15:43:08,383 - aiogram.event - INFO - Update id=698470673 is handled. Duration 222 ms by bot id=9284473957
+2026-12-08 15:43:16,839 - aiogram.event - INFO - Update id=698470674 is handled. Duration 124 ms by bot id=9284473957
+2026-12-08 15:44:38,165 - aiogram.event - INFO - Update id=698470675 is handled. Duration 226 ms by bot id=9284473957
+2026-12-08 15:46:02,477 - aiogram.event - INFO - Update id=698470676 is handled. Duration 151 ms by bot id=9284473957
+2026-12-08 15:46:18,637 - aiogram.event - INFO - Update id=698470677 is handled. Duration 197 ms by bot id=9284473957
+2026-12-08 15:49:16,687 - aiogram.event - INFO - Update id=698470678 is handled. Duration 138 ms by bot id=9284473957
+2026-12-08 15:53:10,009 - aiogram.dispatcher - ERROR - Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+2026-12-08 15:53:10,009 - aiogram.dispatcher - WARNING - Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9284473957)
+2026-12-08 16:09:59,737 - aiogram.dispatcher - INFO - Connection established (tryings = 1, bot id = 9284473957)
+2026-12-08 16:15:00,900 - aiogram.event - INFO - Update id=698470679 is handled. Duration 569 ms by bot id=9284473957
+2026-12-08 16:15:03,568 - aiogram.event - INFO - Update id=698470680 is handled. Duration 142 ms by bot id=9284473957
+2026-12-08 16:15:06,008 - aiogram.event - INFO - Update id=698470681 is handled. Duration 294 ms by bot id=9284473957
+2026-12-08 16:15:12,579 - aiogram.event - INFO - Update id=698470682 is handled. Duration 137 ms by bot id=9284473957
+2026-12-08 16:15:19,864 - aiogram.event - INFO - Update id=698470683 is handled. Duration 164 ms by bot id=9284473957
+2026-12-08 16:15:22,399 - aiogram.event - INFO - Update id=698470684 is handled. Duration 154 ms by bot id=9284473957
+2026-12-08 16:15:24,401 - aiogram.event - INFO - Update id=698470685 is handled. Duration 240 ms by bot id=9284473957
+2026-12-08 16:15:25,744 - aiogram.event - INFO - Update id=698470686 is handled. Duration 149 ms by bot id=9284473957
+2026-12-08 16:15:35,969 - aiogram.event - INFO - Update id=698470687 is handled. Duration 145 ms by bot id=9284473957
+2026-12-08 16:15:37,064 - aiogram.event - INFO - Update id=698470688 is handled. Duration 142 ms by bot id=9284473957
+2026-12-08 16:15:39,381 - aiogram.event - INFO - Update id=698470689 is handled. Duration 141 ms by bot id=9284473957
+2026-12-08 16:15:41,437 - aiogram.event - INFO - Update id=698470690 is handled. Duration 149 ms by bot id=9284473957
+2026-12-08 16:16:01,206 - aiogram.event - INFO - Update id=698470691 is handled. Duration 159 ms by bot id=9284473957
+2026-12-08 16:16:02,288 - aiogram.event - INFO - Update id=698470692 is handled. Duration 149 ms by bot id=9284473957
+2026-12-08 16:16:06,455 - aiogram.event - INFO - Update id=698470693 is handled. Duration 134 ms by bot id=9284473957
+2026-12-08 16:16:12,828 - aiogram.dispatcher - INFO - Polling stopped
+2026-12-08 16:16:12,890 - aiogram.dispatcher - ERROR - Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+2026-12-08 16:16:12,890 - aiogram.dispatcher - WARNING - Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9284473957)
+2026-12-08 16:16:13,150 - aiogram.dispatcher - INFO - Polling stopped for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-08 16:16:13,152 - __main__ - INFO - Бот остановлен.
+2026-12-08 23:47:24,691 - __main__ - INFO - Бот запущен.
+2026-12-08 23:47:24,693 - aiogram.dispatcher - INFO - Start polling
+2026-12-08 23:47:25,097 - aiogram.dispatcher - INFO - Run polling for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-08 23:47:25,705 - aiogram.event - INFO - Update id=698470694 is handled. Duration 542 ms by bot id=9284473957
+2026-12-08 23:47:28,195 - aiogram.event - INFO - Update id=698470695 is handled. Duration 230 ms by bot id=9284473957
+2026-12-08 23:47:31,198 - aiogram.event - INFO - Update id=698470696 is handled. Duration 211 ms by bot id=9284473957
+2026-12-08 23:47:32,941 - aiogram.event - INFO - Update id=698470697 is handled. Duration 177 ms by bot id=9284473957
+2026-12-08 23:47:38,871 - aiogram.event - INFO - Update id=698470698 is handled. Duration 195 ms by bot id=9284473957
+2026-12-08 23:47:49,187 - aiogram.event - INFO - Update id=698470699 is handled. Duration 212 ms by bot id=9284473957
+2026-12-08 23:47:57,007 - aiogram.event - INFO - Update id=698470700 is handled. Duration 333 ms by bot id=9284473957
+2026-12-08 23:47:59,966 - aiogram.event - INFO - Update id=698470701 is handled. Duration 200 ms by bot id=9284473957
+2026-12-08 23:48:04,763 - aiogram.event - INFO - Update id=698470702 is handled. Duration 281 ms by bot id=9284473957
+2026-12-08 23:48:06,607 - aiogram.event - INFO - Update id=698470703 is handled. Duration 210 ms by bot id=9284473957
+2026-12-08 23:48:12,042 - aiogram.event - INFO - Update id=698470704 is handled. Duration 142 ms by bot id=9284473957
+2026-12-08 23:48:13,451 - aiogram.event - INFO - Update id=698470705 is handled. Duration 202 ms by bot id=9284473957
+2026-12-08 23:48:14,885 - aiogram.event - INFO - Update id=698470706 is handled. Duration 306 ms by bot id=9284473957
+2026-12-08 23:48:26,123 - aiogram.event - INFO - Update id=698470707 is handled. Duration 239 ms by bot id=9284473957
+2026-12-08 23:48:28,530 - aiogram.event - INFO - Update id=698470708 is handled. Duration 191 ms by bot id=9284473957
+2026-12-08 23:48:30,725 - aiogram.event - INFO - Update id=698470709 is handled. Duration 291 ms by bot id=9284473957
+2026-12-08 23:48:33,598 - aiogram.event - INFO - Update id=698470710 is handled. Duration 211 ms by bot id=9284473957
+2026-12-08 23:48:39,486 - aiogram.dispatcher - INFO - Polling stopped
+2026-12-08 23:48:39,555 - aiogram.dispatcher - ERROR - Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+2026-12-08 23:48:39,556 - aiogram.dispatcher - WARNING - Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9284473957)
+2026-12-08 23:48:39,810 - aiogram.dispatcher - INFO - Polling stopped for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-08 23:48:39,810 - __main__ - INFO - Бот остановлен.
+2026-12-09 00:05:58,829 - __main__ - INFO - Бот запущен.
+2026-12-09 00:05:58,829 - aiogram.dispatcher - INFO - Start polling
+2026-12-09 00:05:59,193 - aiogram.dispatcher - INFO - Run polling for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-09 00:06:02,153 - aiogram.event - INFO - Update id=698470711 is handled. Duration 372 ms by bot id=9284473957
+2026-12-09 00:06:07,613 - aiogram.event - INFO - Update id=698470712 is handled. Duration 146 ms by bot id=9284473957
+2026-12-09 00:06:09,626 - aiogram.event - INFO - Update id=698470713 is handled. Duration 198 ms by bot id=9284473957
+2026-12-09 00:06:11,558 - aiogram.event - INFO - Update id=698470714 is handled. Duration 143 ms by bot id=9284473957
+2026-12-09 00:06:15,862 - aiogram.event - INFO - Update id=698470715 is handled. Duration 141 ms by bot id=9284473957
+2026-12-09 00:06:17,441 - aiogram.event - INFO - Update id=698470716 is handled. Duration 136 ms by bot id=9284473957
+2026-12-09 00:06:20,474 - aiogram.event - INFO - Update id=698470717 is handled. Duration 141 ms by bot id=9284473957
+2026-12-09 00:06:21,620 - aiogram.event - INFO - Update id=698470718 is handled. Duration 170 ms by bot id=9284473957
+2026-12-09 00:06:24,176 - aiogram.event - INFO - Update id=698470719 is handled. Duration 357 ms by bot id=9284473957
+2026-12-09 00:06:24,984 - aiogram.event - INFO - Update id=698470720 is handled. Duration 227 ms by bot id=9284473957
+2026-12-09 00:06:28,781 - aiogram.event - INFO - Update id=698470721 is handled. Duration 147 ms by bot id=9284473957
+2026-12-09 00:06:30,376 - aiogram.event - INFO - Update id=698470722 is handled. Duration 135 ms by bot id=9284473957
+2026-12-09 00:06:33,046 - aiogram.event - INFO - Update id=698470723 is handled. Duration 150 ms by bot id=9284473957
+2026-12-09 00:06:34,294 - aiogram.event - INFO - Update id=698470724 is handled. Duration 144 ms by bot id=9284473957
+2026-12-09 00:06:35,900 - aiogram.event - INFO - Update id=698470725 is handled. Duration 226 ms by bot id=9284473957
+2026-12-09 00:06:37,038 - aiogram.event - INFO - Update id=698470726 is handled. Duration 211 ms by bot id=9284473957
+2026-12-09 00:06:39,844 - aiogram.event - INFO - Update id=698470727 is handled. Duration 149 ms by bot id=9284473957
+2026-12-09 00:07:09,463 - aiogram.event - INFO - Update id=698470728 is handled. Duration 178 ms by bot id=9284473957
+2026-12-09 00:07:11,572 - aiogram.event - INFO - Update id=698470729 is handled. Duration 162 ms by bot id=9284473957
+2026-12-09 00:07:13,243 - aiogram.event - INFO - Update id=698470730 is handled. Duration 274 ms by bot id=9284473957
+2026-12-09 00:07:14,438 - aiogram.event - INFO - Update id=698470731 is handled. Duration 149 ms by bot id=9284473957
+2026-12-09 00:07:15,841 - aiogram.event - INFO - Update id=698470732 is handled. Duration 135 ms by bot id=9284473957
+2026-12-09 00:07:26,422 - aiogram.event - INFO - Update id=698470733 is handled. Duration 303 ms by bot id=9284473957
+2026-12-09 00:07:30,806 - aiogram.event - INFO - Update id=698470734 is handled. Duration 153 ms by bot id=9284473957
+2026-12-09 00:07:32,185 - aiogram.event - INFO - Update id=698470735 is handled. Duration 133 ms by bot id=9284473957
+2026-12-09 00:07:33,739 - aiogram.event - INFO - Update id=698470736 is handled. Duration 159 ms by bot id=9284473957
+2026-12-09 00:07:44,114 - aiogram.event - INFO - Update id=698470737 is handled. Duration 222 ms by bot id=9284473957
+2026-12-09 00:07:45,603 - aiogram.event - INFO - Update id=698470738 is handled. Duration 137 ms by bot id=9284473957
+2026-12-09 00:07:46,959 - aiogram.event - INFO - Update id=698470739 is handled. Duration 149 ms by bot id=9284473957
+2026-12-09 00:07:51,628 - aiogram.event - INFO - Update id=698470740 is handled. Duration 196 ms by bot id=9284473957
+2026-12-09 00:07:52,789 - aiogram.event - INFO - Update id=698470741 is handled. Duration 146 ms by bot id=9284473957
+2026-12-09 00:07:54,471 - aiogram.event - INFO - Update id=698470742 is handled. Duration 178 ms by bot id=9284473957
+2026-12-09 00:07:56,240 - aiogram.event - INFO - Update id=698470743 is handled. Duration 171 ms by bot id=9284473957
+2026-12-09 00:07:57,873 - aiogram.event - INFO - Update id=698470744 is handled. Duration 145 ms by bot id=9284473957
+2026-12-09 00:07:59,200 - aiogram.event - INFO - Update id=698470745 is handled. Duration 152 ms by bot id=9284473957
+2026-12-09 00:08:02,568 - aiogram.event - INFO - Update id=698470746 is handled. Duration 160 ms by bot id=9284473957
+2026-12-09 00:08:03,931 - aiogram.event - INFO - Update id=698470747 is handled. Duration 157 ms by bot id=9284473957
+2026-12-09 00:08:05,292 - aiogram.event - INFO - Update id=698470748 is handled. Duration 138 ms by bot id=9284473957
+2026-12-09 00:08:09,167 - aiogram.event - INFO - Update id=698470749 is handled. Duration 376 ms by bot id=9284473957
+2026-12-09 00:08:15,618 - aiogram.event - INFO - Update id=698470750 is handled. Duration 294 ms by bot id=9284473957
+2026-12-09 00:08:18,061 - aiogram.event - INFO - Update id=698470751 is handled. Duration 290 ms by bot id=9284473957
+2026-12-09 00:08:20,536 - aiogram.event - INFO - Update id=698470752 is handled. Duration 186 ms by bot id=9284473957
+2026-12-09 00:08:22,632 - aiogram.event - INFO - Update id=698470753 is handled. Duration 193 ms by bot id=9284473957
+2026-12-09 00:08:23,683 - aiogram.event - INFO - Update id=698470754 is handled. Duration 164 ms by bot id=9284473957
+2026-12-09 00:08:26,680 - aiogram.event - INFO - Update id=698470755 is handled. Duration 166 ms by bot id=9284473957
+2026-12-09 00:08:34,057 - aiogram.event - INFO - Update id=698470756 is handled. Duration 371 ms by bot id=9284473957
+2026-12-09 00:08:35,655 - aiogram.event - INFO - Update id=698470757 is handled. Duration 138 ms by bot id=9284473957
+2026-12-09 00:08:36,854 - aiogram.event - INFO - Update id=698470758 is handled. Duration 140 ms by bot id=9284473957
+2026-12-09 00:08:38,881 - aiogram.event - INFO - Update id=698470759 is handled. Duration 221 ms by bot id=9284473957
+2026-12-09 00:08:41,000 - aiogram.event - INFO - Update id=698470760 is handled. Duration 139 ms by bot id=9284473957
+2026-12-09 00:08:42,405 - aiogram.event - INFO - Update id=698470761 is handled. Duration 192 ms by bot id=9284473957
+2026-12-09 00:08:43,517 - aiogram.event - INFO - Update id=698470762 is handled. Duration 142 ms by bot id=9284473957
+2026-12-09 00:08:45,134 - aiogram.event - INFO - Update id=698470763 is handled. Duration 147 ms by bot id=9284473957
+2026-12-09 00:08:51,587 - aiogram.event - INFO - Update id=698470764 is handled. Duration 222 ms by bot id=9284473957
+2026-12-09 00:08:53,766 - aiogram.event - INFO - Update id=698470765 is handled. Duration 149 ms by bot id=9284473957
+2026-12-09 00:08:56,494 - aiogram.event - INFO - Update id=698470766 is handled. Duration 136 ms by bot id=9284473957
+2026-12-09 00:08:58,131 - aiogram.event - INFO - Update id=698470767 is handled. Duration 146 ms by bot id=9284473957
+2026-12-09 00:09:06,745 - aiogram.event - INFO - Update id=698470768 is handled. Duration 162 ms by bot id=9284473957
+2026-12-09 00:09:08,291 - aiogram.event - INFO - Update id=698470769 is handled. Duration 269 ms by bot id=9284473957
+2026-12-09 00:09:10,902 - aiogram.event - INFO - Update id=698470770 is handled. Duration 151 ms by bot id=9284473957
+2026-12-09 00:09:13,603 - aiogram.event - INFO - Update id=698470771 is handled. Duration 333 ms by bot id=9284473957
+2026-12-09 00:09:17,437 - aiogram.event - INFO - Update id=698470772 is handled. Duration 247 ms by bot id=9284473957
+2026-12-09 00:09:23,212 - aiogram.event - INFO - Update id=698470773 is handled. Duration 182 ms by bot id=9284473957
+2026-12-09 00:09:24,847 - aiogram.event - INFO - Update id=698470774 is handled. Duration 140 ms by bot id=9284473957
+2026-12-09 00:09:26,017 - aiogram.event - INFO - Update id=698470775 is handled. Duration 145 ms by bot id=9284473957
+2026-12-09 00:09:27,493 - aiogram.event - INFO - Update id=698470776 is handled. Duration 148 ms by bot id=9284473957
+2026-12-09 00:09:38,325 - aiogram.event - INFO - Update id=698470777 is handled. Duration 320 ms by bot id=9284473957
+2026-12-09 00:09:40,477 - aiogram.event - INFO - Update id=698470778 is handled. Duration 192 ms by bot id=9284473957
+2026-12-09 00:09:43,335 - aiogram.event - INFO - Update id=698470779 is handled. Duration 201 ms by bot id=9284473957
+2026-12-09 00:09:44,533 - aiogram.event - INFO - Update id=698470780 is handled. Duration 152 ms by bot id=9284473957
+2026-12-09 00:09:48,297 - aiogram.event - INFO - Update id=698470781 is not handled. Duration 7 ms by bot id=9284473957
+2026-12-09 00:09:59,971 - aiogram.event - INFO - Update id=698470782 is handled. Duration 174 ms by bot id=9284473957
+2026-12-09 00:10:08,526 - aiogram.event - INFO - Update id=698470783 is handled. Duration 212 ms by bot id=9284473957
+2026-12-09 00:10:10,287 - aiogram.event - INFO - Update id=698470784 is handled. Duration 151 ms by bot id=9284473957
+2026-12-09 00:10:15,442 - aiogram.event - INFO - Update id=698470785 is handled. Duration 148 ms by bot id=9284473957
+2026-12-09 00:10:16,652 - aiogram.event - INFO - Update id=698470786 is handled. Duration 152 ms by bot id=9284473957
+2026-12-09 00:10:19,146 - aiogram.event - INFO - Update id=698470787 is handled. Duration 189 ms by bot id=9284473957
+2026-12-09 00:10:20,305 - aiogram.event - INFO - Update id=698470788 is handled. Duration 136 ms by bot id=9284473957
+2026-12-09 00:10:22,241 - aiogram.event - INFO - Update id=698470789 is handled. Duration 151 ms by bot id=9284473957
+2026-12-09 00:10:23,487 - aiogram.event - INFO - Update id=698470790 is handled. Duration 152 ms by bot id=9284473957
+2026-12-09 00:10:27,838 - aiogram.event - INFO - Update id=698470791 is handled. Duration 157 ms by bot id=9284473957
+2026-12-09 00:10:28,901 - aiogram.event - INFO - Update id=698470792 is handled. Duration 176 ms by bot id=9284473957
+2026-12-09 00:10:30,603 - aiogram.event - INFO - Update id=698470793 is handled. Duration 225 ms by bot id=9284473957
+2026-12-09 00:10:32,502 - aiogram.event - INFO - Update id=698470794 is handled. Duration 185 ms by bot id=9284473957
+2026-12-09 00:10:33,918 - aiogram.event - INFO - Update id=698470795 is handled. Duration 284 ms by bot id=9284473957
+2026-12-09 00:10:41,104 - aiogram.event - INFO - Update id=698470796 is handled. Duration 298 ms by bot id=9284473957
+2026-12-09 00:10:42,672 - aiogram.event - INFO - Update id=698470797 is handled. Duration 146 ms by bot id=9284473957
+2026-12-09 00:10:44,861 - aiogram.event - INFO - Update id=698470798 is handled. Duration 148 ms by bot id=9284473957
+2026-12-09 00:10:46,175 - aiogram.event - INFO - Update id=698470799 is handled. Duration 146 ms by bot id=9284473957
+2026-12-09 00:10:49,211 - aiogram.event - INFO - Update id=698470800 is not handled. Duration 8 ms by bot id=9284473957
+2026-12-09 00:10:50,713 - aiogram.event - INFO - Update id=698470801 is handled. Duration 153 ms by bot id=9284473957
+2026-12-09 00:10:58,971 - aiogram.event - INFO - Update id=698470802 is handled. Duration 184 ms by bot id=9284473957
+2026-12-09 00:11:05,743 - aiogram.event - INFO - Update id=698470803 is handled. Duration 152 ms by bot id=9284473957
+2026-12-09 00:11:07,964 - aiogram.event - INFO - Update id=698470804 is handled. Duration 140 ms by bot id=9284473957
+2026-12-09 00:11:09,254 - aiogram.event - INFO - Update id=698470805 is handled. Duration 148 ms by bot id=9284473957
+2026-12-09 00:11:13,954 - aiogram.event - INFO - Update id=698470806 is handled. Duration 3748 ms by bot id=9284473957
+2026-12-09 00:11:34,339 - aiogram.event - INFO - Update id=698470807 is handled. Duration 265 ms by bot id=9284473957
+2026-12-09 00:11:36,968 - aiogram.event - INFO - Update id=698470808 is handled. Duration 473 ms by bot id=9284473957
+2026-12-09 00:11:49,865 - aiogram.event - INFO - Update id=698470809 is handled. Duration 255 ms by bot id=9284473957
+2026-12-09 00:11:52,284 - aiogram.event - INFO - Update id=698470810 is handled. Duration 242 ms by bot id=9284473957
+2026-12-09 00:12:01,273 - aiogram.event - INFO - Update id=698470811 is handled. Duration 239 ms by bot id=9284473957
+2026-12-09 00:12:04,225 - aiogram.event - INFO - Update id=698470812 is handled. Duration 215 ms by bot id=9284473957
+2026-12-09 00:12:06,453 - aiogram.event - INFO - Update id=698470813 is handled. Duration 194 ms by bot id=9284473957
+2026-12-09 00:12:08,064 - aiogram.event - INFO - Update id=698470814 is handled. Duration 241 ms by bot id=9284473957
+2026-12-09 00:12:10,177 - aiogram.event - INFO - Update id=698470815 is handled. Duration 125 ms by bot id=9284473957
+2026-12-09 00:12:19,134 - aiogram.dispatcher - INFO - Polling stopped
+2026-12-09 00:12:19,188 - aiogram.dispatcher - ERROR - Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+2026-12-09 00:12:19,188 - aiogram.dispatcher - WARNING - Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9284473957)
+2026-12-09 00:12:19,455 - aiogram.dispatcher - INFO - Polling stopped for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-09 00:12:19,458 - __main__ - INFO - Бот остановлен.
+2026-12-09 09:52:49,083 - database.db - INFO - Миграция: результаты трейдинга разбиты на ТС и самостоятельную торговлю.
+2026-12-09 09:52:49,402 - __main__ - INFO - Бот запущен.
+2026-12-09 09:52:49,402 - aiogram.dispatcher - INFO - Start polling
+2026-12-09 09:52:49,768 - aiogram.dispatcher - INFO - Run polling for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-09 09:53:00,471 - aiogram.event - INFO - Update id=698470845 is handled. Duration 582 ms by bot id=9284473957
+2026-12-09 09:53:08,001 - aiogram.event - INFO - Update id=698470846 is handled. Duration 340 ms by bot id=9284473957
+2026-12-09 09:53:09,847 - aiogram.event - INFO - Update id=698470847 is handled. Duration 236 ms by bot id=9284473957
+2026-12-09 09:53:13,005 - aiogram.event - INFO - Update id=698470848 is handled. Duration 1217 ms by bot id=9284473957
+2026-12-09 09:53:20,371 - aiogram.event - INFO - Update id=698470849 is handled. Duration 586 ms by bot id=9284473957
+2026-12-09 09:53:21,820 - aiogram.event - INFO - Update id=698470850 is handled. Duration 134 ms by bot id=9284473957
+2026-12-09 09:53:22,930 - aiogram.event - INFO - Update id=698470851 is handled. Duration 141 ms by bot id=9284473957
+2026-12-09 09:53:36,064 - aiogram.event - INFO - Update id=698470852 is handled. Duration 139 ms by bot id=9284473957
+2026-12-09 09:58:46,393 - aiogram.event - INFO - Update id=698470853 is handled. Duration 181 ms by bot id=9284473957
+2026-12-09 09:58:49,352 - aiogram.event - INFO - Update id=698470854 is handled. Duration 853 ms by bot id=9284473957
+2026-12-09 09:59:06,300 - aiogram.event - INFO - Update id=698470855 is handled. Duration 274 ms by bot id=9284473957
+2026-12-09 09:59:12,094 - aiogram.event - INFO - Update id=698470856 is handled. Duration 1148 ms by bot id=9284473957
+2026-12-09 09:59:38,691 - aiogram.event - INFO - Update id=698470857 is handled. Duration 288 ms by bot id=9284473957
+2026-12-09 09:59:40,364 - aiogram.event - INFO - Update id=698470858 is handled. Duration 512 ms by bot id=9284473957
+2026-12-09 09:59:50,125 - aiogram.event - INFO - Update id=698470859 is handled. Duration 289 ms by bot id=9284473957
+2026-12-09 09:59:52,662 - aiogram.event - INFO - Update id=698470860 is handled. Duration 137 ms by bot id=9284473957
+2026-12-09 09:59:55,503 - aiogram.event - INFO - Update id=698470861 is handled. Duration 131 ms by bot id=9284473957
+2026-12-09 10:00:08,075 - aiogram.dispatcher - INFO - Polling stopped
+2026-12-09 10:00:08,129 - aiogram.dispatcher - ERROR - Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+2026-12-09 10:00:08,129 - aiogram.dispatcher - WARNING - Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9284473957)
+2026-12-09 10:00:08,391 - aiogram.dispatcher - INFO - Polling stopped for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-09 10:00:08,392 - __main__ - INFO - Бот остановлен.
+2026-12-09 14:34:22,975 - __main__ - INFO - Бот запущен.
+2026-12-09 14:34:22,977 - aiogram.dispatcher - INFO - Start polling
+2026-12-09 14:34:23,319 - aiogram.dispatcher - INFO - Run polling for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-09 14:34:35,840 - aiogram.event - INFO - Update id=698470949 is handled. Duration 357 ms by bot id=9284473957
+2026-12-09 14:34:39,083 - aiogram.event - INFO - Update id=698470950 is handled. Duration 140 ms by bot id=9284473957
+2026-12-09 14:34:48,995 - aiogram.event - INFO - Update id=698470951 is handled. Duration 1232 ms by bot id=9284473957
+2026-12-09 14:35:01,169 - aiogram.event - INFO - Update id=698470952 is handled. Duration 287 ms by bot id=9284473957
+2026-12-09 14:35:04,277 - aiogram.event - INFO - Update id=698470953 is handled. Duration 155 ms by bot id=9284473957
+2026-12-09 14:35:14,765 - aiogram.event - INFO - Update id=698470954 is handled. Duration 520 ms by bot id=9284473957
+2026-12-09 14:35:36,946 - aiogram.event - INFO - Update id=698470955 is handled. Duration 298 ms by bot id=9284473957
+2026-12-09 14:35:40,046 - aiogram.event - INFO - Update id=698470956 is handled. Duration 173 ms by bot id=9284473957
+2026-12-09 14:35:50,595 - aiogram.event - INFO - Update id=698470957 is handled. Duration 506 ms by bot id=9284473957
+2026-12-09 14:35:55,584 - aiogram.event - INFO - Update id=698470958 is handled. Duration 387 ms by bot id=9284473957
+2026-12-09 14:36:00,260 - aiogram.event - INFO - Update id=698470959 is handled. Duration 487 ms by bot id=9284473957
+2026-12-09 14:36:03,066 - aiogram.event - INFO - Update id=698470960 is handled. Duration 321 ms by bot id=9284473957
+2026-12-09 14:36:14,737 - aiogram.event - INFO - Update id=698470961 is handled. Duration 149 ms by bot id=9284473957
+2026-12-09 14:36:16,156 - aiogram.event - INFO - Update id=698470962 is handled. Duration 139 ms by bot id=9284473957
+2026-12-09 14:36:18,161 - aiogram.event - INFO - Update id=698470963 is handled. Duration 235 ms by bot id=9284473957
+2026-12-09 14:36:20,018 - aiogram.event - INFO - Update id=698470964 is handled. Duration 342 ms by bot id=9284473957
+2026-12-09 14:36:21,116 - aiogram.event - INFO - Update id=698470965 is handled. Duration 255 ms by bot id=9284473957
+2026-12-09 14:36:29,004 - aiogram.event - INFO - Update id=698470966 is handled. Duration 243 ms by bot id=9284473957
+2026-12-09 14:37:28,011 - aiogram.event - INFO - Update id=698470967 is handled. Duration 147 ms by bot id=9284473957
+2026-12-09 14:37:29,115 - aiogram.event - INFO - Update id=698470968 is handled. Duration 142 ms by bot id=9284473957
+2026-12-09 14:37:30,446 - aiogram.event - INFO - Update id=698470969 is handled. Duration 147 ms by bot id=9284473957
+2026-12-09 14:37:31,470 - aiogram.event - INFO - Update id=698470970 is handled. Duration 250 ms by bot id=9284473957
+2026-12-11 08:48:52,318 - database.db - INFO - Миграция: таблица transactions обновлена (способ 'unspecified', сумма-текст).
+2026-12-11 08:48:52,327 - database.db - INFO - Миграция: в works добавлена колонка paid_transaction_id.
+2026-12-11 08:48:52,353 - __main__ - INFO - Резервная копия базы: C:\Users\BACHE\PycharmProjects\TelegramBot\backups\database_2026-12-11.db
+2026-12-11 08:48:52,530 - __main__ - INFO - Бот запущен.
+2026-12-11 08:48:52,530 - aiogram.dispatcher - INFO - Start polling
+2026-12-11 08:48:52,948 - aiogram.dispatcher - INFO - Run polling for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-11 08:48:53,029 - aiogram.event - INFO - Update id=698471180 is not handled. Duration 8 ms by bot id=9284473957
+2026-12-11 08:49:11,919 - aiogram.event - INFO - Update id=698471181 is handled. Duration 411 ms by bot id=9284473957
+2026-12-11 08:49:13,312 - aiogram.event - INFO - Update id=698471182 is handled. Duration 156 ms by bot id=9284473957
+2026-12-11 08:49:15,640 - aiogram.event - INFO - Update id=698471183 is handled. Duration 253 ms by bot id=9284473957
+2026-12-11 08:49:40,898 - aiogram.event - INFO - Update id=698471184 is handled. Duration 168 ms by bot id=9284473957
+2026-12-11 08:49:42,698 - aiogram.event - INFO - Update id=698471185 is handled. Duration 239 ms by bot id=9284473957
+2026-12-11 08:49:47,900 - aiogram.event - INFO - Update id=698471186 is handled. Duration 146 ms by bot id=9284473957
+2026-12-11 08:49:50,287 - aiogram.event - INFO - Update id=698471187 is handled. Duration 140 ms by bot id=9284473957
+2026-12-11 08:49:52,328 - aiogram.event - INFO - Update id=698471188 is handled. Duration 162 ms by bot id=9284473957
+2026-12-11 08:49:53,198 - aiogram.event - INFO - Update id=698471189 is handled. Duration 150 ms by bot id=9284473957
+2026-12-11 08:49:54,467 - aiogram.event - INFO - Update id=698471190 is handled. Duration 153 ms by bot id=9284473957
+2026-12-11 08:49:57,830 - aiogram.event - INFO - Update id=698471191 is handled. Duration 2667 ms by bot id=9284473957
+2026-12-11 08:50:03,104 - aiogram.event - INFO - Update id=698471192 is handled. Duration 335 ms by bot id=9284473957
+2026-12-11 08:50:05,194 - aiogram.event - INFO - Update id=698471193 is handled. Duration 221 ms by bot id=9284473957
+2026-12-11 08:50:07,223 - aiogram.event - INFO - Update id=698471194 is handled. Duration 182 ms by bot id=9284473957
+2026-12-11 08:50:08,096 - aiogram.event - INFO - Update id=698471195 is handled. Duration 146 ms by bot id=9284473957
+2026-12-11 08:50:08,962 - aiogram.event - INFO - Update id=698471196 is handled. Duration 163 ms by bot id=9284473957
+2026-12-11 08:50:10,296 - aiogram.event - INFO - Update id=698471197 is handled. Duration 613 ms by bot id=9284473957
+2026-12-11 08:50:18,539 - aiogram.event - INFO - Update id=698471198 is handled. Duration 280 ms by bot id=9284473957
+2026-12-11 08:50:22,131 - aiogram.event - INFO - Update id=698471199 is handled. Duration 168 ms by bot id=9284473957
+2026-12-11 08:50:23,320 - aiogram.event - INFO - Update id=698471200 is handled. Duration 248 ms by bot id=9284473957
+2026-12-11 08:50:31,063 - aiogram.event - INFO - Update id=698471201 is handled. Duration 179 ms by bot id=9284473957
+2026-12-11 08:50:31,923 - aiogram.event - INFO - Update id=698471202 is handled. Duration 152 ms by bot id=9284473957
+2026-12-11 08:50:39,148 - aiogram.event - INFO - Update id=698471203 is handled. Duration 129 ms by bot id=9284473957
+2026-12-11 08:50:40,290 - aiogram.event - INFO - Update id=698471204 is handled. Duration 193 ms by bot id=9284473957
+2026-12-11 08:50:41,927 - aiogram.event - INFO - Update id=698471205 is handled. Duration 169 ms by bot id=9284473957
+2026-12-11 08:50:43,999 - aiogram.event - INFO - Update id=698471206 is handled. Duration 156 ms by bot id=9284473957
+2026-12-11 08:50:47,117 - aiogram.event - INFO - Update id=698471207 is handled. Duration 156 ms by bot id=9284473957
+2026-12-11 08:50:48,061 - aiogram.event - INFO - Update id=698471208 is handled. Duration 303 ms by bot id=9284473957
+2026-12-11 08:50:52,082 - aiogram.event - INFO - Update id=698471209 is handled. Duration 141 ms by bot id=9284473957
+2026-12-11 08:51:17,425 - aiogram.event - INFO - Update id=698471210 is handled. Duration 175 ms by bot id=9284473957
+2026-12-11 08:51:19,081 - aiogram.event - INFO - Update id=698471211 is handled. Duration 153 ms by bot id=9284473957
+2026-12-11 08:51:20,931 - aiogram.event - INFO - Update id=698471212 is handled. Duration 181 ms by bot id=9284473957
+2026-12-11 08:51:22,099 - aiogram.event - INFO - Update id=698471213 is handled. Duration 152 ms by bot id=9284473957
+2026-12-11 08:51:25,905 - aiogram.event - INFO - Update id=698471214 is handled. Duration 154 ms by bot id=9284473957
+2026-12-11 08:51:27,550 - aiogram.event - INFO - Update id=698471215 is handled. Duration 142 ms by bot id=9284473957
+2026-12-11 08:51:28,705 - aiogram.event - INFO - Update id=698471216 is handled. Duration 161 ms by bot id=9284473957
+2026-12-11 08:51:30,136 - aiogram.event - INFO - Update id=698471217 is handled. Duration 150 ms by bot id=9284473957
+2026-12-11 08:51:31,338 - aiogram.event - INFO - Update id=698471218 is handled. Duration 143 ms by bot id=9284473957
+2026-12-11 08:51:32,527 - aiogram.event - INFO - Update id=698471219 is handled. Duration 171 ms by bot id=9284473957
+2026-12-11 08:51:33,869 - aiogram.event - INFO - Update id=698471220 is handled. Duration 154 ms by bot id=9284473957
+2026-12-11 08:51:36,893 - aiogram.event - INFO - Update id=698471221 is handled. Duration 351 ms by bot id=9284473957
+2026-12-11 08:51:38,535 - aiogram.event - INFO - Update id=698471222 is handled. Duration 150 ms by bot id=9284473957
+2026-12-11 08:51:40,572 - aiogram.event - INFO - Update id=698471223 is handled. Duration 147 ms by bot id=9284473957
+2026-12-11 08:51:41,522 - aiogram.event - INFO - Update id=698471224 is handled. Duration 146 ms by bot id=9284473957
+2026-12-11 08:51:43,109 - aiogram.event - INFO - Update id=698471225 is handled. Duration 162 ms by bot id=9284473957
+2026-12-11 08:51:45,762 - aiogram.event - INFO - Update id=698471226 is handled. Duration 200 ms by bot id=9284473957
+2026-12-11 08:51:46,963 - aiogram.event - INFO - Update id=698471227 is handled. Duration 136 ms by bot id=9284473957
+2026-12-11 08:51:47,938 - aiogram.event - INFO - Update id=698471228 is handled. Duration 142 ms by bot id=9284473957
+2026-12-11 08:51:50,977 - aiogram.event - INFO - Update id=698471229 is handled. Duration 255 ms by bot id=9284473957
+2026-12-11 08:51:51,682 - aiogram.event - INFO - Update id=698471230 is handled. Duration 151 ms by bot id=9284473957
+2026-12-11 08:51:53,225 - aiogram.event - INFO - Update id=698471231 is handled. Duration 145 ms by bot id=9284473957
+2026-12-11 08:51:53,990 - aiogram.event - INFO - Update id=698471232 is handled. Duration 170 ms by bot id=9284473957
+2026-12-11 08:51:54,971 - aiogram.event - INFO - Update id=698471233 is handled. Duration 124 ms by bot id=9284473957
+2026-12-11 08:51:56,849 - aiogram.event - INFO - Update id=698471234 is handled. Duration 235 ms by bot id=9284473957
+2026-12-11 08:51:59,118 - aiogram.event - INFO - Update id=698471235 is handled. Duration 139 ms by bot id=9284473957
+2026-12-11 08:52:00,273 - aiogram.event - INFO - Update id=698471236 is handled. Duration 168 ms by bot id=9284473957
+2026-12-11 08:52:03,350 - aiogram.event - INFO - Update id=698471237 is handled. Duration 152 ms by bot id=9284473957
+2026-12-11 08:52:07,850 - aiogram.event - INFO - Update id=698471238 is handled. Duration 170 ms by bot id=9284473957
+2026-12-11 08:52:08,746 - aiogram.event - INFO - Update id=698471239 is handled. Duration 134 ms by bot id=9284473957
+2026-12-11 08:52:11,846 - aiogram.event - INFO - Update id=698471240 is handled. Duration 344 ms by bot id=9284473957
+2026-12-11 08:52:19,317 - aiogram.event - INFO - Update id=698471241 is handled. Duration 138 ms by bot id=9284473957
+2026-12-11 08:52:20,428 - aiogram.event - INFO - Update id=698471242 is handled. Duration 220 ms by bot id=9284473957
+2026-12-11 08:52:22,814 - aiogram.event - INFO - Update id=698471243 is handled. Duration 295 ms by bot id=9284473957
+2026-12-11 08:52:28,203 - aiogram.dispatcher - INFO - Polling stopped
+2026-12-11 08:52:28,259 - aiogram.dispatcher - ERROR - Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+2026-12-11 08:52:28,259 - aiogram.dispatcher - WARNING - Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9284473957)
+2026-12-11 08:52:28,528 - aiogram.dispatcher - INFO - Polling stopped for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-11 08:52:28,531 - __main__ - INFO - Бот остановлен.
+2026-12-11 21:52:57,491 - __main__ - INFO - Резервная копия базы: C:\Users\BACHE\PycharmProjects\TelegramBot\backups\database_2026-12-11.db
+2026-12-11 21:52:57,658 - __main__ - INFO - Бот запущен.
+2026-12-11 21:52:57,658 - aiogram.dispatcher - INFO - Start polling
+2026-12-11 21:52:58,822 - aiogram.dispatcher - INFO - Run polling for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-11 21:53:03,719 - aiogram.event - INFO - Update id=698471403 is handled. Duration 637 ms by bot id=9284473957
+2026-12-11 21:53:27,092 - aiogram.event - INFO - Update id=698471404 is handled. Duration 361 ms by bot id=9284473957
+2026-12-11 21:53:28,592 - aiogram.event - INFO - Update id=698471405 is handled. Duration 307 ms by bot id=9284473957
+2026-12-11 21:53:35,200 - aiogram.event - INFO - Update id=698471406 is handled. Duration 381 ms by bot id=9284473957
+2026-12-11 21:53:39,192 - aiogram.event - INFO - Update id=698471407 is handled. Duration 537 ms by bot id=9284473957
+2026-12-11 21:53:41,305 - aiogram.event - INFO - Update id=698471408 is handled. Duration 369 ms by bot id=9284473957
+2026-12-11 21:53:56,940 - aiogram.event - INFO - Update id=698471409 is handled. Duration 501 ms by bot id=9284473957
+2026-12-11 21:54:03,456 - aiogram.event - INFO - Update id=698471410 is handled. Duration 176 ms by bot id=9284473957
+2026-12-11 21:54:06,086 - aiogram.event - INFO - Update id=698471411 is handled. Duration 695 ms by bot id=9284473957
+2026-12-11 21:54:07,533 - aiogram.event - INFO - Update id=698471412 is handled. Duration 209 ms by bot id=9284473957
+2026-12-11 21:54:08,869 - aiogram.event - INFO - Update id=698471413 is handled. Duration 490 ms by bot id=9284473957
+2026-12-11 21:54:15,529 - aiogram.event - INFO - Update id=698471414 is handled. Duration 255 ms by bot id=9284473957
+2026-12-11 21:55:05,317 - aiogram.event - INFO - Update id=698471415 is handled. Duration 283 ms by bot id=9284473957
+2026-12-11 21:55:08,419 - aiogram.event - INFO - Update id=698471416 is handled. Duration 351 ms by bot id=9284473957
+2026-12-11 21:55:12,550 - aiogram.event - INFO - Update id=698471417 is handled. Duration 479 ms by bot id=9284473957
+2026-12-11 21:55:16,714 - aiogram.event - INFO - Update id=698471418 is handled. Duration 402 ms by bot id=9284473957
+2026-12-11 21:55:18,287 - aiogram.event - INFO - Update id=698471419 is handled. Duration 522 ms by bot id=9284473957
+2026-12-11 21:55:21,968 - aiogram.event - INFO - Update id=698471420 is handled. Duration 362 ms by bot id=9284473957
+2026-12-11 21:55:23,816 - aiogram.event - INFO - Update id=698471421 is handled. Duration 499 ms by bot id=9284473957
+2026-12-11 21:55:26,704 - aiogram.event - INFO - Update id=698471422 is handled. Duration 456 ms by bot id=9284473957
+2026-12-11 21:55:50,985 - aiogram.dispatcher - INFO - Polling stopped
+2026-12-11 21:55:51,126 - aiogram.dispatcher - ERROR - Failed to fetch updates - TelegramNetworkError: HTTP Client says - ServerDisconnectedError: Server disconnected
+2026-12-11 21:55:51,126 - aiogram.dispatcher - WARNING - Sleep for 1.000000 seconds and try again... (tryings = 0, bot id = 9284473957)
+2026-12-11 21:55:51,388 - aiogram.dispatcher - INFO - Polling stopped for bot @ghost_asist_bot id=9284473957 - 'GhostAssistant'
+2026-12-11 21:55:51,389 - __main__ - INFO - Бот остановлен.

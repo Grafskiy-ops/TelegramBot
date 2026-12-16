@@ -1,0 +1,95 @@
+from datetime import datetime
+
+import aiosqlite
+
+from database.models import Work
+
+_SELECT = """
+    SELECT w.id, w.title, w.person_id, p.name AS person_name, w.file_path,
+           w.pages, w.price, w.is_paid, w.is_printed, w.created_at,
+           w.paid_transaction_id, w.paid_amount
+    FROM works AS w
+    JOIN people AS p ON p.id = w.person_id
+"""
+
+
+async def get(conn: aiosqlite.Connection, work_id: int) -> Work | None:
+    cursor = await conn.execute(f"{_SELECT} WHERE w.id = ?", (work_id,))
+    row = await cursor.fetchone()
+    return Work.from_row(row) if row else None
+
+
+async def get_all(conn: aiosqlite.Connection) -> list[Work]:
+    cursor = await conn.execute(f"{_SELECT} ORDER BY w.id")
+    return [Work.from_row(row) for row in await cursor.fetchall()]
+
+
+async def insert(
+    conn: aiosqlite.Connection,
+    *,
+    person_id: int,
+    title: str,
+    file_path: str,
+    pages: int,
+    price: int,
+    created_at: datetime,
+) -> int:
+    cursor = await conn.execute(
+        """
+        INSERT INTO works (title, person_id, file_path, pages, price, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (title, person_id, file_path, pages, price,
+         created_at.isoformat(timespec="seconds")),
+    )
+    return cursor.lastrowid
+
+
+async def set_paid(
+    conn: aiosqlite.Connection,
+    work_id: int,
+    transaction_id: int | None,
+    paid_amount: int,
+) -> None:
+    """Отмечает работу оплаченной, запоминая связанный доход в «Финансах»
+    и сумму, которую клиент отдал при оплате."""
+    await conn.execute(
+        "UPDATE works SET is_paid = 1, paid_transaction_id = ?, paid_amount = ? WHERE id = ?",
+        (transaction_id, paid_amount, work_id),
+    )
+
+
+async def set_unpaid(conn: aiosqlite.Connection, work_id: int) -> None:
+    await conn.execute(
+        "UPDATE works SET is_paid = 0, paid_transaction_id = NULL, paid_amount = NULL "
+        "WHERE id = ?",
+        (work_id,),
+    )
+
+
+async def sum_unpaid_prices(conn: aiosqlite.Connection, person_id: int) -> int:
+    """Сколько стоят все неоплаченные работы пользователя."""
+    cursor = await conn.execute(
+        "SELECT COALESCE(SUM(price), 0) FROM works WHERE person_id = ? AND is_paid = 0",
+        (person_id,),
+    )
+    row = await cursor.fetchone()
+    return row[0]
+
+
+async def set_printed(conn: aiosqlite.Connection, work_id: int) -> None:
+    await conn.execute("UPDATE works SET is_printed = 1 WHERE id = ?", (work_id,))
+
+
+async def delete(conn: aiosqlite.Connection, work_id: int) -> None:
+    await conn.execute("DELETE FROM works WHERE id = ?", (work_id,))
+
+
+async def get_unprinted(conn: aiosqlite.Connection) -> list[Work]:
+    cursor = await conn.execute(f"{_SELECT} WHERE w.is_printed = 0 ORDER BY w.id")
+    return [Work.from_row(row) for row in await cursor.fetchall()]
+
+
+async def get_unpaid(conn: aiosqlite.Connection) -> list[Work]:
+    cursor = await conn.execute(f"{_SELECT} WHERE w.is_paid = 0 ORDER BY w.id")
+    return [Work.from_row(row) for row in await cursor.fetchall()]

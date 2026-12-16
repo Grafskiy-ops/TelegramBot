@@ -1,13 +1,67 @@
+"""Настройки приложения: читаются из переменных окружения (файл .env)."""
+
 import os
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
 from dotenv import load_dotenv
 
-load_dotenv()
+# Папка, где лежат .env, storage/ и лог. Обычный запуск: папка проекта.
+# Собранный PyInstaller-ом exe: папка с самим exe (а не временная папка,
+# в которую PyInstaller распаковывает программу и которую стирает при выходе).
+if getattr(sys, "frozen", False):
+    BASE_DIR = Path(sys.executable).resolve().parent
+else:
+    BASE_DIR = Path(__file__).resolve().parent
 
-BOT_TOKEN = os.getenv("BOT_TOKEN")
-DEVELOPER = os.getenv("DEVELOPER_NAME")
 
-if not BOT_TOKEN:
-    raise ValueError(
-        "BOT_TOKEN не найден. Проверьте, что файл .env существует "
-        "и содержит строку BOT_TOKEN=ваш_токен"
+@dataclass(frozen=True, slots=True)
+class Settings:
+    bot_token: str
+    admin_id: int
+    developer_name: str
+    price_per_page: int
+    base_dir: Path
+    storage_dir: Path
+    db_path: Path
+    backups_dir: Path
+    backups_keep: int
+
+    def resolve_path(self, relative_path: str) -> Path:
+        """Превращает путь из БД (относительный) в абсолютный путь к файлу."""
+        return self.base_dir / relative_path
+
+
+def load_settings() -> Settings:
+    load_dotenv(BASE_DIR / ".env")
+
+    bot_token = os.getenv("BOT_TOKEN")
+    if not bot_token:
+        raise ValueError(
+            "BOT_TOKEN не найден. Проверьте, что файл .env существует "
+            "и содержит строку BOT_TOKEN=ваш_токен"
+        )
+
+    raw_admin_id = os.getenv("ADMIN_ID", "").strip()
+    try:
+        admin_id = int(raw_admin_id)
+    except ValueError:
+        raise ValueError(
+            "ADMIN_ID не найден или не является числом. Добавьте в .env строку "
+            "ADMIN_ID=ваш_telegram_id (узнать id можно у бота @userinfobot)"
+        ) from None
+
+    storage_dir = BASE_DIR / "storage"
+
+    return Settings(
+        bot_token=bot_token,
+        admin_id=admin_id,
+        developer_name=os.getenv("DEVELOPER_NAME", "").strip(),
+        price_per_page=int(os.getenv("PRICE_PER_PAGE", "4")),
+        base_dir=BASE_DIR,
+        storage_dir=storage_dir,
+        db_path=storage_dir / "database.db",
+        backups_dir=BASE_DIR / "backups",
+        backups_keep=int(os.getenv("BACKUPS_KEEP", "14")),
     )
