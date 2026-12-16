@@ -66,20 +66,6 @@ CREATE TABLE IF NOT EXISTS expenses (
 );
 """
 
-# Результаты трейдинга: запись за день, в ней четыре числа (утренняя, дневная
-# и вечерняя торговые сессии, самостоятельная торговля). Числа хранятся
-# текстом (Decimal), чтобы не терять точность при сложении дробных значений.
-TRADING_TABLE = """
-CREATE TABLE IF NOT EXISTS trading_results (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    trade_date TEXT NOT NULL,
-    morning    TEXT NOT NULL DEFAULT '0',
-    afternoon  TEXT NOT NULL DEFAULT '0',
-    evening    TEXT NOT NULL DEFAULT '0',
-    own        TEXT NOT NULL DEFAULT '0'
-);
-"""
-
 # Настройки раздела «Принтер»: всегда одна строка (id = 1). Режим цены один:
 # обе «ручные» галочки одновременно включить нельзя (это проверяет и сама БД).
 PRINTER_SETTINGS_TABLE = """
@@ -92,7 +78,7 @@ CREATE TABLE IF NOT EXISTS printer_settings (
 );
 """
 
-SCHEMA = BASE_TABLES + TRANSACTIONS_TABLE + TRADING_TABLE + PRINTER_SETTINGS_TABLE
+SCHEMA = BASE_TABLES + TRANSACTIONS_TABLE + PRINTER_SETTINGS_TABLE
 
 
 class Database:
@@ -160,7 +146,6 @@ class Database:
         await self._drop_legacy_work_name_column()
         await self._rebuild_transactions_if_outdated()
         await self._add_work_payment_link_column()
-        await self._split_trading_result_into_sessions()
         await self._conn.execute(
             "INSERT OR IGNORE INTO printer_settings (id, price_per_page) VALUES (1, ?)",
             (default_price_per_page,),
@@ -168,10 +153,6 @@ class Database:
         await self._conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_transactions_created_at "
             "ON transactions(created_at)"
-        )
-        await self._conn.execute(
-            "CREATE INDEX IF NOT EXISTS idx_trading_results_date "
-            "ON trading_results(trade_date)"
         )
         await self._conn.commit()
 
@@ -248,35 +229,3 @@ class Database:
                 await self._conn.execute(f"ALTER TABLE works ADD COLUMN {name} {definition}")
                 logger.info("Миграция: в works добавлена колонка %s.", name)
         await self._conn.commit()
-
-    async def _split_trading_result_into_sessions(self) -> None:
-        """Миграция: раньше в trading_results было одно число (колонка result),
-        теперь четыре (утренняя, дневная, вечерняя ТС и самостоятельная торговля).
-
-        Старое число нельзя разнести по сессиям (неизвестно, какая из них была
-        какой), поэтому оно переносится в «самостоятельную торговлю»: итог каждого
-        дня остаётся прежним, а при желании запись можно поправить через
-        «Редактировать запись»."""
-        cursor = await self._conn.execute("PRAGMA table_info(trading_results)")
-        columns = {row["name"] for row in await cursor.fetchall()}
-        if "result" not in columns:
-            return
-
-        try:
-            # DDL в SQLite транзакционный: либо выполнится всё, либо ничего.
-            await self._conn.executescript(
-                """
-                BEGIN;
-                ALTER TABLE trading_results ADD COLUMN morning   TEXT NOT NULL DEFAULT '0';
-                ALTER TABLE trading_results ADD COLUMN afternoon TEXT NOT NULL DEFAULT '0';
-                ALTER TABLE trading_results ADD COLUMN evening   TEXT NOT NULL DEFAULT '0';
-                ALTER TABLE trading_results ADD COLUMN own       TEXT NOT NULL DEFAULT '0';
-                UPDATE trading_results SET own = result;
-                ALTER TABLE trading_results DROP COLUMN result;
-                COMMIT;
-                """
-            )
-        except BaseException:
-            await self._conn.rollback()
-            raise
-        logger.info("Миграция: результаты трейдинга разбиты на ТС и самостоятельную торговлю.")

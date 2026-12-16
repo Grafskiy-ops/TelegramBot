@@ -2,7 +2,7 @@ import logging
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest
-from aiogram.types import BufferedInputFile, InlineKeyboardMarkup, Message
+from aiogram.types import InlineKeyboardMarkup, Message
 
 logger = logging.getLogger(__name__)
 
@@ -32,32 +32,6 @@ class MenuTracker:
             reply_markup=reply_markup,
         )
         self._last_message_ids[chat_id] = message.message_id
-        return message
-
-    async def send_photo(
-        self,
-        bot: Bot,
-        chat_id: int,
-        photo: bytes,
-        caption: str,
-        reply_markup: InlineKeyboardMarkup | None = None,
-    ) -> Message:
-        """Отправляет картинку (из памяти, на диск она не пишется) как новое меню.
-
-        Старое меню удаляется только после успешной отправки: если Telegram
-        откажет, у пользователя останется прежнее сообщение."""
-        previous = self._last_message_ids.pop(chat_id, None)
-
-        message = await bot.send_photo(
-            chat_id=chat_id,
-            photo=BufferedInputFile(photo, filename="chart.png"),
-            caption=caption,
-            reply_markup=reply_markup,
-        )
-        self._last_message_ids[chat_id] = message.message_id
-
-        if previous is not None:
-            await self._delete(bot, chat_id, previous)
         return message
 
     async def clear(self, bot: Bot) -> None:

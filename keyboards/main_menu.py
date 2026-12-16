@@ -4,7 +4,6 @@ from aiogram.types import KeyboardButton, ReplyKeyboardMarkup
 # поэтому текст в клавиатуре и в фильтре не может разойтись.
 PRINTER_BUTTON = "🖨 Принтер"
 FINANCE_BUTTON = "💼 Финансы"
-TRADING_BUTTON = "📈 Трейдинг"
 
 
 def get_main_menu() -> ReplyKeyboardMarkup:
@@ -13,7 +12,6 @@ def get_main_menu() -> ReplyKeyboardMarkup:
             [
                 KeyboardButton(text=PRINTER_BUTTON),
                 KeyboardButton(text=FINANCE_BUTTON),
-                KeyboardButton(text=TRADING_BUTTON),
             ]
         ],
         resize_keyboard=True,

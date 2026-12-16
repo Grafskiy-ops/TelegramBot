@@ -3,7 +3,7 @@
 
 import sqlite3
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
 from enum import StrEnum
 from typing import Self
@@ -173,50 +173,4 @@ class Transaction:
             custom_title=row["custom_title"],
             amount=Decimal(str(row["amount"])),
             created_at=datetime.fromisoformat(row["created_at"]),
-        )
-
-
-class TradingField(StrEnum):
-    """Четыре числа результата дня. Значение = название колонки в БД."""
-
-    MORNING = "morning"  # утренняя торговая сессия (ТС)
-    AFTERNOON = "afternoon"  # дневная ТС
-    EVENING = "evening"  # вечерняя ТС
-    OWN = "own"  # самостоятельная торговля
-
-
-@dataclass(frozen=True, slots=True)
-class TradingResult:
-    """Запись результата за день. Каждое число может быть положительным,
-    отрицательным или нулём."""
-
-    id: int
-    trade_date: date
-    morning: Decimal
-    afternoon: Decimal
-    evening: Decimal
-    own: Decimal
-
-    @property
-    def sessions(self) -> Decimal:
-        """Сумма трёх торговых сессий (без самостоятельной торговли)."""
-        return self.morning + self.afternoon + self.evening
-
-    @property
-    def total(self) -> Decimal:
-        """Общий результат: три ТС плюс самостоятельная торговля."""
-        return self.sessions + self.own
-
-    def value(self, field: TradingField) -> Decimal:
-        return getattr(self, field.value)
-
-    @classmethod
-    def from_row(cls, row: sqlite3.Row) -> Self:
-        return cls(
-            id=row["id"],
-            trade_date=date.fromisoformat(row["trade_date"]),
-            morning=Decimal(row["morning"]),
-            afternoon=Decimal(row["afternoon"]),
-            evening=Decimal(row["evening"]),
-            own=Decimal(row["own"]),
         )

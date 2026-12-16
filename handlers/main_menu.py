@@ -16,11 +16,9 @@ from config import Settings
 
 from handlers.finance import keyboards as finance_keyboards
 from handlers.finance import texts as finance_texts
-from handlers.trading import keyboards as trading_keyboards
-from handlers.trading import texts as trading_texts
 from handlers.printer import keyboards as printer_keyboards
 from handlers.printer import texts as printer_texts
-from keyboards.main_menu import FINANCE_BUTTON, PRINTER_BUTTON, TRADING_BUTTON
+from keyboards.main_menu import FINANCE_BUTTON, PRINTER_BUTTON
 from utils.menu_tracker import MenuTracker
 from utils.pending import discard_pending_upload
 from utils.telegram import safe_delete
@@ -70,18 +68,4 @@ async def open_finance(
     await _open_section(
         message, state, bot, menu, settings,
         finance_texts.FINANCE_MENU, finance_keyboards.finance_menu(),
-    )
-
-
-@router.message(F.text == TRADING_BUTTON)
-async def open_trading(
-    message: Message,
-    state: FSMContext,
-    bot: Bot,
-    menu: MenuTracker,
-    settings: Settings,
-) -> None:
-    await _open_section(
-        message, state, bot, menu, settings,
-        trading_texts.TRADING_MENU, trading_keyboards.trading_menu(),
     )

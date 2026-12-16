@@ -30,9 +30,6 @@ def build_welcome(user_name: str, developer_name: str = "") -> str:
         "💼 <b>Финансы</b>\n"
         "<blockquote>Личные доходы и расходы, статистика за любой период</blockquote>\n"
         "\n"
-        "📈 <b>Трейдинг</b>\n"
-        "<blockquote>Результаты торговых сессий, статистика с графиком, аналитика</blockquote>\n"
-        "\n"
         "💾 /backup — прислать копию базы данных"
     )
     if developer_name:
