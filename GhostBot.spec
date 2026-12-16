@@ -10,9 +10,9 @@ a = Analysis(
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],
-    excludes=[],
+    excludes=['tkinter', '_tkinter', 'unittest', 'pydoc', 'doctest', 'turtle', 'idlelib', 'lib2to3', 'test'],
     noarchive=False,
-    optimize=0,
+    optimize=2,  # как python -OO: без docstring и assert, меньше памяти
 )
 pyz = PYZ(a.pure)
 

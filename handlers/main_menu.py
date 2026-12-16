@@ -10,7 +10,8 @@
 
 from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
-from aiogram.types import InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from config import Settings
 
@@ -18,7 +19,13 @@ from handlers.finance import keyboards as finance_keyboards
 from handlers.finance import texts as finance_texts
 from handlers.printer import keyboards as printer_keyboards
 from handlers.printer import texts as printer_texts
-from keyboards.main_menu import FINANCE_BUTTON, PRINTER_BUTTON
+from keyboards.main_menu import (
+    FINANCE_BUTTON,
+    GUITAR_BUTTON,
+    PRINTER_BUTTON,
+    RECIPES_BUTTON,
+    SHOPPING_BUTTON,
+)
 from utils.menu_tracker import MenuTracker
 from utils.pending import discard_pending_upload
 from utils.telegram import safe_delete
@@ -69,3 +76,58 @@ async def open_finance(
         message, state, bot, menu, settings,
         finance_texts.FINANCE_MENU, finance_keyboards.finance_menu(),
     )
+
+
+# --- Новые разделы-заготовки: «Рецепты», «Гитара», «Список покупок» ---------
+# Пока это только кнопки: нажатие открывает сообщение-заглушку с кнопкой
+# «Закрыть». Когда появится функционал, вынесите раздел в пакет
+# handlers/<раздел>/ (см. README) и замените здесь хендлер на open_section(...).
+
+SECTION_CLOSE = "section:close"
+
+
+def _placeholder(title: str) -> str:
+    return (
+        f"<b>{title}</b>\n"
+        "<blockquote>Раздел пока в разработке. Скоро здесь появится функционал.</blockquote>"
+    )
+
+
+def _close_keyboard() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text="🔙 Закрыть", callback_data=SECTION_CLOSE)
+    return builder.as_markup()
+
+
+@router.message(F.text == RECIPES_BUTTON)
+async def open_recipes(
+    message: Message, state: FSMContext, bot: Bot, menu: MenuTracker, settings: Settings
+) -> None:
+    await _open_section(
+        message, state, bot, menu, settings, _placeholder(RECIPES_BUTTON), _close_keyboard()
+    )
+
+
+@router.message(F.text == GUITAR_BUTTON)
+async def open_guitar(
+    message: Message, state: FSMContext, bot: Bot, menu: MenuTracker, settings: Settings
+) -> None:
+    await _open_section(
+        message, state, bot, menu, settings, _placeholder(GUITAR_BUTTON), _close_keyboard()
+    )
+
+
+@router.message(F.text == SHOPPING_BUTTON)
+async def open_shopping(
+    message: Message, state: FSMContext, bot: Bot, menu: MenuTracker, settings: Settings
+) -> None:
+    await _open_section(
+        message, state, bot, menu, settings, _placeholder(SHOPPING_BUTTON), _close_keyboard()
+    )
+
+
+@router.callback_query(F.data == SECTION_CLOSE)
+async def close_section(callback: CallbackQuery) -> None:
+    if isinstance(callback.message, Message):
+        await safe_delete(callback.message)
+    await callback.answer()

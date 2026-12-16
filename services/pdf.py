@@ -2,7 +2,7 @@ import asyncio
 import logging
 from pathlib import Path
 
-from pypdf import PdfReader
+from utils.memory import release_memory
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +12,10 @@ class InvalidPdfError(Exception):
 
 
 def _count_pages(path: Path) -> int:
+    # pypdf тяжёлый (~7 МБ ОЗУ), а нужен только при загрузке PDF: импортируем здесь,
+    # а не при старте бота.
+    from pypdf import PdfReader
+
     try:
         reader = PdfReader(path)
         if reader.is_encrypted:
@@ -31,4 +35,7 @@ def _count_pages(path: Path) -> int:
 
 async def count_pages(path: Path) -> int:
     """Считает страницы в отдельном потоке, чтобы большой файл не вешал бота."""
-    return await asyncio.to_thread(_count_pages, path)
+    try:
+        return await asyncio.to_thread(_count_pages, path)
+    finally:
+        release_memory()

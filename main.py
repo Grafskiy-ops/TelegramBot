@@ -1,3 +1,6 @@
+# Должен быть первым импортом: экономит ~100 МБ ОЗУ (см. utils/lean_aiogram.py).
+from utils import lean_aiogram
+
 import asyncio
 import logging
 import sys
@@ -12,6 +15,7 @@ from database import Database
 from handlers import get_root_router
 from middlewares.access import AdminOnlyMiddleware
 from services.backup import create_daily_backup
+from utils.memory import release_memory
 from utils.menu_tracker import MenuTracker
 
 logger = logging.getLogger(__name__)
@@ -43,6 +47,7 @@ def setup_logging() -> None:
 
 async def main() -> None:
     setup_logging()
+    logger.info("Экономия памяти aiogram: %s", lean_aiogram.STATUS)
 
     settings = load_settings()
     settings.storage_dir.mkdir(parents=True, exist_ok=True)
@@ -76,6 +81,7 @@ async def main() -> None:
 
     dp.shutdown.register(on_shutdown)
 
+    release_memory()  # отдать ОС память, занятую при запуске
     logger.info("Бот запущен.")
     try:
         await dp.start_polling(bot)
