@@ -174,3 +174,74 @@ class Transaction:
             amount=Decimal(str(row["amount"])),
             created_at=datetime.fromisoformat(row["created_at"]),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ShoppingProduct:
+    """Товар из справочника «Списка покупок» (с известными ценами)."""
+
+    id: int
+    name: str
+    min_price: Decimal | None
+    max_price: Decimal | None
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> Self:
+        return cls(
+            id=row["id"],
+            name=row["name"],
+            min_price=_optional_decimal(row["min_price"]),
+            max_price=_optional_decimal(row["max_price"]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ShoppingItem:
+    """Строка списка покупок (или завершённой покупки, если товар в архиве)."""
+
+    id: int
+    product_id: int
+    name: str
+    min_price: Decimal | None  # минимальная цена товара за всё время
+    max_price: Decimal | None  # максимальная цена товара за всё время
+    added_at: datetime
+    bought_at: datetime | None  # когда отмечен купленным
+    price: Decimal | None  # цена в чеке (None - не указана)
+
+    @property
+    def is_bought(self) -> bool:
+        return self.bought_at is not None
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> Self:
+        return cls(
+            id=row["id"],
+            product_id=row["product_id"],
+            name=row["name"],
+            min_price=_optional_decimal(row["min_price"]),
+            max_price=_optional_decimal(row["max_price"]),
+            added_at=datetime.fromisoformat(row["added_at"]),
+            bought_at=(
+                datetime.fromisoformat(row["bought_at"]) if row["bought_at"] else None
+            ),
+            price=_optional_decimal(row["price"]),
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ShoppingPrice:
+    """Одна запись истории цен товара."""
+
+    price: Decimal
+    created_at: datetime
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> Self:
+        return cls(
+            price=Decimal(row["price"]),
+            created_at=datetime.fromisoformat(row["created_at"]),
+        )
+
+
+def _optional_decimal(value: str | None) -> Decimal | None:
+    return Decimal(value) if value is not None else None

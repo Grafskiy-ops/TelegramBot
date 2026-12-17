@@ -1,7 +1,7 @@
 from aiogram import Router
 from aiogram.fsm.state import State, StatesGroup
 
-from handlers import common, finance, main_menu, printer
+from handlers import common, finance, main_menu, printer, shopping
 
 
 def ensure_unique_states() -> None:
@@ -43,5 +43,6 @@ def get_root_router() -> Router:
         main_menu.router,
         printer.router,
         finance.router,
+        shopping.router,
     )
     return root

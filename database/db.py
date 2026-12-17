@@ -78,7 +78,46 @@ CREATE TABLE IF NOT EXISTS printer_settings (
 );
 """
 
-SCHEMA = BASE_TABLES + TRANSACTIONS_TABLE + PRINTER_SETTINGS_TABLE
+# Раздел «Список покупок».
+# shopping_products: справочник товаров (название хранится один раз; name_key -
+#   название без регистра и лишних пробелов, по нему ищем дубликаты). В min_price /
+#   max_price лежат минимальная и максимальная известные цены товара.
+# shopping_items: сам список. bought_at - когда товар отметили купленным;
+#   price - цена в чеке (NULL = не указана); is_archived = 1 - покупка завершена,
+#   товар убран из списка, но остаётся в базе для «Чеков».
+# shopping_prices: история цен товара (по записи на каждую указанную цену).
+SHOPPING_TABLES = """
+CREATE TABLE IF NOT EXISTS shopping_products (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    name_key   TEXT NOT NULL UNIQUE,
+    min_price  TEXT,
+    max_price  TEXT,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS shopping_items (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id  INTEGER NOT NULL REFERENCES shopping_products(id) ON DELETE CASCADE,
+    added_at    TEXT NOT NULL,
+    bought_at   TEXT,
+    price       TEXT,
+    is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1))
+);
+
+CREATE TABLE IF NOT EXISTS shopping_prices (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    product_id INTEGER NOT NULL REFERENCES shopping_products(id) ON DELETE CASCADE,
+    item_id    INTEGER REFERENCES shopping_items(id) ON DELETE SET NULL,
+    price      TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_shopping_items_archive ON shopping_items(is_archived, bought_at);
+CREATE INDEX IF NOT EXISTS idx_shopping_prices_product ON shopping_prices(product_id, id);
+"""
+
+SCHEMA = BASE_TABLES + TRANSACTIONS_TABLE + PRINTER_SETTINGS_TABLE + SHOPPING_TABLES
 
 
 class Database:

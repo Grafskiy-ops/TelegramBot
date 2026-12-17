@@ -19,6 +19,8 @@ from handlers.finance import keyboards as finance_keyboards
 from handlers.finance import texts as finance_texts
 from handlers.printer import keyboards as printer_keyboards
 from handlers.printer import texts as printer_texts
+from handlers.shopping import keyboards as shopping_keyboards
+from handlers.shopping import texts as shopping_texts
 from keyboards.main_menu import (
     FINANCE_BUTTON,
     GUITAR_BUTTON,
@@ -78,7 +80,21 @@ async def open_finance(
     )
 
 
-# --- Новые разделы-заготовки: «Рецепты», «Гитара», «Список покупок» ---------
+@router.message(F.text == SHOPPING_BUTTON)
+async def open_shopping(
+    message: Message,
+    state: FSMContext,
+    bot: Bot,
+    menu: MenuTracker,
+    settings: Settings,
+) -> None:
+    await _open_section(
+        message, state, bot, menu, settings,
+        shopping_texts.SHOPPING_MENU, shopping_keyboards.shopping_menu(),
+    )
+
+
+# --- Разделы-заготовки: «Рецепты», «Гитара» ---------------------------------
 # Пока это только кнопки: нажатие открывает сообщение-заглушку с кнопкой
 # «Закрыть». Когда появится функционал, вынесите раздел в пакет
 # handlers/<раздел>/ (см. README) и замените здесь хендлер на open_section(...).
@@ -114,15 +130,6 @@ async def open_guitar(
 ) -> None:
     await _open_section(
         message, state, bot, menu, settings, _placeholder(GUITAR_BUTTON), _close_keyboard()
-    )
-
-
-@router.message(F.text == SHOPPING_BUTTON)
-async def open_shopping(
-    message: Message, state: FSMContext, bot: Bot, menu: MenuTracker, settings: Settings
-) -> None:
-    await _open_section(
-        message, state, bot, menu, settings, _placeholder(SHOPPING_BUTTON), _close_keyboard()
     )
 
 
