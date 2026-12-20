@@ -12,6 +12,7 @@ class ShopAction(StrEnum):
     PICK = "pick"  # выбор товара из базы
     DELETE = "del"  # список для удаления
     BOUGHT = "bought"  # отметка купленного
+    UNBOUGHT = "unb"  # список купленных: снять отметку «куплено»
     FINISH = "fin"  # «Завершить» покупку
     PRICES = "prices"  # начать ввод цен
     CONTINUE = "cont"  # закончить без ввода цен
@@ -31,6 +32,7 @@ class ShopCallback(CallbackData, prefix="shop"):
 class ItemAction(StrEnum):
     PICK = "pick"  # добавить в список товар из базы (item_id = id товара)
     BUY = "buy"  # отметить купленным
+    UNBUY = "unbuy"  # снять отметку «куплено»
     ASK_DELETE = "ask"  # спросить подтверждение удаления
     DELETE = "del"  # удалить после подтверждения
 
@@ -57,3 +59,20 @@ class ReceiptCallback(CallbackData, prefix="shop_r"):
     year: int = 0
     month: int = 0
     day: int = 0
+    page: int = 0  # страница чека (только для level=VIEW)
+
+
+class ReceiptItemAction(StrEnum):
+    OPEN = "o"  # карточка строки чека
+    EDIT = "e"  # изменить цену
+    CLEAR = "c"  # убрать цену (товар остаётся в чеке)
+    ASK_DELETE = "a"  # спросить подтверждение удаления строки
+    DELETE = "d"  # удалить строку из чека
+
+
+class ReceiptItemCallback(CallbackData, prefix="shop_ri"):
+    """Действие над строкой чека; page - страница чека, с которой пришли."""
+
+    action: ReceiptItemAction
+    item_id: int
+    page: int = 0

@@ -61,7 +61,8 @@ async def cmd_backup(message: Message, db: Database) -> None:
     """Присылает свежую копию базы данных файлом.
 
     Копия согласованная (VACUUM INTO), даже если бот сейчас работает с базой.
-    PDF-файлы работ в неё не входят: они лежат в папке storage/.
+    PDF-файлы работ в неё не входят, но у каждой работы хранится file_id файла в
+    Telegram, поэтому «Получить работу» работает и без папки storage/.
     """
     await safe_delete(message)
 
@@ -73,6 +74,7 @@ async def cmd_backup(message: Message, db: Database) -> None:
             FSInputFile(path),
             caption=(
                 "💾 Резервная копия базы данных.\n"
-                "PDF-файлы работ в неё не входят (папка storage)."
+                "PDF-файлы работ в неё не входят: бот присылает их по file_id из "
+                "Telegram (у старых работ — из папки storage)."
             ),
         )

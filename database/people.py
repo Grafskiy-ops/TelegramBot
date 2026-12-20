@@ -60,3 +60,10 @@ async def reverse_payment(
         "UPDATE people SET received = received - ?, debt = debt + ? WHERE id = ?",
         (amount, amount, person_id),
     )
+
+
+async def rename(conn: aiosqlite.Connection, person_id: int, name: str) -> bool:
+    cursor = await conn.execute(
+        "UPDATE people SET name = ? WHERE id = ?", (name, person_id)
+    )
+    return cursor.rowcount > 0

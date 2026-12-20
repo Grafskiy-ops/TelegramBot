@@ -23,8 +23,12 @@ async def add_work(
     file_path: str,
     pages: int,
     price: int,
+    telegram_file_id: str | None = None,
 ) -> int:
-    """Создаёт работу и увеличивает долг пользователя на её стоимость."""
+    """Создаёт работу и увеличивает долг пользователя на её стоимость.
+
+    telegram_file_id - file_id загруженного PDF: по нему работу можно отправить
+    снова, даже если файла в storage/ уже нет."""
     async with db.transaction() as conn:
         work_id = await works.insert(
             conn,
@@ -34,6 +38,7 @@ async def add_work(
             pages=pages,
             price=price,
             created_at=datetime.now(),
+            telegram_file_id=telegram_file_id,
         )
         await people.change_debt(conn, person_id, price)
     return work_id
@@ -59,6 +64,11 @@ async def _credit(conn: aiosqlite.Connection, person_id: int) -> int:
 
 async def get_person_credit(db: Database, person_id: int) -> int:
     return await _credit(db.conn, person_id)
+
+
+async def credit_in(conn: aiosqlite.Connection, person_id: int) -> int:
+    """Предоплата клиента внутри уже открытой транзакции."""
+    return await _credit(conn, person_id)
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,39 +132,49 @@ async def mark_paid(
     Возвращает None, если работы не существует.
     """
     async with db.transaction() as conn:
-        work = await works.get(conn, work_id)
-        if work is None:
-            return None
+        return await mark_paid_in(conn, work_id, method, amount)
 
-        credit_before = await _credit(conn, work.person_id)
-        if work.is_paid:
-            return PaymentResult(work, True, 0, credit_before, credit_before)
 
-        due = max(0, work.price - credit_before)
-        paid = due if amount is None else amount
-        if paid < due:
-            raise PaymentTooSmallError(due)
-        if paid > 0 and method is None:
-            raise ValueError("Для приёма денег нужен способ оплаты.")
+async def mark_paid_in(
+    conn: aiosqlite.Connection,
+    work_id: int,
+    method: PaymentMethod | None,
+    amount: int | None = None,
+) -> PaymentResult | None:
+    """mark_paid внутри уже открытой транзакции (её открывает вызывающий код)."""
+    work = await works.get(conn, work_id)
+    if work is None:
+        return None
 
-        transaction_id = None
-        if paid > 0:
-            transaction_id = await transactions.add(
-                conn,
-                kind=TransactionKind.INCOME,
-                method=method,
-                category=Category.PRINTER,
-                custom_title=_income_title(work),
-                amount=Decimal(paid),
-                created_at=datetime.now(),
-            )
-        await works.set_paid(conn, work_id, transaction_id, paid)
-        await people.register_payment(conn, work.person_id, paid)
+    credit_before = await _credit(conn, work.person_id)
+    if work.is_paid:
+        return PaymentResult(work, True, 0, credit_before, credit_before)
 
-        credit_after = await _credit(conn, work.person_id)
-        return PaymentResult(
-            await works.get(conn, work_id), False, paid, credit_before, credit_after
+    due = max(0, work.price - credit_before)
+    paid = due if amount is None else amount
+    if paid < due:
+        raise PaymentTooSmallError(due)
+    if paid > 0 and method is None:
+        raise ValueError("Для приёма денег нужен способ оплаты.")
+
+    transaction_id = None
+    if paid > 0:
+        transaction_id = await transactions.add(
+            conn,
+            kind=TransactionKind.INCOME,
+            method=method,
+            category=Category.PRINTER,
+            custom_title=_income_title(work),
+            amount=Decimal(paid),
+            created_at=datetime.now(),
         )
+    await works.set_paid(conn, work_id, transaction_id, paid)
+    await people.register_payment(conn, work.person_id, paid)
+
+    credit_after = await _credit(conn, work.person_id)
+    return PaymentResult(
+        await works.get(conn, work_id), False, paid, credit_before, credit_after
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -208,8 +228,27 @@ async def mark_printed(db: Database, work_id: int) -> Work | None:
         return await works.get(conn, work_id)
 
 
+async def mark_unprinted(db: Database, work_id: int) -> Work | None:
+    """Откатывает статус «Распечатана» (если нажали по ошибке)."""
+    async with db.transaction() as conn:
+        if await works.get(conn, work_id) is None:
+            return None
+        await works.set_unprinted(conn, work_id)
+        return await works.get(conn, work_id)
+
+
+async def remember_file_id(db: Database, work_id: int, file_id: str) -> None:
+    """Запоминает file_id PDF в Telegram (после отправки файла с диска)."""
+    async with db.transaction() as conn:
+        await works.set_telegram_file_id(conn, work_id, file_id)
+
+
 async def delete_work(db: Database, work_id: int) -> Work | None:
-    """Удаляет работу из БД. Если она не была оплачена, снимает её с долга.
+    """Удаляет работу из БД.
+
+    Долг пользователя НЕ меняется: если работа не была оплачена, её стоимость
+    остаётся за клиентом долгом, который потом закрывается кнопкой «Оплачен долг»
+    в карточке пользователя (платёж пойдёт в «Финансы» как обычная оплата).
 
     Возвращает удалённую работу (чтобы вызывающий мог удалить файл с диска)
     или None, если работы не существует.
@@ -218,8 +257,5 @@ async def delete_work(db: Database, work_id: int) -> Work | None:
         work = await works.get(conn, work_id)
         if work is None:
             return None
-
         await works.delete(conn, work_id)
-        if not work.is_paid:
-            await people.change_debt(conn, work.person_id, -work.price)
     return work

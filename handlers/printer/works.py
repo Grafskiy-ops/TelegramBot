@@ -4,7 +4,7 @@ import uuid
 from pathlib import Path
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, FSInputFile, Message
 
@@ -13,13 +13,15 @@ from database import Database
 from database import people as people_repo
 from database import works as works_repo
 from database.models import PriceMode, Person, Work
-from handlers.printer import keyboards, texts
+from handlers.printer import keyboards, texts, views
 from handlers.printer.callbacks import (
     PayMethodCallback,
     PrinterAction,
     PrinterCallback,
     WorkAction,
     WorkCallback,
+    WorkFilter,
+    WorksListCallback,
 )
 from handlers.printer.states import AddWork, PayWork
 from services import printer_settings as settings_service
@@ -39,14 +41,27 @@ router = Router(name="printer.works")
 
 @router.callback_query(PrinterCallback.filter(F.action == PrinterAction.ALL_WORKS))
 async def show_works(callback: CallbackQuery, db: Database) -> None:
-    works = await works_repo.get_all(db.conn)
-    await edit_callback_message(callback, texts.WORKS_LIST, keyboards.works_list(works))
+    await views.render_works_list(callback, db)
     await callback.answer()
 
 
-async def _show_work_card(callback: CallbackQuery, work: Work, notice: str) -> None:
-    await edit_callback_message(
-        callback, texts.work_card(notice), keyboards.work_card(work)
+@router.callback_query(WorksListCallback.filter())
+async def show_works_page(
+    callback: CallbackQuery, callback_data: WorksListCallback, db: Database
+) -> None:
+    await views.render_works_list(callback, db, callback_data.flt, callback_data.page)
+    await callback.answer()
+
+
+async def _show_work_card(
+    callback: CallbackQuery,
+    work: Work,
+    notice: str | None,
+    callback_data: WorkCallback | PayMethodCallback,
+) -> None:
+    """Показывает карточку; flt и page запоминают, откуда открыли работу."""
+    await views.render_work_card(
+        callback, work, notice, callback_data.flt, callback_data.page
     )
 
 
@@ -64,7 +79,7 @@ async def open_work(
         await callback.answer("❌ Работа не найдена.", show_alert=True)
         return
 
-    await _show_work_card(callback, work, f"📄 Выбрана работа: {esc(work.title)}")
+    await _show_work_card(callback, work, None, callback_data)
     await callback.answer()
 
 
@@ -77,9 +92,11 @@ async def open_work(
 # и способ оплаты не спрашивается.
 
 
-async def _show_paid_already(callback: CallbackQuery, work: Work) -> None:
+async def _show_paid_already(
+    callback: CallbackQuery, work: Work, callback_data: WorkCallback | PayMethodCallback
+) -> None:
     await _show_work_card(
-        callback, work, f"ℹ️ Работа «{esc(work.title)}» уже оплачена."
+        callback, work, f"ℹ️ Работа «{esc(work.title)}» уже оплачена.", callback_data
     )
 
 
@@ -97,12 +114,14 @@ async def choose_pay_action(
         await callback.answer("❌ Работа не найдена.", show_alert=True)
         return
     if info.work.is_paid:
-        await _show_paid_already(callback, info.work)
+        await _show_paid_already(callback, info.work, callback_data)
         await callback.answer()
         return
 
     await edit_callback_message(
-        callback, texts.pay_choice(info), keyboards.pay_choice(info.work)
+        callback,
+        texts.pay_choice(info),
+        keyboards.pay_choice(info.work, callback_data.flt, callback_data.page),
     )
     await callback.answer()
 
@@ -116,19 +135,23 @@ async def pay_continue(
         await callback.answer("❌ Работа не найдена.", show_alert=True)
         return
     if info.work.is_paid:
-        await _show_paid_already(callback, info.work)
+        await _show_paid_already(callback, info.work, callback_data)
         await callback.answer()
         return
 
     if info.due == 0:
         # Предоплаты хватает на всю работу: деньги принимать не нужно.
         result = await works_service.mark_paid(db, info.work.id, None, 0)
-        await _show_work_card(callback, result.work, texts.work_paid(result, None))
+        await _show_work_card(
+            callback, result.work, texts.work_paid(result, None), callback_data
+        )
     else:
         await edit_callback_message(
             callback,
             texts.choose_pay_method(info, info.due),
-            keyboards.pay_method_picker(info.work, info.due),
+            keyboards.pay_method_picker(
+                info.work, info.due, callback_data.flt, callback_data.page
+            ),
         )
     await callback.answer()
 
@@ -145,17 +168,24 @@ async def ask_pay_amount(
         await callback.answer("❌ Работа не найдена.", show_alert=True)
         return
     if info.work.is_paid:
-        await _show_paid_already(callback, info.work)
+        await _show_paid_already(callback, info.work, callback_data)
         await callback.answer()
         return
 
     message = await edit_callback_message(
-        callback, texts.ask_pay_amount(info), keyboards.back_to_work(info.work.id)
+        callback,
+        texts.ask_pay_amount(info),
+        keyboards.back_to_work(info.work.id, callback_data.flt, callback_data.page),
     )
     if message is not None:
         await state.set_state(PayWork.waiting_for_amount)
         await state.set_data(
-            {"work_id": info.work.id, "prompt_message_id": message.message_id}
+            {
+                "work_id": info.work.id,
+                "prompt_message_id": message.message_id,
+                "flt": callback_data.flt.value,
+                "page": callback_data.page,
+            }
         )
     await callback.answer()
 
@@ -169,6 +199,8 @@ async def process_pay_amount(
     data = await state.get_data()
     work_id: int = data["work_id"]
     prompt_id: int = data["prompt_message_id"]
+    flt = WorkFilter(data.get("flt", WorkFilter.ALL.value))
+    page: int = data.get("page", 0)
     chat_id = message.chat.id
 
     info = await works_service.get_payment_info(db, work_id)
@@ -178,7 +210,7 @@ async def process_pay_amount(
         await edit_prompt(bot, chat_id, prompt_id, problem, keyboards.back_to_printer_menu())
         return
 
-    back = keyboards.back_to_work(work_id)
+    back = keyboards.back_to_work(work_id, flt, page)
     try:
         amount = settings_service.parse_price(message.text, allow_zero=True)
     except ValueError:
@@ -197,17 +229,16 @@ async def process_pay_amount(
     if amount == 0:
         # Работа закрыта предоплатой и денег не принимается: способ оплаты не нужен.
         result = await works_service.mark_paid(db, work_id, None, 0)
-        await edit_prompt(
-            bot, chat_id, prompt_id,
-            texts.work_card(texts.work_paid(result, None)),
-            keyboards.work_card(result.work),
+        text, markup = views.work_card_content(
+            result.work, texts.work_paid(result, None), flt, page
         )
+        await edit_prompt(bot, chat_id, prompt_id, text, markup)
         return
 
     await edit_prompt(
         bot, chat_id, prompt_id,
         texts.choose_pay_method(info, amount),
-        keyboards.pay_method_picker(info.work, amount),
+        keyboards.pay_method_picker(info.work, amount, flt, page),
     )
 
 
@@ -232,10 +263,11 @@ async def mark_paid(
         await callback.answer("❌ Работа не найдена.", show_alert=True)
         return
     if result.already_paid:
-        await _show_paid_already(callback, result.work)
+        await _show_paid_already(callback, result.work, callback_data)
     else:
         await _show_work_card(
-            callback, result.work, texts.work_paid(result, callback_data.method)
+            callback, result.work, texts.work_paid(result, callback_data.method),
+            callback_data,
         )
     await callback.answer()
 
@@ -249,8 +281,11 @@ async def unmark_paid(
         await callback.answer("❌ Работа не найдена.", show_alert=True)
         return
 
-    await _show_work_card(callback, result.work, texts.work_unpaid(result))
+    await _show_work_card(callback, result.work, texts.work_unpaid(result), callback_data)
     await callback.answer()
+
+
+# ---- Статус «Распечатана» ------------------------------------------------------
 
 
 @router.callback_query(WorkCallback.filter(F.action == WorkAction.PRINTED))
@@ -263,9 +298,28 @@ async def mark_printed(
         return
 
     await _show_work_card(
-        callback, work, f"✅ Работе - {esc(work.title)}, установлен статус 'распечатана'"
+        callback, work,
+        f"✅ Работе - {esc(work.title)}, установлен статус 'распечатана'",
+        callback_data,
     )
     await callback.answer()
+
+
+@router.callback_query(WorkCallback.filter(F.action == WorkAction.UNPRINT))
+async def mark_unprinted(
+    callback: CallbackQuery, callback_data: WorkCallback, db: Database
+) -> None:
+    """Откат статуса «Распечатана», если нажали не на той работе."""
+    work = await works_service.mark_unprinted(db, callback_data.work_id)
+    if work is None:
+        await callback.answer("❌ Работа не найдена.", show_alert=True)
+        return
+
+    await _show_work_card(callback, work, texts.work_unprinted(work), callback_data)
+    await callback.answer()
+
+
+# ---- Отправка файла -------------------------------------------------------------
 
 
 @router.callback_query(WorkCallback.filter(F.action == WorkAction.SEND))
@@ -275,20 +329,41 @@ async def send_work_file(
     db: Database,
     settings: Settings,
 ) -> None:
+    """Присылает PDF. Сначала по file_id из Telegram (файл на диске не нужен),
+    если не вышло - с диска; отправленный с диска файл запоминается по file_id."""
     work = await works_repo.get(db.conn, callback_data.work_id)
     if work is None:
         await callback.answer("❌ Работа не найдена.", show_alert=True)
         return
-
-    path = settings.resolve_path(work.file_path)
-    if not path.is_file() or not isinstance(callback.message, Message):
-        await callback.answer("❌ Файл работы не найден на диске.", show_alert=True)
+    if not isinstance(callback.message, Message):
+        await callback.answer()
         return
 
-    await callback.message.answer_document(
+    if work.telegram_file_id:
+        try:
+            await callback.message.answer_document(work.telegram_file_id)
+        except TelegramBadRequest as error:
+            logger.warning("file_id работы %s не сработал: %s", work.id, error)
+        else:
+            await callback.answer()
+            return
+
+    path = settings.resolve_path(work.file_path)
+    if not path.is_file():
+        await callback.answer(
+            "❌ Файл работы не найден ни в Telegram, ни на диске.", show_alert=True
+        )
+        return
+
+    sent = await callback.message.answer_document(
         FSInputFile(path, filename=f"{work.title}.pdf")
     )
+    if sent.document is not None and sent.document.file_id != work.telegram_file_id:
+        await works_service.remember_file_id(db, work.id, sent.document.file_id)
     await callback.answer()
+
+
+# ---- Удаление -----------------------------------------------------------------------
 
 
 @router.callback_query(WorkCallback.filter(F.action == WorkAction.REMOVE))
@@ -302,7 +377,9 @@ async def confirm_remove_work(
         return
 
     await edit_callback_message(
-        callback, texts.confirm_remove_work(work), keyboards.confirm_remove_work(work)
+        callback,
+        texts.confirm_remove_work(work),
+        keyboards.confirm_remove_work(work, callback_data.flt, callback_data.page),
     )
     await callback.answer()
 
@@ -323,13 +400,18 @@ async def remove_work(
         with contextlib.suppress(OSError):
             settings.resolve_path(work.file_path).unlink(missing_ok=True)
         result = f"✅ Работа «{esc(work.title)}» удалена."
+        if not work.is_paid:
+            result += (
+                f"\n📌 Долг за неё ({work.price}) остался у клиента: его можно "
+                "закрыть кнопкой «Оплачен долг» в карточке пользователя."
+            )
 
-    works = await works_repo.get_all(db.conn)
-    await edit_callback_message(
-        callback,
-        f"{result}\n\n{texts.WORKS_LIST}",
-        keyboards.works_list(works),
-    )
+    if work is not None and callback_data.flt is WorkFilter.PERSON:
+        if await views.render_person_card(callback, db, work.person_id, 0, result):
+            await callback.answer()
+        return
+    flt = callback_data.flt if callback_data.flt is not WorkFilter.PERSON else WorkFilter.ALL
+    await views.render_works_list(callback, db, flt, callback_data.page, result)
     await callback.answer()
 
 
@@ -424,6 +506,7 @@ async def process_work_file(
         )
         return
 
+    file_id = document.file_id
     title = Path(document.file_name).stem
     # В БД путь хранится относительно папки проекта, с «/» на любой ОС.
     relative_path = file_path.relative_to(settings.base_dir).as_posix()
@@ -439,7 +522,7 @@ async def process_work_file(
             bot=bot, chat_id=chat_id, prompt_message_id=prompt_message_id,
             db=db, settings=settings, state=state,
             person=person, title=title, relative_path=relative_path,
-            pages=pages, price=price,
+            pages=pages, price=price, file_id=file_id,
         )
         return
 
@@ -450,6 +533,7 @@ async def process_work_file(
         pending_file=relative_path,
         pending_title=title,
         pending_pages=pages,
+        pending_file_id=file_id,
         price_mode=mode.value,
     )
     await edit_prompt(
@@ -503,6 +587,7 @@ async def process_work_price(
         db=db, settings=settings, state=state,
         person=person, title=title, relative_path=relative_path,
         pages=pages, price=settings_service.calculate_price(mode, pages, entered),
+        file_id=data.get("pending_file_id"),
     )
 
 
@@ -519,6 +604,7 @@ async def _create_work(
     relative_path: str,
     pages: int,
     price: int,
+    file_id: str | None = None,
 ) -> None:
     """Создаёт работу и показывает итог. Если запись в БД не удалась, сохранённый
     PDF удаляется: он никому не нужен."""
@@ -530,6 +616,7 @@ async def _create_work(
             file_path=relative_path,
             pages=pages,
             price=price,
+            telegram_file_id=file_id,
         )
     except Exception:
         with contextlib.suppress(OSError):

@@ -7,7 +7,7 @@ from database.models import Work
 _SELECT = """
     SELECT w.id, w.title, w.person_id, p.name AS person_name, w.file_path,
            w.pages, w.price, w.is_paid, w.is_printed, w.created_at,
-           w.paid_transaction_id, w.paid_amount
+           w.paid_transaction_id, w.paid_amount, w.telegram_file_id
     FROM works AS w
     JOIN people AS p ON p.id = w.person_id
 """
@@ -20,7 +20,16 @@ async def get(conn: aiosqlite.Connection, work_id: int) -> Work | None:
 
 
 async def get_all(conn: aiosqlite.Connection) -> list[Work]:
-    cursor = await conn.execute(f"{_SELECT} ORDER BY w.id")
+    """Все работы, новые сверху."""
+    cursor = await conn.execute(f"{_SELECT} ORDER BY w.id DESC")
+    return [Work.from_row(row) for row in await cursor.fetchall()]
+
+
+async def get_by_person(conn: aiosqlite.Connection, person_id: int) -> list[Work]:
+    """Работы одного пользователя, новые сверху."""
+    cursor = await conn.execute(
+        f"{_SELECT} WHERE w.person_id = ? ORDER BY w.id DESC", (person_id,)
+    )
     return [Work.from_row(row) for row in await cursor.fetchall()]
 
 
@@ -33,14 +42,16 @@ async def insert(
     pages: int,
     price: int,
     created_at: datetime,
+    telegram_file_id: str | None = None,
 ) -> int:
     cursor = await conn.execute(
         """
-        INSERT INTO works (title, person_id, file_path, pages, price, created_at)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO works
+            (title, person_id, file_path, pages, price, created_at, telegram_file_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (title, person_id, file_path, pages, price,
-         created_at.isoformat(timespec="seconds")),
+         created_at.isoformat(timespec="seconds"), telegram_file_id),
     )
     return cursor.lastrowid
 
@@ -79,6 +90,18 @@ async def sum_unpaid_prices(conn: aiosqlite.Connection, person_id: int) -> int:
 
 async def set_printed(conn: aiosqlite.Connection, work_id: int) -> None:
     await conn.execute("UPDATE works SET is_printed = 1 WHERE id = ?", (work_id,))
+
+
+async def set_unprinted(conn: aiosqlite.Connection, work_id: int) -> None:
+    await conn.execute("UPDATE works SET is_printed = 0 WHERE id = ?", (work_id,))
+
+
+async def set_telegram_file_id(
+    conn: aiosqlite.Connection, work_id: int, file_id: str
+) -> None:
+    await conn.execute(
+        "UPDATE works SET telegram_file_id = ? WHERE id = ?", (file_id, work_id)
+    )
 
 
 async def delete(conn: aiosqlite.Connection, work_id: int) -> None:

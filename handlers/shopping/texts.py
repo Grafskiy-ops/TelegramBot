@@ -42,6 +42,9 @@ def item_line(number: int, item: ShoppingItem) -> str:
     name = esc(item.name)
     text = f"{number}. <s>{name}</s> ✅" if item.is_bought else f"{number}. {name}"
     prices = price_range(item.min_price, item.max_price)
+    if item.note:
+        text += f" — {esc(item.note)}"
+        return f"{text} ({prices})" if prices else text
     return f"{text} — {prices}" if prices else text
 
 
@@ -90,6 +93,9 @@ ADD_PROMPT = (
     "(или через «;» или запятую).\n\n"
     "Например:\n"
     "<blockquote>Молоко 2,5%\nХлеб\nСыр</blockquote>\n"
+    "Количество или пометку добавьте через тире: «Молоко — 2 шт», «Картошка — 3 кг» "
+    "(«Картошка 3 кг» тоже сработает). Название товара в базе остаётся чистым, "
+    "пометка относится только к этой покупке.\n"
     f"Название — до {MAX_NAME_LENGTH} символов. Если товар уже есть в базе, "
     "вместе с ним подставятся и его цены.\n\n"
     "Или нажмите «Выбрать из базы», чтобы добавить товар, который вы уже покупали."
@@ -172,21 +178,41 @@ def item_deleted(name: str) -> str:
 # ---- Отметка купленного -----------------------------------------------------------
 
 
-def bought_screen(items: list[ShoppingItem], pending: Page[ShoppingItem]) -> str:
+def bought_screen(
+    items: list[ShoppingItem], pending: Page[ShoppingItem], notice: str | None = None
+) -> str:
     if not items:
         return "✅ Отметка купленного\n\nСписок пуст, отмечать нечего."
     text = f"✅ Отметка купленного\n\n{_items_block(items)}\n\n"
+    if notice:
+        text = f"{notice}\n\n{text}"
     if pending.total:
         text += "Нажимайте на товары, которые купили."
     else:
         text += "Все товары отмечены."
     text += (
         "\n«🏁 Завершить» закроет покупку, «🔙 Назад» вернёт в меню "
-        "(отметки сохранятся)."
+        "(отметки сохранятся). Нажали не на тот товар — «↩️ Снять отметку»."
     )
     if _has_prices(items):
         text += f"\n\n{PRICES_LEGEND}"
     return text + _page_line(pending)
+
+
+def unbought_screen(page: Page[ShoppingItem]) -> str:
+    if page.total == 0:
+        return "↩️ Снять отметку\n\nКупленных товаров нет."
+    lines = [item_line(n, i) for n, i in enumerate(page.items, page.first_number)]
+    return (
+        "↩️ Снять отметку «куплено»\n\n"
+        + "\n".join(lines)
+        + "\n\nНажмите номер товара, который нужно вернуть в «не купленные»."
+        + _page_line(page)
+    )
+
+
+def bought_undone(name: str) -> str:
+    return f"↩️ «{esc(name)}» снова не куплен."
 
 
 def finish_screen(bought: int, total: int) -> str:
@@ -204,7 +230,7 @@ NOTHING_BOUGHT = "Вы ещё ничего не отметили купленн�
 def price_prompt(
     item: ShoppingItem, position: int, total: int, auto_price: Decimal | None
 ) -> str:
-    lines = [f"💰 Цена товара ({position} из {total})", "", f"<b>{esc(item.name)}</b>"]
+    lines = [f"💰 Цена товара ({position} из {total})", "", f"<b>{esc(item.label)}</b>"]
     prices = price_range(item.min_price, item.max_price)
     if prices:
         lines.append(f"Цены в базе: {prices}")
@@ -275,16 +301,57 @@ def choose_day(year: int, month: int) -> str:
     return f"🧾 Чеки: {MONTHS[month - 1]} {year}\n\nВыберите дату чека."
 
 
-def receipt(data: Receipt) -> str:
-    item_lines = []
-    for number, item in enumerate(data.items, 1):
-        price = format_number(item.price) if item.price is not None else "цена не указана"
-        item_lines.append(f"{number}. {esc(item.name)} — {price}")
+def _receipt_price(item: ShoppingItem) -> str:
+    return format_number(item.price) if item.price is not None else "цена не указана"
+
+
+def receipt(
+    data: Receipt, page: Page[ShoppingItem], notice: str | None = None
+) -> str:
+    item_lines = [
+        f"{number}. {esc(item.label)} — {_receipt_price(item)}"
+        for number, item in enumerate(page.items, page.first_number)
+    ]
     lines = [f"🧾 Чек за {data.day:%d.%m.%Y}", "", _limited(item_lines)]
     lines += ["", f"💰 Итого: {format_number(data.total)}"]
     if data.has_missing_prices:
         lines.append("<i>Без учёта товаров, у которых цена не указана.</i>")
+    lines.append("<i>Ошиблись в цене? Нажмите номер строки, чтобы поправить.</i>")
+    return with_notice(notice, "\n".join(lines) + _page_line(page))
+
+
+def receipt_item(item: ShoppingItem) -> str:
+    prices = price_range(item.min_price, item.max_price)
+    lines = [
+        f"🧾 Строка чека за {item.bought_at:%d.%m.%Y}",
+        "",
+        f"<b>{esc(item.label)}</b>",
+        f"Цена в чеке: {_receipt_price(item)}",
+    ]
+    if prices:
+        lines.append(f"Цены товара в базе: {prices}")
     return "\n".join(lines)
+
+
+def ask_receipt_price(item: ShoppingItem) -> str:
+    return (
+        f"✏️ Новая цена: <b>{esc(item.label)}</b>\n"
+        f"Сейчас: {_receipt_price(item)}\n\n"
+        "Введите цену сообщением (например, 89 или 89,90). Минимальная и "
+        "максимальная цены товара пересчитаются."
+    )
+
+
+def confirm_receipt_delete(item: ShoppingItem) -> str:
+    return (
+        "🗑 Удаление строки чека\n\n"
+        f"Удалить «{esc(item.label)}» ({_receipt_price(item)}) из чека за "
+        f"{item.bought_at:%d.%m.%Y}?\n"
+        "<i>Цена этой покупки пропадёт и из истории цен.</i>"
+    )
+
+
+RECEIPT_ITEM_GONE = "Эта строка чека уже удалена."
 
 
 def format_day(day: date) -> str:

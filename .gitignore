@@ -8,3 +8,5 @@ storage/
 dist/
 build/
 bot.log*
+backups/
+*.patch

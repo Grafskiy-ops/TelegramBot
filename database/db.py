@@ -55,14 +55,21 @@ CREATE TABLE IF NOT EXISTS works (
     -- Сколько денег клиент отдал при оплате этой работы (может быть больше или
     -- меньше цены: излишек уходит в предоплату, нехватку покрывает предоплата).
     -- NULL у оплат, сделанных до появления этой колонки: считаем, что платили цену.
-    paid_amount INTEGER
+    paid_amount INTEGER,
+    -- file_id PDF в Telegram: по нему файл можно отправить заново, даже если
+    -- папка storage/ потерялась (локальный файл - лишь необязательный кэш).
+    telegram_file_id TEXT
 );
 
 CREATE TABLE IF NOT EXISTS expenses (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     description TEXT    NOT NULL,
     amount      INTEGER NOT NULL,
-    created_at  TEXT    NOT NULL
+    created_at  TEXT    NOT NULL,
+    -- Расход в «Финансах», который создан вместе с этим расходом. Удалили запись
+    -- в «Финансах» - расход принтера исчезает вместе с ней (и наоборот).
+    -- NULL у старых расходов, для которых парную запись найти не удалось.
+    transaction_id INTEGER REFERENCES transactions(id) ON DELETE CASCADE
 );
 """
 
@@ -83,7 +90,7 @@ CREATE TABLE IF NOT EXISTS printer_settings (
 #   название без регистра и лишних пробелов, по нему ищем дубликаты). В min_price /
 #   max_price лежат минимальная и максимальная известные цены товара.
 # shopping_items: сам список. bought_at - когда товар отметили купленным;
-#   price - цена в чеке (NULL = не указана); is_archived = 1 - покупка завершена,
+#   price - цена в чеке (NULL = не указана); note - количество/пометка; is_archived = 1 - покупка завершена,
 #   товар убран из списка, но остаётся в базе для «Чеков».
 # shopping_prices: история цен товара (по записи на каждую указанную цену).
 SHOPPING_TABLES = """
@@ -102,7 +109,9 @@ CREATE TABLE IF NOT EXISTS shopping_items (
     added_at    TEXT NOT NULL,
     bought_at   TEXT,
     price       TEXT,
-    is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1))
+    is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
+    -- Количество или пометка к позиции («2 шт», «3 кг»); название товара остаётся чистым.
+    note        TEXT
 );
 
 CREATE TABLE IF NOT EXISTS shopping_prices (
@@ -184,7 +193,7 @@ class Database:
         await self._conn.executescript(SCHEMA)
         await self._drop_legacy_work_name_column()
         await self._rebuild_transactions_if_outdated()
-        await self._add_work_payment_link_column()
+        await self._add_missing_columns()
         await self._conn.execute(
             "INSERT OR IGNORE INTO printer_settings (id, price_per_page) VALUES (1, ?)",
             (default_price_per_page,),
@@ -251,20 +260,77 @@ class Database:
             raise
         logger.info("Миграция: таблица transactions обновлена (способ 'unspecified', сумма-текст).")
 
-    async def _add_work_payment_link_column(self) -> None:
-        """Миграция: у works появились данные об оплате (ссылка на доход в
-        «Финансах» и сумма, которую отдал клиент); они нужны для отмены оплаты."""
-        cursor = await self._conn.execute("PRAGMA table_info(works)")
-        columns = {row["name"] for row in await cursor.fetchall()}
+    async def _add_missing_columns(self) -> None:
+        """Миграция: колонки, появившиеся позже первой версии таблиц.
 
-        new_columns = {
-            "paid_transaction_id": (
-                "INTEGER REFERENCES transactions(id) ON DELETE SET NULL"
-            ),
-            "paid_amount": "INTEGER",
+        * works.paid_transaction_id / paid_amount - данные об оплате (отмена оплаты);
+        * works.telegram_file_id - file_id PDF в Telegram;
+        * expenses.transaction_id - парная запись расхода в «Финансах»;
+        * shopping_items.note - количество или пометка к позиции списка покупок.
+        """
+        new_columns: dict[str, dict[str, str]] = {
+            "works": {
+                "paid_transaction_id": (
+                    "INTEGER REFERENCES transactions(id) ON DELETE SET NULL"
+                ),
+                "paid_amount": "INTEGER",
+                "telegram_file_id": "TEXT",
+            },
+            "expenses": {
+                "transaction_id": (
+                    "INTEGER REFERENCES transactions(id) ON DELETE CASCADE"
+                ),
+            },
+            "shopping_items": {"note": "TEXT"},
         }
-        for name, definition in new_columns.items():
-            if name not in columns:
-                await self._conn.execute(f"ALTER TABLE works ADD COLUMN {name} {definition}")
-                logger.info("Миграция: в works добавлена колонка %s.", name)
+        added: set[tuple[str, str]] = set()
+        for table, columns_to_add in new_columns.items():
+            cursor = await self._conn.execute(f"PRAGMA table_info({table})")
+            existing = {row["name"] for row in await cursor.fetchall()}
+            for name, definition in columns_to_add.items():
+                if name not in existing:
+                    await self._conn.execute(
+                        f"ALTER TABLE {table} ADD COLUMN {name} {definition}"
+                    )
+                    added.add((table, name))
+                    logger.info("Миграция: в %s добавлена колонка %s.", table, name)
         await self._conn.commit()
+
+        if ("expenses", "transaction_id") in added:
+            await self._link_legacy_expenses()
+
+    async def _link_legacy_expenses(self) -> None:
+        """Связывает старые расходы принтера с их записями в «Финансах».
+
+        Раньше связи не было, поэтому парную запись ищем по описанию, сумме и
+        времени (категория «Принтер», расход). Одна запись «Финансов» достаётся
+        только одному расходу. Если пару не нашли (запись в «Финансах» уже
+        удалили), расход остаётся без связи.
+        """
+        cursor = await self._conn.execute(
+            "SELECT id, description, amount, created_at FROM expenses "
+            "WHERE transaction_id IS NULL ORDER BY id"
+        )
+        linked = 0
+        for expense in await cursor.fetchall():
+            found = await self._conn.execute(
+                """
+                SELECT t.id FROM transactions AS t
+                WHERE t.kind = 'expense' AND t.category = 'printer'
+                  AND t.custom_title = ? AND t.amount = ? AND t.created_at = ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM expenses AS e WHERE e.transaction_id = t.id
+                  )
+                ORDER BY t.id LIMIT 1
+                """,
+                (expense["description"], str(expense["amount"]), expense["created_at"]),
+            )
+            row = await found.fetchone()
+            if row is not None:
+                await self._conn.execute(
+                    "UPDATE expenses SET transaction_id = ? WHERE id = ?",
+                    (row["id"], expense["id"]),
+                )
+                linked += 1
+        await self._conn.commit()
+        logger.info("Миграция: расходов принтера связано с «Финансами»: %d.", linked)

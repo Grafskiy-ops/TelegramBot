@@ -30,13 +30,28 @@ router = Router(name="shopping.bought")
 
 
 async def _render_bought(
-    callback: CallbackQuery, db: Database, page_number: int
+    callback: CallbackQuery,
+    db: Database,
+    page_number: int,
+    *,
+    last_bought: int | None = None,
+    notice: str | None = None,
 ) -> None:
+    """Экран отметки. last_bought - id только что отмеченного товара (для быстрой отмены)."""
     items = await repo.get_list(db.conn)
     # Кнопки есть только у ещё не купленных товаров; купленные остаются в тексте.
     pending = paginate([item for item in items if not item.is_bought], page_number)
+    undo = next(
+        (item for item in items if item.id == last_bought and item.is_bought), None
+    )
     await edit_callback_message(
-        callback, texts.bought_screen(items, pending), keyboards.bought_list(pending)
+        callback,
+        texts.bought_screen(items, pending, notice),
+        keyboards.bought_list(
+            pending,
+            last_bought=undo,
+            has_bought=any(item.is_bought for item in items),
+        ),
     )
 
 
@@ -57,7 +72,42 @@ async def mark_bought(
     callback: CallbackQuery, callback_data: ShopItemCallback, db: Database
 ) -> None:
     await service.mark_bought(db, callback_data.item_id)
-    await _render_bought(callback, db, callback_data.page)
+    await _render_bought(
+        callback, db, callback_data.page, last_bought=callback_data.item_id
+    )
+    await callback.answer()
+
+
+@router.callback_query(ShopItemCallback.filter(F.action == ItemAction.UNBUY))
+async def unmark_bought(
+    callback: CallbackQuery, callback_data: ShopItemCallback, db: Database
+) -> None:
+    """Снимает отметку «куплено» (и по кнопке быстрой отмены, и из списка купленных)."""
+    item = await repo.get_item(db.conn, callback_data.item_id)
+    if item is None or not await service.unmark_bought(db, callback_data.item_id):
+        await callback.answer("Отметка уже снята.")
+        await _render_bought(callback, db, 0)
+        return
+    await _render_bought(callback, db, 0, notice=texts.bought_undone(item.name))
+    await callback.answer()
+
+
+@router.callback_query(ShopCallback.filter(F.action == ShopAction.UNBOUGHT))
+async def show_unbought(
+    callback: CallbackQuery,
+    callback_data: ShopCallback,
+    state: FSMContext,
+    db: Database,
+) -> None:
+    await state.clear()
+    items = await repo.get_list(db.conn)
+    page = paginate([item for item in items if item.is_bought], callback_data.page)
+    if page.total == 0:
+        await _render_bought(callback, db, 0)
+    else:
+        await edit_callback_message(
+            callback, texts.unbought_screen(page), keyboards.unbought_list(page)
+        )
     await callback.answer()
 
 

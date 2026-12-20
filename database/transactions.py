@@ -133,6 +133,15 @@ async def set_category(
     )
 
 
+async def set_title(
+    conn: aiosqlite.Connection, transaction_id: int, custom_title: str | None
+) -> None:
+    await conn.execute(
+        "UPDATE transactions SET custom_title = ? WHERE id = ?",
+        (custom_title, transaction_id),
+    )
+
+
 async def set_amount(
     conn: aiosqlite.Connection, transaction_id: int, amount: Decimal
 ) -> None:

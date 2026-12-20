@@ -8,6 +8,8 @@ from database.models import ShoppingItem, ShoppingProduct
 from handlers.shopping.callbacks import (
     ItemAction,
     ReceiptCallback,
+    ReceiptItemAction,
+    ReceiptItemCallback,
     ReceiptLevel,
     ShopAction,
     ShopCallback,
@@ -116,12 +118,21 @@ def confirm_delete(item_id: int, page: int) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def bought_list(pending: Page[ShoppingItem]) -> InlineKeyboardMarkup:
-    """Кнопки с названиями ещё не купленных товаров, ниже «Завершить» и «Назад»."""
+def bought_list(
+    pending: Page[ShoppingItem],
+    *,
+    last_bought: ShoppingItem | None = None,
+    has_bought: bool = False,
+) -> InlineKeyboardMarkup:
+    """Кнопки с названиями ещё не купленных товаров, ниже «Завершить» и «Назад».
+
+    last_bought - только что отмеченный товар: под списком появляется кнопка
+    быстрой отмены. has_bought - есть купленные: можно снять отметку у любого.
+    """
     builder = InlineKeyboardBuilder()
     for item in pending.items:
         builder.button(
-            text=_short(item.name),
+            text=_short(item.label),
             callback_data=ShopItemCallback(
                 action=ItemAction.BUY, item_id=item.id, page=pending.page
             ).pack(),
@@ -132,13 +143,43 @@ def bought_list(pending: Page[ShoppingItem]) -> InlineKeyboardMarkup:
         builder.button(text="◀️", callback_data=prev_cb)
     if next_cb is not None:
         builder.button(text="▶️", callback_data=next_cb)
+
+    extras = 0
+    if last_bought is not None:
+        builder.button(
+            text=f"↩️ Вернуть: {_short(last_bought.name)}",
+            callback_data=ShopItemCallback(
+                action=ItemAction.UNBUY, item_id=last_bought.id, page=pending.page
+            ).pack(),
+        )
+        extras += 1
+    if has_bought:
+        builder.button(text="↩️ Снять отметку…", callback_data=_go(ShopAction.UNBOUGHT))
+        extras += 1
     builder.button(text="🏁 Завершить", callback_data=_go(ShopAction.FINISH))
     builder.button(text=BACK_TEXT, callback_data=_go(ShopAction.MENU))
 
     count = len(pending.items)
     nav = (prev_cb is not None) + (next_cb is not None)
-    builder.adjust(*_grid([2] * (count // 2) + [count % 2] + [nav] + [2]))
+    builder.adjust(*_grid([2] * (count // 2) + [count % 2] + [nav] + [1] * extras + [2]))
     return builder.as_markup()
+
+
+def unbought_list(page: Page[ShoppingItem]) -> InlineKeyboardMarkup:
+    """Купленные товары с номерами: нажатие возвращает товар в «не купленные»."""
+    prev_cb, next_cb = _nav(page, lambda p: _go(ShopAction.UNBOUGHT, p))
+    return numbered_list_keyboard(
+        first_number=page.first_number,
+        record_callbacks=[
+            ShopItemCallback(
+                action=ItemAction.UNBUY, item_id=item.id, page=page.page
+            ).pack()
+            for item in page.items
+        ],
+        prev_callback=prev_cb,
+        next_callback=next_cb,
+        back_callback=_go(ShopAction.BOUGHT),
+    )
 
 
 def finish_choice() -> InlineKeyboardMarkup:
@@ -225,12 +266,82 @@ def receipt_days(days: Sequence[date], year: int) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def receipt_view(day: date) -> InlineKeyboardMarkup:
-    builder = InlineKeyboardBuilder()
-    builder.button(
-        text=BACK_TEXT,
-        callback_data=_receipt_callback(
+def receipt_view(day: date, page: Page[ShoppingItem]) -> InlineKeyboardMarkup:
+    """Номера строк чека (правка цены), стрелки листания и «Назад» к датам."""
+
+    def view(page_number: int) -> str:
+        return ReceiptCallback(
+            level=ReceiptLevel.VIEW,
+            year=day.year, month=day.month, day=day.day, page=page_number,
+        ).pack()
+
+    prev_cb, next_cb = _nav(page, view)
+    return numbered_list_keyboard(
+        first_number=page.first_number,
+        record_callbacks=[
+            ReceiptItemCallback(
+                action=ReceiptItemAction.OPEN, item_id=item.id, page=page.page
+            ).pack()
+            for item in page.items
+        ],
+        prev_callback=prev_cb,
+        next_callback=next_cb,
+        back_callback=_receipt_callback(
             ReceiptLevel.DAYS, year=day.year, month=day.month
         ),
     )
+
+
+def _receipt_item_cb(action: ReceiptItemAction, item_id: int, page: int) -> str:
+    return ReceiptItemCallback(action=action, item_id=item_id, page=page).pack()
+
+
+def receipt_item_card(item: ShoppingItem, page: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text="✏️ Изменить цену",
+        callback_data=_receipt_item_cb(ReceiptItemAction.EDIT, item.id, page),
+    )
+    if item.price is not None:
+        builder.button(
+            text="🚫 Убрать цену",
+            callback_data=_receipt_item_cb(ReceiptItemAction.CLEAR, item.id, page),
+        )
+    builder.button(
+        text="🗑 Удалить строку",
+        callback_data=_receipt_item_cb(ReceiptItemAction.ASK_DELETE, item.id, page),
+    )
+    builder.button(text=BACK_TEXT, callback_data=back_to_receipt_cb(item, page))
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def back_to_receipt_cb(item: ShoppingItem, page: int) -> str:
+    day = item.bought_at.date() if item.bought_at else item.added_at.date()
+    return ReceiptCallback(
+        level=ReceiptLevel.VIEW,
+        year=day.year, month=day.month, day=day.day, page=page,
+    ).pack()
+
+
+def back_to_receipt_item(item_id: int, page: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text=BACK_TEXT,
+        callback_data=_receipt_item_cb(ReceiptItemAction.OPEN, item_id, page),
+    )
+    return builder.as_markup()
+
+
+def confirm_receipt_delete(item_id: int, page: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text="✅ Да, удалить",
+        callback_data=_receipt_item_cb(ReceiptItemAction.DELETE, item_id, page),
+    )
+    builder.button(
+        text="❌ Отмена",
+        callback_data=_receipt_item_cb(ReceiptItemAction.OPEN, item_id, page),
+    )
+    builder.adjust(2)
     return builder.as_markup()

@@ -12,3 +12,7 @@ class ShoppingAddItems(StatesGroup):
 
 class ShoppingSetPrice(StatesGroup):
     waiting_for_price = State()  # ждём цену очередного купленного товара
+
+
+class ShoppingEditReceiptPrice(StatesGroup):
+    waiting_for_price = State()  # ждём новую цену строки чека

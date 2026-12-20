@@ -7,13 +7,13 @@
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from datetime import date, datetime, time, timedelta
 
 import aiosqlite
 
 from database import Database
-from database import transactions
+from database import expenses, transactions
 from database.models import Category, PaymentMethod, Transaction, TransactionKind
 from services.numbers import parse_decimal
 from services.pagination import PAGE_SIZE, Page, clamp_page, page_count
@@ -273,6 +273,10 @@ async def change_category(
             return
         title = custom_title if category is Category.OTHER else None
         await transactions.set_category(conn, transaction_id, category, title)
+        if category is not Category.PRINTER:
+            # Запись больше не «Принтер»: её расход не должен оставаться
+            # в статистике принтера.
+            await expenses.delete_by_transaction(conn, transaction_id)
 
     return await _update_record(db, transaction_id, apply)
 
@@ -280,10 +284,15 @@ async def change_category(
 async def change_amount(
     db: Database, transaction_id: int, amount: Decimal
 ) -> Transaction | None:
-    return await _update_record(
-        db, transaction_id,
-        lambda conn, _: transactions.set_amount(conn, transaction_id, amount),
-    )
+
+    async def apply(conn: aiosqlite.Connection, record: Transaction) -> None:
+        await transactions.set_amount(conn, transaction_id, amount)
+        # Расход принтера хранит целые суммы: копейки округляются.
+        await expenses.set_amount_by_transaction(
+            conn, transaction_id, int(amount.quantize(Decimal(1), ROUND_HALF_UP))
+        )
+
+    return await _update_record(db, transaction_id, apply)
 
 
 async def change_date(
@@ -295,5 +304,6 @@ async def change_date(
     async def apply(conn: aiosqlite.Connection, record: Transaction) -> None:
         new_moment = datetime.combine(new_date, record.created_at.time())
         await transactions.set_created_at(conn, transaction_id, new_moment)
+        await expenses.set_created_at_by_transaction(conn, transaction_id, new_moment)
 
     return await _update_record(db, transaction_id, apply)

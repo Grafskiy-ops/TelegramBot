@@ -42,8 +42,8 @@ async def process_names(
     prompt_id: int = data["prompt_message_id"]
 
     parsed = service.parse_names(message.text)
-    if parsed.names:
-        result = await service.add_products(db, parsed.names)
+    if parsed.items:
+        result = await service.add_products(db, parsed.items)
         notice = texts.add_result(result.added, result.existing, parsed.too_long)
     elif parsed.too_long:
         notice = texts.add_result([], [], parsed.too_long)

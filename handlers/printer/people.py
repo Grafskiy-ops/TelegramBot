@@ -4,8 +4,10 @@ from aiogram.types import CallbackQuery, Message
 
 from database import Database
 from database import people as people_repo
-from handlers.printer import keyboards, texts
+from handlers.printer import keyboards, texts, views
 from handlers.printer.callbacks import (
+    OwnersCallback,
+    PeopleListCallback,
     PersonAction,
     PersonCallback,
     PrinterAction,
@@ -24,18 +26,30 @@ router = Router(name="printer.people")
 
 @router.callback_query(PrinterCallback.filter(F.action == PrinterAction.ADD_WORK))
 async def choose_work_owner(callback: CallbackQuery, db: Database) -> None:
-    people = await people_repo.get_all(db.conn)
-    await edit_callback_message(
-        callback, texts.PICK_OWNER, keyboards.owner_picker(people)
-    )
+    await views.render_owner_picker(callback, db)
+    await callback.answer()
+
+
+@router.callback_query(OwnersCallback.filter())
+async def choose_work_owner_page(
+    callback: CallbackQuery, callback_data: OwnersCallback, db: Database
+) -> None:
+    await views.render_owner_picker(callback, db, callback_data.page)
     await callback.answer()
 
 
 @router.callback_query(PrinterCallback.filter(F.action == PrinterAction.ALL_PEOPLE))
 async def show_people(callback: CallbackQuery, db: Database) -> None:
-    people = await people_repo.get_all(db.conn)
-    await edit_callback_message(
-        callback, texts.PEOPLE_LIST, keyboards.people_list(people)
+    await views.render_people_list(callback, db)
+    await callback.answer()
+
+
+@router.callback_query(PeopleListCallback.filter())
+async def show_people_page(
+    callback: CallbackQuery, callback_data: PeopleListCallback, db: Database
+) -> None:
+    await views.render_people_list(
+        callback, db, callback_data.flt, callback_data.page
     )
     await callback.answer()
 
@@ -114,17 +128,17 @@ async def process_new_person_name(
 
 @router.callback_query(PersonCallback.filter(F.action == PersonAction.OPEN))
 async def open_person(
-    callback: CallbackQuery, callback_data: PersonCallback, db: Database
+    callback: CallbackQuery,
+    callback_data: PersonCallback,
+    state: FSMContext,
+    db: Database,
 ) -> None:
-    person = await people_repo.get(db.conn, callback_data.person_id)
-    if person is None:
-        await callback.answer("❌ Пользователь не найден.", show_alert=True)
-        return
-
-    await edit_callback_message(
-        callback, texts.person_card(person.name), keyboards.person_card(person)
-    )
-    await callback.answer()
+    # Сюда ведёт «Назад» из запросов имени и суммы: сбрасываем незаконченный ввод.
+    await state.clear()
+    if await views.render_person_card(
+        callback, db, callback_data.person_id, callback_data.page
+    ):
+        await callback.answer()
 
 
 @router.callback_query(PersonCallback.filter(F.action == PersonAction.REMOVE))
@@ -160,15 +174,10 @@ async def remove_person(
         except people_repo.PersonHasWorksError:
             result = (
                 f"❌ Нельзя удалить «{esc(person.name)}»: у него есть работы. "
-                "Сначала удалите их."
+                "Сначала удалите их (в карточке есть «Удалить все работы»)."
             )
         else:
             result = f"✅ Пользователь «{esc(person.name)}» удалён."
 
-    people = await people_repo.get_all(db.conn)
-    await edit_callback_message(
-        callback,
-        f"{result}\n\n{texts.PEOPLE_LIST}",
-        keyboards.people_list(people),
-    )
+    await views.render_people_list(callback, db, notice=result)
     await callback.answer()

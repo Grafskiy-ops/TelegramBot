@@ -43,6 +43,9 @@ class Work:
     paid_transaction_id: int | None = None
     # Сколько денег клиент отдал при оплате (None: оплата до появления этого поля).
     paid_amount: int | None = None
+    # file_id PDF в Telegram (None: у работ, добавленных до появления этого поля,
+    # пока файл хотя бы раз не отправили с диска).
+    telegram_file_id: str | None = None
 
     @property
     def display_name(self) -> str:
@@ -73,6 +76,7 @@ class Work:
             created_at=datetime.fromisoformat(row["created_at"]),
             paid_transaction_id=row["paid_transaction_id"],
             paid_amount=row["paid_amount"],
+            telegram_file_id=row["telegram_file_id"],
         )
 
 
@@ -113,6 +117,8 @@ class Expense:
     description: str
     amount: int
     created_at: datetime
+    # Парная запись расхода в «Финансах» (None: у старых расходов без пары).
+    transaction_id: int | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Self:
@@ -121,6 +127,7 @@ class Expense:
             description=row["description"],
             amount=row["amount"],
             created_at=datetime.fromisoformat(row["created_at"]),
+            transaction_id=row["transaction_id"],
         )
 
 
@@ -207,6 +214,12 @@ class ShoppingItem:
     added_at: datetime
     bought_at: datetime | None  # когда отмечен купленным
     price: Decimal | None  # цена в чеке (None - не указана)
+    note: str | None = None  # количество или пометка («2 шт», «3 кг»)
+
+    @property
+    def label(self) -> str:
+        """Название с пометкой для кнопок: «Молоко (2 шт)»."""
+        return f"{self.name} ({self.note})" if self.note else self.name
 
     @property
     def is_bought(self) -> bool:
@@ -225,6 +238,7 @@ class ShoppingItem:
                 datetime.fromisoformat(row["bought_at"]) if row["bought_at"] else None
             ),
             price=_optional_decimal(row["price"]),
+            note=row["note"],
         )
 
 

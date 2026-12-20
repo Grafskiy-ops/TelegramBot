@@ -26,3 +26,15 @@ class ChangePricePerPage(StatesGroup):
 
 class PayWork(StatesGroup):
     waiting_for_amount = State()  # сколько клиент заплатил за работу
+
+
+class RenamePerson(StatesGroup):
+    waiting_for_name = State()
+
+
+class PayDebt(StatesGroup):
+    waiting_for_amount = State()  # сколько клиент заплатил в счёт долга (или авансом)
+
+
+class EditExpense(StatesGroup):
+    waiting_for_text = State()  # новое «описание сумма» для расхода
