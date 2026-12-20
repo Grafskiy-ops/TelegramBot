@@ -402,8 +402,7 @@ async def remove_work(
         result = f"✅ Работа «{esc(work.title)}» удалена."
         if not work.is_paid:
             result += (
-                f"\n📌 Долг за неё ({work.price}) остался у клиента: его можно "
-                "закрыть кнопкой «Оплачен долг» в карточке пользователя."
+                f"\n📌 Долг за неё ({work.price}) остался у клиента."
             )
 
     if work is not None and callback_data.flt is WorkFilter.PERSON:

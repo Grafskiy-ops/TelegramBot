@@ -73,8 +73,6 @@ async def cmd_backup(message: Message, db: Database) -> None:
         await message.answer_document(
             FSInputFile(path),
             caption=(
-                "💾 Резервная копия базы данных.\n"
-                "PDF-файлы работ в неё не входят: бот присылает их по file_id из "
-                "Telegram (у старых работ — из папки storage)."
+                "💾 Резервная копия базы данных."
             ),
         )

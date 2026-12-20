@@ -14,12 +14,7 @@ from utils.text import esc
 FINANCE_MENU = "💼 Раздел 'Финансы'\n\nВыберите что хотите сделать."
 STATS_MENU = "📊 Статистика\n\nВыберите период."
 
-PERIOD_PROMPT = (
-    "📆 Введите период в формате:\n"
-    "дд:мм:гг - дд:мм:гг\n\n"
-    "Или одну дату (дд:мм:гг): тогда будет показана статистика за этот день.\n\n"
-    "Например: 01:12:26 - 08:12:26 или 05:12:26"
-)
+PERIOD_PROMPT = "📆 Введите период:"
 PERIOD_FORMAT_ERROR = (
     "❌ Неверный формат!\n\n"
     "Введите период в формате:\n"
@@ -39,7 +34,7 @@ PERIOD_ORDER_ERROR = (
     "дд:мм:гг - дд:мм:гг"
 )
 
-DATE_PROMPT = "📅 Введите новую дату в формате:\nдд:мм:гг\n\nНапример: 08:12:26"
+DATE_PROMPT = "📅 Введите новую дату:"
 DATE_FORMAT_ERROR = (
     "❌ Неверный формат!\n\n"
     "Введите дату в формате:\n"
@@ -105,7 +100,7 @@ def choose_category(kind: TransactionKind, method: PaymentMethod) -> str:
 def ask_title(kind: TransactionKind, method: PaymentMethod) -> str:
     return (
         f"{_selection(kind, method, Category.OTHER)}\n\n"
-        "✏️ Введите название (например: Кофе):"
+        "✏️ Введите название:"
     )
 
 
@@ -117,7 +112,7 @@ def ask_amount(
 ) -> str:
     return (
         f"{_selection(kind, method, category, custom_title)}\n\n"
-        "💰 Введите сумму (можно с запятой):"
+        "💰 Введите сумму:"
     )
 
 
@@ -253,11 +248,7 @@ def exclude_list(
             f"{category_text(entry.category, entry.custom_title)} — {format_number(entry.amount)}"
         )
 
-    hint = (
-        "Выберите номер категории, чтобы исключить её из статистики. "
-        "Повторное нажатие вернёт категорию (🚫 — исключена)."
-    )
-    return f"{header}\n\n" + "\n".join(lines) + f"\n\n{hint}"
+    return f"{header}\n\n" + "\n".join(lines)
 
 
 # ---- Удаление и редактирование записей ----------------------------------------
@@ -324,7 +315,7 @@ def records_list(
         _record_line(page.first_number + index, item)
         for index, item in enumerate(page.items)
     )
-    parts.append(f"{header}\n\n{lines}\n\nВыберите номер записи:")
+    parts.append(f"{header}\n\n{lines}")
     return "\n\n".join(parts)
 
 
@@ -361,14 +352,14 @@ def edit_choose_category(record: Transaction) -> str:
 
 
 def edit_ask_title(record: Transaction) -> str:
-    return "✏️ Редактирование записи\n\n✏️ Введите название (например: Кофе):"
+    return "✏️ Редактирование записи\n\n✏️ Введите название:"
 
 
 def edit_ask_amount(record: Transaction) -> str:
     return (
         "✏️ Редактирование записи\n"
         f"Сейчас: {format_number(record.amount)}\n\n"
-        "💰 Введите новую сумму (можно с запятой):"
+        "💰 Введите новую сумму:"
     )
 
 

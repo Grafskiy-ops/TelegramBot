@@ -29,17 +29,19 @@ from utils.text import esc
 PRINTER_MENU = "🖨 Раздел 'Принтер'\n\nВыберите что хотите сделать."
 PICK_OWNER = "📄 Добавление работы\n\nВыберите владельца файла."
 NEW_PERSON_PROMPT = "➕ Добавление пользователя\n\nВведите имя нового пользователя."
-EXPENSE_PROMPT = (
-    "➕ Введите расход в формате:\n{Описание} {сумма}\n\n"
-    "Способ оплаты (наличные или безнал) выберете следующим шагом."
-)
+EXPENSE_PROMPT = "➕ Введите расход:"
 EXPENSE_FORMAT_ERROR = (
     "❌ Неверный формат!\n\n"
     "Введите расход в формате:\n"
     "{Описание} {сумма}\n\n"
     "Например: Бумага 500 лист. 500"
 )
-EXPENSE_AMOUNT_ERROR = "❌ Сумма должна быть положительным целым числом."
+EXPENSE_AMOUNT_ERROR = (
+    "❌ Сумма должна быть положительным целым числом.\n\n"
+    "Введите расход в формате:\n"
+    "{Описание} {сумма}\n\n"
+    "Например: Бумага 500 лист. 500"
+)
 
 
 def _with_notice(notice: str | None, text: str) -> str:
@@ -65,9 +67,6 @@ PEOPLE_FILTER_TITLES: dict[PeopleFilter, str] = {
     PeopleFilter.ALL: "Все",
     PeopleFilter.DEBT: "С долгом",
 }
-
-WORK_LEGEND = "<i>🖨 печать · 💲 оплата · ✅ готово · ⏳ ждёт печати · ❗ не оплачена</i>"
-
 
 def work_status(work: Work) -> str:
     printed = "🖨✅" if work.is_printed else "🖨⏳"
@@ -97,7 +96,6 @@ def works_list(
     lines = [work_line(n, w) for n, w in enumerate(page.items, page.first_number)]
     body = (
         f"{title}\n\n" + "\n".join(lines)
-        + "\n\nНажмите номер работы, чтобы открыть её.\n" + WORK_LEGEND
         + _page_line(page)
     )
     return _with_notice(notice, body)
@@ -132,7 +130,6 @@ def people_list(
         lines.append(f"{number}. {esc(person.name)} — {balance}")
     body = (
         f"{title}\n\n" + "\n".join(lines)
-        + "\n\nНажмите номер, чтобы открыть карточку пользователя."
         + _page_line(page)
     )
     return _with_notice(notice, body)
@@ -165,8 +162,6 @@ def work_card(work: Work, notice: str | None = None) -> str:
         "🖨 Печать: " + ("✅ распечатана" if work.is_printed else "⏳ не распечатана"),
         f"💲 Оплата: {payment}",
         source,
-        "",
-        "Выберите действие с работой.",
     ]
     return _with_notice(notice, "\n".join(lines))
 
@@ -196,7 +191,6 @@ def person_card(
             work_line(n, w, with_person=False)
             for n, w in enumerate(page.items, page.first_number)
         ]
-        lines += ["", "Нажмите номер, чтобы открыть работу.", WORK_LEGEND]
     return _with_notice(notice, "\n".join(lines) + _page_line(page))
 
 
@@ -274,24 +268,17 @@ def all_works_deleted(person: Person, count: int) -> str:
 def pay_debt_choice(person: Person) -> str:
     if person.debt > 0:
         head = f"📉 Долг: {person.debt}"
-        hint = (
-            "▶️ Продолжить — клиент закрывает весь долг.\n"
-            "✍️ Ввести сумму — если заплатил часть (или больше: остаток станет предоплатой)."
-        )
     else:
         head = "✅ Долга нет."
         if person.debt < 0:
             head += f" Уже есть предоплата: {-person.debt}."
-        hint = "✍️ Ввести сумму — принять аванс: он зачтётся при оплате будущих работ."
-    return f"💵 Оплата долга · {esc(person.name)}\n\n{head}\n\n{hint}"
+    return f"💵 Оплата долга · {esc(person.name)}\n\n{head}"
 
 
 def ask_debt_amount(person: Person) -> str:
-    text = "✍️ Введите, сколько клиент заплатил сейчас (целое число больше нуля).\n\n"
+    text = "✍️ Введите, сколько клиент заплатил сейчас."
     if person.debt > 0:
-        text += f"📉 Долг: {person.debt}\nЕсли сумма больше долга, остаток станет предоплатой."
-    else:
-        text += "Долга нет: вся сумма станет предоплатой клиента."
+        text += f"\n\n📉 Долг: {person.debt}"
     return text
 
 
@@ -330,11 +317,11 @@ def debt_paid(result: DebtPaymentResult) -> str:
     return text
 
 
-NO_DEBT = "У клиента нет долга, закрывать нечего. Можно принять аванс («Ввести сумму»)."
+NO_DEBT = "У клиента нет долга."
 
 
 def ask_for_pdf(person_name: str) -> str:
-    return f"📄 Выбран пользователь: {esc(person_name)}\n\nПришлите .pdf файл с работой."
+    return f"📄 Выбран пользователь: {esc(person_name)}\n\nПришлите файл с работой."
 
 
 def work_added(
@@ -348,10 +335,7 @@ def work_added(
         f"💰 Стоимость: {price}\n"
     )
     if credit > 0:
-        text += (
-            f"\n🪙 У клиента предоплата: {credit}. Она будет учтена "
-            "при оплате работы («Оплачена» → «Продолжить»)."
-        )
+        text += f"\n🪙 У клиента предоплата: {credit}"
     return text
 
 
@@ -381,20 +365,13 @@ def pay_choice(info: PaymentInfo) -> str:
     if info.credit:
         lines.append(f"🪙 Предоплата клиента: {info.credit} (будет учтена)")
     lines.append(f"📥 К оплате сейчас: {info.due}")
-    lines.append(
-        "\n▶️ Продолжить — клиент платит ровно «к оплате».\n"
-        "✍️ Ввести сумму — если клиент заплатил больше: остаток сохранится "
-        "как его предоплата (в долге со знаком минус) и пойдёт в счёт следующих работ."
-    )
     return "\n".join(lines)
 
 
 def ask_pay_amount(info: PaymentInfo) -> str:
     return (
-        f"✍️ Введите, сколько клиент заплатил сейчас "
-        f"(целое число, не меньше {info.due}).\n\n"
-        f"💰 Стоимость работы: {info.work.price}\n"
-        "Если сумма больше, остаток станет предоплатой клиента."
+        "✍️ Введите, сколько клиент заплатил сейчас.\n\n"
+        f"💰 Стоимость работы: {info.work.price}"
     )
 
 
@@ -456,8 +433,7 @@ def confirm_remove_work(work: Work) -> str:
     if not work.is_paid:
         text += (
             f"\nРабота не оплачена: её стоимость ({work.price}) останется долгом "
-            f"клиента «{esc(work.person_name)}». Закрыть его можно кнопкой "
-            "«Оплачен долг» в карточке пользователя."
+            f"клиента «{esc(work.person_name)}»."
         )
     return text
 
@@ -476,20 +452,16 @@ def confirm_remove_person(person: Person) -> str:
 
 # ---- Цена работы вручную и настройки ----------------------------------------
 
-PRICE_ERROR = "❌ Введите целое неотрицательное число.\n\n"
-PRICE_PER_PAGE_PROMPT = "✏️ Введите новую цену за лист (целое число больше нуля)."
-PRICE_PER_PAGE_ERROR = "❌ Введите целое число больше нуля.\n\n"
+PRICE_ERROR = "❌ Введите целое неотрицательное число (0 — бесплатно).\n\n"
+PRICE_PER_PAGE_PROMPT = "✏️ Введите новую цену за лист."
+PRICE_PER_PAGE_ERROR = "❌ Введите целое число больше нуля (например: 5).\n\n"
 
 
 def ask_price(mode: PriceMode, title: str, pages: int) -> str:
     accepted = f"📄 Файл принят: «{esc(title)}», страниц: {pages}.\n\n"
     if mode is PriceMode.MANUAL_WORK:
-        return accepted + "💵 Введите цену всей работы (целое число, 0 — бесплатно):"
-    return (
-        accepted
-        + "📄 Введите цену за лист (целое число, 0 — бесплатно).\n"
-        + f"Стоимость работы = цена листа × {pages}."
-    )
+        return accepted + "💵 Введите цену всей работы:"
+    return accepted + "📄 Введите цену за лист:"
 
 
 def settings_text(settings: PrinterSettings, notice: str | None = None) -> str:
@@ -499,12 +471,8 @@ def settings_text(settings: PrinterSettings, notice: str | None = None) -> str:
     text = (
         "⚙️ Настройки принтера\n\n"
         f"💲 Цена за лист: {settings.price_per_page}\n\n"
-        "Как задаётся цена новой работы:\n"
         f"• цена работы вручную: {mark(settings.manual_work_price)}\n"
-        f"• цена листа вручную: {mark(settings.manual_sheet_price)}\n\n"
-        "Включён может быть только один режим (или ни одного: тогда цена = "
-        "страницы × цена за лист). При включённом режиме после загрузки PDF "
-        "бот спросит цену."
+        f"• цена листа вручную: {mark(settings.manual_sheet_price)}"
     )
     return f"{notice}\n\n{text}" if notice else text
 
@@ -522,8 +490,7 @@ def expenses_list(
         )
     text = (
         f"💰 Расходы принтера ({page.total}), всего: {total_amount}\n\n"
-        f"<pre>{esc(chr(10).join(lines))}</pre>\n"
-        "Нажмите номер, чтобы изменить или удалить расход."
+        f"<pre>{esc(chr(10).join(lines))}</pre>"
         + _page_line(page)
     )
     return _with_notice(notice, text)
@@ -534,16 +501,14 @@ def expense_card(expense: Expense) -> str:
         f"💰 Расход\n\n"
         f"📝 Описание: {esc(expense.description)}\n"
         f"💵 Сумма: {expense.amount}\n"
-        f"📅 Дата: {expense.created_at:%d.%m.%Y %H:%M}\n\n"
-        "Правка и удаление действуют и на запись в «Финансах»."
+        f"📅 Дата: {expense.created_at:%d.%m.%Y %H:%M}"
     )
 
 
 def ask_expense_edit(expense: Expense) -> str:
     return (
         f"✏️ Изменение расхода: {esc(expense.description)} — {expense.amount}\n\n"
-        "Введите новые данные в формате:\n{Описание} {сумма}\n\n"
-        "Например: Бумага 500 лист. 450"
+        "Введите новые данные:"
     )
 
 
@@ -584,10 +549,7 @@ def _people_block(stats: Statistics) -> str:
         lines.append(
             f"{_short(person.name, 12):<13}{person.received:<10}{person.debt}"
         )
-    block = f"👥 Пользователи\n<pre>{esc("\n".join(lines))}</pre>"
-    if any(person.debt < 0 for person in stats.people):
-        block += "\nℹ️ Долг со знаком минус — предоплата клиента (заплатил вперёд)."
-    return block
+    return f"👥 Пользователи\n<pre>{esc("\n".join(lines))}</pre>"
 
 
 def _works_block(title: str, works: Sequence[Work]) -> str:
@@ -611,11 +573,7 @@ def statistics(stats: Statistics) -> str:
 
     # Предоплаты клиентов (отрицательный долг) уменьшают общий долг: так и «долг»,
     # и прибыль «с учётом долга» остаются согласованными. Говорим об этом явно.
-    prepaid_note = (
-        " (с учётом предоплат клиентов)"
-        if any(person.debt < 0 for person in stats.people)
-        else ""
-    )
+    prepaid_note = ""
     blocks.append(
         "📈 Общая информация\n"
         f"Общий долг: {stats.total_debt}{prepaid_note}\n"
