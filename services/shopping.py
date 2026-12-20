@@ -3,15 +3,18 @@
 import re
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from database import Database
 from database import shopping as repo
-from database.models import ShoppingItem
-from services.numbers import parse_decimal
+from database.models import ShoppingCard, ShoppingItem
+from services.numbers import format_number, parse_decimal, parse_money
 
 MAX_NAME_LENGTH = 64
 MAX_NOTE_LENGTH = 32
+MAX_QUANTITY = Decimal(100_000)
+MAX_CARD_NAME_LENGTH = 32
+MAX_CARDS = 40
 
 # Товары разделяются переводом строки, «;» или запятой. Запятая между цифрами
 # разделителем не считается: «Молоко 2,5%» остаётся одним товаром.
@@ -31,11 +34,20 @@ _NOTE_QUANTITY = re.compile(
 )
 _QUANTITY_ONLY = re.compile(r"^\d+(?:[.,]\d+)?$")
 
+# Количество с необязательной единицей: «3», «1,5 кг», «2 уп». Единицы объёма и
+# веса в маленьких величинах («0,5 л», «200 г») - свойство товара, а не количество
+# штук, поэтому в пометке «Кола — 0,5 л» количество остаётся равным 1.
+_QUANTITY_INPUT = re.compile(r"^(?P<number>\d+(?:[.,]\d+)?)\s*(?P<unit>[^\d\s].*)?$")
+_MEASURE_UNITS = frozenset(
+    {"л", "мл", "литр", "литра", "литров", "г", "гр", "грамм", "см", "мм", "м"}
+)
+
 
 @dataclass(frozen=True, slots=True)
 class ParsedItem:
     name: str
-    note: str | None = None  # количество или пометка
+    note: str | None = None  # подпись к количеству или пометка
+    quantity: Decimal = Decimal(1)  # сколько штук нужно
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,6 +87,60 @@ def split_note(part: str) -> tuple[str, str | None]:
     return text, None
 
 
+def _to_quantity(number: str) -> Decimal:
+    """«1,5» -> Decimal('1.5'). Количество - положительное число, до трёх знаков
+    после запятой. Бросает ValueError, если ввод некорректен."""
+    value = parse_decimal(number, max_decimals=3)
+    if value <= 0 or value > MAX_QUANTITY:
+        raise ValueError(f"bad quantity: {number!r}")
+    return value
+
+
+def _normalize_unit(unit: str | None) -> str:
+    return (unit or "").strip().rstrip(".").casefold()
+
+
+def quantity_from_note(note: str | None) -> Decimal:
+    """Количество, заложенное в пометке: «3 кг» -> 3, «2 шт» -> 2; «большое»
+    и «0,5 л» -> 1 (в них нет количества штук)."""
+    if not note:
+        return Decimal(1)
+    match = _QUANTITY_INPUT.match(note.strip())
+    if match is None or _normalize_unit(match["unit"]) in _MEASURE_UNITS:
+        return Decimal(1)
+    try:
+        return _to_quantity(match["number"])
+    except ValueError:
+        return Decimal(1)
+
+
+def parse_quantity(
+    text: str, current_note: str | None = None
+) -> tuple[Decimal, str | None]:
+    """Разбор введённого количества: «3», «1,5 кг», «2 уп» -> (количество, пометка).
+
+    Если единица не указана, берётся прежняя из пометки позиции (кроме литров и
+    граммов), а иначе «шт». Количество 1 без единицы - обычная позиция без пометки (None).
+    Бросает ValueError, если ввод некорректен.
+    """
+    match = _QUANTITY_INPUT.match(" ".join(text.split()))
+    if match is None:
+        raise ValueError("not a quantity")
+    quantity = _to_quantity(match["number"])
+    unit = (match["unit"] or "").strip()
+    if not unit and current_note:
+        previous = _QUANTITY_INPUT.match(current_note.strip())
+        previous_unit = (previous["unit"] or "").strip() if previous else ""
+        if _normalize_unit(previous_unit) not in _MEASURE_UNITS:
+            unit = previous_unit
+    if not unit and quantity != 1:
+        unit = "шт"
+    note = f"{format_number(quantity)} {unit}".strip() if unit else None
+    if note is not None and len(note) > MAX_NOTE_LENGTH:
+        raise ValueError("note is too long")
+    return quantity, note
+
+
 def parse_names(text: str) -> ParsedNames:
     """«Молоко — 2 шт; хлеб\nСыр» -> [Молоко (2 шт), хлеб, Сыр] (повторы отбрасываются)."""
     items: list[ParsedItem] = []
@@ -92,17 +158,14 @@ def parse_names(text: str) -> ParsedNames:
         key = repo.name_key(name)
         if key not in seen:
             seen.add(key)
-            items.append(ParsedItem(name, note))
+            items.append(ParsedItem(name, note, quantity_from_note(note)))
     return ParsedNames(items, too_long)
 
 
 def parse_price(text: str) -> Decimal:
     """«89,9» -> Decimal('89.9'). Цена - положительное число, до двух знаков
     после запятой. Бросает ValueError, если ввод некорректен."""
-    value = parse_decimal(text, max_decimals=2)
-    if value <= 0:
-        raise ValueError("price must be positive")
-    return value
+    return parse_money(text)
 
 
 async def add_products(db: Database, items: list[ParsedItem]) -> AddResult:
@@ -117,20 +180,35 @@ async def add_products(db: Database, items: list[ParsedItem]) -> AddResult:
     async with db.transaction() as conn:
         for item in items:
             product = await repo.get_or_create_product(conn, item.name, now)
-            item_id = await repo.add_item(conn, product.id, now, item.note)
+            item_id = await repo.add_item(
+                conn, product.id, now, item.note, item.quantity
+            )
             (added if item_id is not None else existing).append(product.name)
     return AddResult(added, existing)
 
 
-async def add_known_product(db: Database, product_id: int) -> str | None:
-    """Добавляет в список товар из базы. Возвращает его название
+async def add_known_product(
+    db: Database,
+    product_id: int,
+    quantity: Decimal = Decimal(1),
+    note: str | None = None,
+) -> str | None:
+    """Добавляет в список товар из базы в нужном количестве. Возвращает его название
     (None, если такого товара уже нет)."""
     async with db.transaction() as conn:
         product = await repo.get_product(conn, product_id)
         if product is None:
             return None
-        await repo.add_item(conn, product.id, datetime.now())
+        await repo.add_item(conn, product.id, datetime.now(), note, quantity)
         return product.name
+
+
+async def change_quantity(
+    db: Database, item_id: int, quantity: Decimal, note: str | None
+) -> bool:
+    """Меняет количество позиции списка. False, если позиции уже нет."""
+    async with db.transaction() as conn:
+        return await repo.change_quantity(conn, item_id, quantity, note, datetime.now())
 
 
 async def delete_item(db: Database, item_id: int) -> bool:
@@ -168,14 +246,18 @@ async def set_price(db: Database, item_id: int, price: Decimal) -> None:
 
 
 async def skip_price(db: Database, item: ShoppingItem) -> Decimal | None:
-    """Обработка «Пропустить». Если в базе у товара ровно одна цена, она
-    становится ценой этой покупки и возвращается; иначе цена остаётся пустой."""
+    """Обработка «Пропустить». Если в базе у товара ровно одна цена (за единицу),
+    цена этой покупки считается по ней (с учётом количества) и возвращается; иначе
+    цена остаётся пустой."""
     async with db.transaction() as conn:
         prices = await repo.get_distinct_prices(conn, item.product_id)
         if len(prices) != 1:
             return None
-        await repo.set_price(conn, item.id, prices[0], datetime.now())
-        return prices[0]
+        # Известная цена - за единицу; в чек идёт цена за всё количество.
+        unit = prices[0]
+        total = (unit * item.quantity).quantize(Decimal("0.01"), ROUND_HALF_UP)
+        await repo.set_price(conn, item.id, total, datetime.now(), unit)
+        return total
 
 
 async def single_known_price(db: Database, product_id: int) -> Decimal | None:
@@ -205,3 +287,31 @@ class Receipt:
 
 async def get_receipt(db: Database, day: date) -> Receipt:
     return Receipt(day, await repo.get_receipt_items(db.conn, day))
+
+
+# ---- Карты магазинов ---------------------------------------------------------------
+
+
+def parse_card_name(text: str) -> str:
+    """Название карты без лишних пробелов. Бросает ValueError, если оно пустое
+    или длиннее MAX_CARD_NAME_LENGTH."""
+    name = " ".join(text.split())
+    if not name or len(name) > MAX_CARD_NAME_LENGTH:
+        raise ValueError("bad card name")
+    return name
+
+
+async def add_card(
+    db: Database, name: str, file_id: str, file_type: str
+) -> ShoppingCard | None:
+    """Сохраняет карту. None, если карт уже слишком много (MAX_CARDS)."""
+    async with db.transaction() as conn:
+        if len(await repo.get_cards(conn)) >= MAX_CARDS:
+            return None
+        card_id = await repo.add_card(conn, name, file_id, file_type, datetime.now())
+        return await repo.get_card(conn, card_id)
+
+
+async def delete_card(db: Database, card_id: int) -> bool:
+    async with db.transaction() as conn:
+        return await repo.delete_card(conn, card_id)

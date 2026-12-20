@@ -1,8 +1,13 @@
 """Настройки раздела «Принтер»: цена за лист и режим назначения цены работ."""
 
+from decimal import Decimal
+
 from database import Database
 from database import printer_settings
 from database.models import PriceMode, PrinterSettings
+from services.numbers import parse_money
+
+MAX_PRICE = Decimal("999999999.99")
 
 
 async def get_settings(db: Database) -> PrinterSettings:
@@ -30,7 +35,7 @@ async def toggle_manual_sheet_price(db: Database) -> PrinterSettings:
     return await _toggle(db, PriceMode.MANUAL_SHEET)
 
 
-async def set_price_per_page(db: Database, price: int) -> PrinterSettings:
+async def set_price_per_page(db: Database, price: Decimal) -> PrinterSettings:
     if price <= 0:
         raise ValueError("Цена за лист должна быть больше нуля.")
     async with db.transaction() as conn:
@@ -38,18 +43,16 @@ async def set_price_per_page(db: Database, price: int) -> PrinterSettings:
         return await printer_settings.get(conn)
 
 
-def parse_price(text: str, *, allow_zero: bool) -> int:
-    """«1 500» -> 1500. Целое число; 0 допустим только если allow_zero."""
-    cleaned = text.strip().replace(" ", "").replace("\u00a0", "")
-    if not cleaned.isdigit() or len(cleaned) > 9:
-        raise ValueError("Введите целое неотрицательное число.")
-    value = int(cleaned)
-    if value == 0 and not allow_zero:
-        raise ValueError("Цена должна быть больше нуля.")
+def parse_price(text: str, *, allow_zero: bool) -> Decimal:
+    """«1 500,50» -> Decimal('1500.5'). Можно с запятой, до двух знаков после неё;
+    0 допустим только если allow_zero."""
+    value = parse_money(text, allow_zero=allow_zero)
+    if value > MAX_PRICE:
+        raise ValueError("Слишком большая сумма.")
     return value
 
 
-def calculate_price(mode: PriceMode, pages: int, entered: int) -> int:
+def calculate_price(mode: PriceMode, pages: int, entered: Decimal) -> Decimal:
     """Итоговая цена работы.
 
     entered: для MANUAL_WORK это цена всей работы, для MANUAL_SHEET цена

@@ -5,6 +5,7 @@
 """
 
 from collections.abc import Sequence
+from decimal import Decimal
 
 from database.models import (
     Expense,
@@ -15,6 +16,7 @@ from database.models import (
     Work,
 )
 from handlers.printer.callbacks import PeopleFilter, WorkFilter
+from services.numbers import format_number as money
 from services.pagination import Page
 from services.people import (
     AllPaidResult,
@@ -34,13 +36,13 @@ EXPENSE_FORMAT_ERROR = (
     "❌ Неверный формат!\n\n"
     "Введите расход в формате:\n"
     "{Описание} {сумма}\n\n"
-    "Например: Бумага 500 лист. 500"
+    "Например: Бумага 500 лист. 500 или Бумага 99,90"
 )
 EXPENSE_AMOUNT_ERROR = (
-    "❌ Сумма должна быть положительным целым числом.\n\n"
+    "❌ Сумма должна быть положительным числом (можно с запятой, до двух знаков после неё).\n\n"
     "Введите расход в формате:\n"
     "{Описание} {сумма}\n\n"
-    "Например: Бумага 500 лист. 500"
+    "Например: Бумага 500 лист. 500 или Бумага 99,90"
 )
 
 
@@ -77,7 +79,7 @@ def work_status(work: Work) -> str:
 def work_line(number: int, work: Work, *, with_person: bool = True) -> str:
     owner = f"#{esc(work.person_name)} " if with_person else ""
     return (
-        f"{number}. {owner}{esc(_short_title(work.title))} — {work.price} · "
+        f"{number}. {owner}{esc(_short_title(work.title))} — {money(work.price)} · "
         f"{work.pages} стр. · {work_status(work)}"
     )
 
@@ -102,11 +104,11 @@ def works_list(
 
 
 def balance_lines(person: Person) -> list[str]:
-    lines = [f"💰 Оплатил всего: {person.received}"]
+    lines = [f"💰 Оплатил всего: {money(person.received)}"]
     if person.debt > 0:
-        lines.append(f"📉 Долг: {person.debt}")
+        lines.append(f"📉 Долг: {money(person.debt)}")
     elif person.debt < 0:
-        lines.append(f"🪙 Предоплата: {-person.debt}")
+        lines.append(f"🪙 Предоплата: {money(-person.debt)}")
     else:
         lines.append("✅ Долга нет")
     return lines
@@ -122,9 +124,9 @@ def people_list(
     lines = []
     for number, person in enumerate(page.items, page.first_number):
         if person.debt > 0:
-            balance = f"долг {person.debt}"
+            balance = f"долг {money(person.debt)}"
         elif person.debt < 0:
-            balance = f"предоплата {-person.debt}"
+            balance = f"предоплата {money(-person.debt)}"
         else:
             balance = "без долга"
         lines.append(f"{number}. {esc(person.name)} — {balance}")
@@ -147,7 +149,7 @@ def work_card(work: Work, notice: str | None = None) -> str:
         received = work.price if work.paid_amount is None else work.paid_amount
         payment = "✅ оплачена"
         if received != work.price:
-            payment += f" (принято {received})"
+            payment += f" (принято {money(received)})"
     else:
         payment = "❗ не оплачена"
     source = "📎 Файл: в Telegram" if work.telegram_file_id else "📎 Файл: на диске бота"
@@ -156,7 +158,7 @@ def work_card(work: Work, notice: str | None = None) -> str:
         "",
         f"👤 Клиент: {esc(work.person_name)}",
         f"📑 Страниц: {work.pages}",
-        f"💰 Стоимость: {work.price}",
+        f"💰 Стоимость: {money(work.price)}",
         f"📅 Добавлена: {work.created_at:%d.%m.%Y %H:%M}",
         "",
         "🖨 Печать: " + ("✅ распечатана" if work.is_printed else "⏳ не распечатана"),
@@ -176,14 +178,14 @@ def person_card(
     summary = f"📄 Работ: {len(all_works)}"
     if all_works:
         summary += (
-            f" (не оплачено: {len(overview.unpaid)} на {overview.unpaid_total}, "
+            f" (не оплачено: {len(overview.unpaid)} на {money(overview.unpaid_total)}, "
             f"не распечатано: {len(overview.unprinted)})"
         )
     lines.append(summary)
     # Долг, который не покрывается существующими работами, остался от удалённых.
     leftover = person.debt - overview.unpaid_total
     if leftover > 0:
-        lines.append(f"📌 Из долга за удалённые работы: {leftover}")
+        lines.append(f"📌 Из долга за удалённые работы: {money(leftover)}")
 
     if page.total:
         lines.append("")
@@ -209,11 +211,11 @@ def pay_works_screen(overview: PersonOverview) -> str:
     lines = [
         f"✅ Оплачены все работы · {esc(person.name)}",
         "",
-        f"📄 Неоплаченных работ: {len(overview.unpaid)} на сумму {overview.unpaid_total}",
+        f"📄 Неоплаченных работ: {len(overview.unpaid)} на сумму {money(overview.unpaid_total)}",
     ]
     if overview.credit:
-        lines.append(f"🪙 Предоплата клиента: {overview.credit} (будет учтена)")
-    lines.append(f"📥 К оплате сейчас: {overview.works_due}")
+        lines.append(f"🪙 Предоплата клиента: {money(overview.credit)} (будет учтена)")
+    lines.append(f"📥 К оплате сейчас: {money(overview.works_due)}")
     if overview.works_due:
         lines += ["", "Как заплатили?"]
     else:
@@ -224,11 +226,11 @@ def pay_works_screen(overview: PersonOverview) -> str:
 def all_paid(person: Person, result: AllPaidResult) -> str:
     text = f"✅ У пользователя «{esc(person.name)}» оплачены все работы ({result.paid_works})."
     if result.received:
-        text += f"\n💰 Принято: {result.received}"
+        text += f"\n💰 Принято: {money(result.received)}"
     else:
         text += "\n(за счёт предоплаты клиента)"
     if result.credit_after > 0:
-        text += f"\n🪙 Предоплата клиента: {result.credit_after}"
+        text += f"\n🪙 Предоплата клиента: {money(result.credit_after)}"
     return text
 
 
@@ -267,35 +269,38 @@ def all_works_deleted(person: Person, count: int) -> str:
 
 def pay_debt_choice(person: Person) -> str:
     if person.debt > 0:
-        head = f"📉 Долг: {person.debt}"
+        head = f"📉 Долг: {money(person.debt)}"
     else:
         head = "✅ Долга нет."
         if person.debt < 0:
-            head += f" Уже есть предоплата: {-person.debt}."
+            head += f" Уже есть предоплата: {money(-person.debt)}."
     return f"💵 Оплата долга · {esc(person.name)}\n\n{head}"
 
 
 def ask_debt_amount(person: Person) -> str:
     text = "✍️ Введите, сколько клиент заплатил сейчас."
     if person.debt > 0:
-        text += f"\n\n📉 Долг: {person.debt}"
+        text += f"\n\n📉 Долг: {money(person.debt)}"
     return text
 
 
-DEBT_AMOUNT_ERROR = "❌ Введите целое число больше нуля.\n\n"
+DEBT_AMOUNT_ERROR = (
+    "❌ Введите число больше нуля, можно с запятой "
+    "(до двух знаков после неё, например: 150 или 150,50).\n\n"
+)
 
 
-def choose_debt_method(person: Person, amount: int) -> str:
+def choose_debt_method(person: Person, amount: Decimal) -> str:
     after = person.debt - amount
     lines = [
         f"💵 {esc(person.name)}",
-        f"📉 Долг сейчас: {person.debt}" if person.debt > 0 else "✅ Долга нет",
-        f"📥 Принимается: {amount}",
+        f"📉 Долг сейчас: {money(person.debt)}" if person.debt > 0 else "✅ Долга нет",
+        f"📥 Принимается: {money(amount)}",
     ]
     if after > 0:
-        lines.append(f"📉 Останется долга: {after}")
+        lines.append(f"📉 Останется долга: {money(after)}")
     elif after < 0:
-        lines.append(f"🪙 Станет предоплатой: {-after}")
+        lines.append(f"🪙 Станет предоплатой: {money(-after)}")
     else:
         lines.append("✅ Долг будет закрыт полностью")
     lines.append("\nКак заплатили?")
@@ -305,13 +310,13 @@ def choose_debt_method(person: Person, amount: int) -> str:
 def debt_paid(result: DebtPaymentResult) -> str:
     person = result.person
     text = (
-        f"✅ Принято от «{esc(person.name)}»: {result.received} "
+        f"✅ Принято от «{esc(person.name)}»: {money(result.received)} "
         "(доход добавлен в «Финансы»)."
     )
     if result.debt_after > 0:
-        text += f"\n📉 Остаток долга: {result.debt_after}"
+        text += f"\n📉 Остаток долга: {money(result.debt_after)}"
     elif result.debt_after < 0:
-        text += f"\n🪙 Предоплата клиента: {-result.debt_after}"
+        text += f"\n🪙 Предоплата клиента: {money(-result.debt_after)}"
     else:
         text += "\n✅ Долг закрыт."
     return text
@@ -325,31 +330,31 @@ def ask_for_pdf(person_name: str) -> str:
 
 
 def work_added(
-    title: str, person_name: str, pages: int, price: int, credit: int = 0
+    title: str, person_name: str, pages: int, price: Decimal, credit: Decimal = Decimal(0)
 ) -> str:
     text = (
         "✅ Работа успешно добавлена!\n\n"
         f"📄 Название: {esc(title)}\n"
         f"👤 Пользователь: {esc(person_name)}\n"
         f"📑 Страниц: {pages}\n"
-        f"💰 Стоимость: {price}\n"
+        f"💰 Стоимость: {money(price)}\n"
     )
     if credit > 0:
-        text += f"\n🪙 У клиента предоплата: {credit}"
+        text += f"\n🪙 У клиента предоплата: {money(credit)}"
     return text
 
 
-def expense_added(description: str, amount: int, method: PaymentMethod) -> str:
+def expense_added(description: str, amount: Decimal, method: PaymentMethod) -> str:
     return (
         "✅ Расход успешно добавлен!\n\n"
         f"📝 Описание: {esc(description)}\n"
-        f"💰 Сумма: {amount}\n"
+        f"💰 Сумма: {money(amount)}\n"
         f"💳 Способ: {METHOD_LABELS[method]}"
     )
 
 
-def choose_expense_method(description: str, amount: int) -> str:
-    return f"📝 {esc(description)} — {amount}\n\n💳 Как заплатили?"
+def choose_expense_method(description: str, amount: Decimal) -> str:
+    return f"📝 {esc(description)} — {money(amount)}\n\n💳 Как заплатили?"
 
 
 # ---- Оплата, отмена оплаты, подтверждения -----------------------------------
@@ -360,34 +365,34 @@ def pay_choice(info: PaymentInfo) -> str:
     lines = [
         f"💲 Оплата работы «{esc(work.title)}»",
         f"👤 Клиент: {esc(work.person_name)}",
-        f"💰 Стоимость: {work.price}",
+        f"💰 Стоимость: {money(work.price)}",
     ]
     if info.credit:
-        lines.append(f"🪙 Предоплата клиента: {info.credit} (будет учтена)")
-    lines.append(f"📥 К оплате сейчас: {info.due}")
+        lines.append(f"🪙 Предоплата клиента: {money(info.credit)} (будет учтена)")
+    lines.append(f"📥 К оплате сейчас: {money(info.due)}")
     return "\n".join(lines)
 
 
 def ask_pay_amount(info: PaymentInfo) -> str:
     return (
         "✍️ Введите, сколько клиент заплатил сейчас.\n\n"
-        f"💰 Стоимость работы: {info.work.price}"
+        f"💰 Стоимость работы: {money(info.work.price)}"
     )
 
 
-def pay_amount_too_small(minimum: int) -> str:
-    return f"❌ Сумма меньше необходимой: нужно не меньше {minimum}.\n\n"
+def pay_amount_too_small(minimum: Decimal) -> str:
+    return f"❌ Сумма меньше необходимой: нужно не меньше {money(minimum)}.\n\n"
 
 
-def choose_pay_method(info: PaymentInfo, amount: int) -> str:
+def choose_pay_method(info: PaymentInfo, amount: Decimal) -> str:
     lines = [
         f"💲 Работа «{esc(info.work.title)}»",
-        f"💰 Стоимость: {info.work.price}",
-        f"📥 Принимается: {amount}",
+        f"💰 Стоимость: {money(info.work.price)}",
+        f"📥 Принимается: {money(amount)}",
     ]
     credit_after = info.credit_after(amount)
     if credit_after > 0:
-        lines.append(f"🪙 Останется предоплатой: {credit_after}")
+        lines.append(f"🪙 Останется предоплатой: {money(credit_after)}")
     lines.append("\nКак заплатили?")
     return "\n".join(lines)
 
@@ -406,9 +411,9 @@ def work_paid(result: PaymentResult, method: PaymentMethod | None) -> str:
         )
         # Обычная оплата (ровно цена, без предоплаты) выглядит как раньше.
         if result.received != result.work.price:
-            text += f"\n💰 Получено: {result.received}"
+            text += f"\n💰 Получено: {money(result.received)}"
     if result.credit_after > 0:
-        text += f"\n🪙 Предоплата клиента: {result.credit_after}"
+        text += f"\n🪙 Предоплата клиента: {money(result.credit_after)}"
     return text
 
 
@@ -432,7 +437,7 @@ def confirm_remove_work(work: Work) -> str:
     text = f"🛑 Удалить работу «{esc(work.title)}»?\n\nФайл PDF будет удалён безвозвратно."
     if not work.is_paid:
         text += (
-            f"\nРабота не оплачена: её стоимость ({work.price}) останется долгом "
+            f"\nРабота не оплачена: её стоимость ({money(work.price)}) останется долгом "
             f"клиента «{esc(work.person_name)}»."
         )
     return text
@@ -445,16 +450,22 @@ def work_unprinted(work: Work) -> str:
 def confirm_remove_person(person: Person) -> str:
     return (
         f"🛑 Удалить пользователя «{esc(person.name)}»?\n\n"
-        f"Учтённые суммы будут потеряны (оплачено: {person.received}, "
-        f"долг: {person.debt})."
+        f"Учтённые суммы будут потеряны (оплачено: {money(person.received)}, "
+        f"долг: {money(person.debt)})."
     )
 
 
 # ---- Цена работы вручную и настройки ----------------------------------------
 
-PRICE_ERROR = "❌ Введите целое неотрицательное число (0 — бесплатно).\n\n"
+PRICE_ERROR = (
+    "❌ Введите неотрицательное число (0 — бесплатно), можно с запятой "
+    "(до двух знаков после неё, например: 5 или 4,50).\n\n"
+)
 PRICE_PER_PAGE_PROMPT = "✏️ Введите новую цену за лист."
-PRICE_PER_PAGE_ERROR = "❌ Введите целое число больше нуля (например: 5).\n\n"
+PRICE_PER_PAGE_ERROR = (
+    "❌ Введите число больше нуля, можно с запятой "
+    "(до двух знаков после неё, например: 5 или 4,50).\n\n"
+)
 
 
 def ask_price(mode: PriceMode, title: str, pages: int) -> str:
@@ -470,7 +481,7 @@ def settings_text(settings: PrinterSettings, notice: str | None = None) -> str:
 
     text = (
         "⚙️ Настройки принтера\n\n"
-        f"💲 Цена за лист: {settings.price_per_page}\n\n"
+        f"💲 Цена за лист: {money(settings.price_per_page)}\n\n"
         f"• цена работы вручную: {mark(settings.manual_work_price)}\n"
         f"• цена листа вручную: {mark(settings.manual_sheet_price)}"
     )
@@ -478,7 +489,7 @@ def settings_text(settings: PrinterSettings, notice: str | None = None) -> str:
 
 
 def expenses_list(
-    page: Page[Expense], total_amount: int, notice: str | None = None
+    page: Page[Expense], total_amount: Decimal, notice: str | None = None
 ) -> str:
     if page.total == 0:
         return _with_notice(notice, "💰 Расходы принтера\n\nРасходов пока нет.")
@@ -486,10 +497,10 @@ def expenses_list(
     for number, expense in enumerate(page.items, page.first_number):
         date = expense.created_at.strftime("%d.%m.%y")
         lines.append(
-            f"{number:<4}{expense.description[:16]:<17}{expense.amount:<8}{date:<10}"
+            f"{number:<4}{expense.description[:16]:<17}{money(expense.amount):<8}{date:<10}"
         )
     text = (
-        f"💰 Расходы принтера ({page.total}), всего: {total_amount}\n\n"
+        f"💰 Расходы принтера ({page.total}), всего: {money(total_amount)}\n\n"
         f"<pre>{esc(chr(10).join(lines))}</pre>"
         + _page_line(page)
     )
@@ -500,27 +511,27 @@ def expense_card(expense: Expense) -> str:
     return (
         f"💰 Расход\n\n"
         f"📝 Описание: {esc(expense.description)}\n"
-        f"💵 Сумма: {expense.amount}\n"
+        f"💵 Сумма: {money(expense.amount)}\n"
         f"📅 Дата: {expense.created_at:%d.%m.%Y %H:%M}"
     )
 
 
 def ask_expense_edit(expense: Expense) -> str:
     return (
-        f"✏️ Изменение расхода: {esc(expense.description)} — {expense.amount}\n\n"
+        f"✏️ Изменение расхода: {esc(expense.description)} — {money(expense.amount)}\n\n"
         "Введите новые данные:"
     )
 
 
 def confirm_remove_expense(expense: Expense) -> str:
     return (
-        f"🛑 Удалить расход «{esc(expense.description)}» ({expense.amount})?\n\n"
+        f"🛑 Удалить расход «{esc(expense.description)}» ({money(expense.amount)})?\n\n"
         "Запись в «Финансах» тоже будет удалена."
     )
 
 
 def expense_updated(expense: Expense) -> str:
-    return f"✅ Расход обновлён: {esc(expense.description)} — {expense.amount}."
+    return f"✅ Расход обновлён: {esc(expense.description)} — {money(expense.amount)}."
 
 
 EXPENSE_GONE = "❌ Расход не найден (возможно, его уже удалили)."
@@ -547,7 +558,7 @@ def _people_block(stats: Statistics) -> str:
     ]
     for person in stats.people:
         lines.append(
-            f"{_short(person.name, 12):<13}{person.received:<10}{person.debt}"
+            f"{_short(person.name, 12):<13}{money(person.received):<10}{money(person.debt)}"
         )
     return f"👥 Пользователи\n<pre>{esc("\n".join(lines))}</pre>"
 
@@ -555,7 +566,7 @@ def _people_block(stats: Statistics) -> str:
 def _works_block(title: str, works: Sequence[Work]) -> str:
     lines = [
         f"• {esc(work.person_name)} — {esc(_short(work.title, 30))} "
-        f"({work.pages} стр., {work.price})"
+        f"({work.pages} стр., {money(work.price)})"
         for work in works[:STATS_WORKS_LIMIT]
     ]
     if len(works) > STATS_WORKS_LIMIT:
@@ -576,10 +587,10 @@ def statistics(stats: Statistics) -> str:
     prepaid_note = ""
     blocks.append(
         "📈 Общая информация\n"
-        f"Общий долг: {stats.total_debt}{prepaid_note}\n"
-        f"Общая прибыль: {stats.total_received}\n"
-        f"Сумма расходов: {stats.total_expenses}\n"
-        f"Чистая прибыль (без учёта долга): {stats.net_profit}\n"
-        f"Чистая прибыль (с учётом долга): {stats.net_profit_with_debt}"
+        f"Общий долг: {money(stats.total_debt)}{prepaid_note}\n"
+        f"Общая прибыль: {money(stats.total_received)}\n"
+        f"Сумма расходов: {money(stats.total_expenses)}\n"
+        f"Чистая прибыль (без учёта долга): {money(stats.net_profit)}\n"
+        f"Чистая прибыль (с учётом долга): {money(stats.net_profit_with_debt)}"
     )
     return "\n\n".join(blocks)

@@ -4,9 +4,12 @@ import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from decimal import Decimal
 from pathlib import Path
 
 import aiosqlite
+
+from database.money import to_cents
 
 logger = logging.getLogger(__name__)
 
@@ -73,6 +76,9 @@ CREATE TABLE IF NOT EXISTS expenses (
 );
 """
 
+# Деньги «Принтера» (people.received/debt, works.price/paid_amount, expenses.amount,
+# printer_settings.price_per_page) лежат целыми копейками, см. database/money.py и
+# миграцию _migrate_printer_money_to_cents.
 # Настройки раздела «Принтер»: всегда одна строка (id = 1). Режим цены один:
 # обе «ручные» галочки одновременно включить нельзя (это проверяет и сама БД).
 PRINTER_SETTINGS_TABLE = """
@@ -90,9 +96,13 @@ CREATE TABLE IF NOT EXISTS printer_settings (
 #   название без регистра и лишних пробелов, по нему ищем дубликаты). В min_price /
 #   max_price лежат минимальная и максимальная известные цены товара.
 # shopping_items: сам список. bought_at - когда товар отметили купленным;
-#   price - цена в чеке (NULL = не указана); note - количество/пометка; is_archived = 1 - покупка завершена,
-#   товар убран из списка, но остаётся в базе для «Чеков».
-# shopping_prices: история цен товара (по записи на каждую указанную цену).
+#   price - цена в чеке за ВСЁ количество (NULL = не указана); quantity - сколько штук
+#   нужно купить (может быть дробным: 1,5 кг); note - подпись к количеству/пометка
+#   («2 шт», «3 кг»); is_archived = 1 - покупка завершена, товар убран из списка,
+#   но остаётся в базе для «Чеков».
+# shopping_prices: история цен товара (по записи на каждую указанную цену). Цена здесь
+#   всегда за ОДНУ единицу товара: цена в чеке / количество.
+# shopping_cards: карты магазинов (картинка со штрихкодом хранится как file_id Telegram).
 SHOPPING_TABLES = """
 CREATE TABLE IF NOT EXISTS shopping_products (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -110,8 +120,10 @@ CREATE TABLE IF NOT EXISTS shopping_items (
     bought_at   TEXT,
     price       TEXT,
     is_archived INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1)),
-    -- Количество или пометка к позиции («2 шт», «3 кг»); название товара остаётся чистым.
-    note        TEXT
+    -- Подпись к количеству или пометка к позиции («2 шт», «3 кг»); название товара остаётся чистым.
+    note        TEXT,
+    -- Количество (Decimal текстом); price в чеке - цена за всё это количество.
+    quantity    TEXT NOT NULL DEFAULT '1'
 );
 
 CREATE TABLE IF NOT EXISTS shopping_prices (
@@ -119,6 +131,14 @@ CREATE TABLE IF NOT EXISTS shopping_prices (
     product_id INTEGER NOT NULL REFERENCES shopping_products(id) ON DELETE CASCADE,
     item_id    INTEGER REFERENCES shopping_items(id) ON DELETE SET NULL,
     price      TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS shopping_cards (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    name       TEXT NOT NULL,
+    file_id    TEXT NOT NULL,
+    file_type  TEXT NOT NULL DEFAULT 'photo' CHECK (file_type IN ('photo', 'document')),
     created_at TEXT NOT NULL
 );
 
@@ -143,7 +163,9 @@ class Database:
         self._write_lock = asyncio.Lock()
 
     @classmethod
-    async def connect(cls, path: Path, default_price_per_page: int = 4) -> "Database":
+    async def connect(
+        cls, path: Path, default_price_per_page: Decimal | int = 4
+    ) -> "Database":
         """default_price_per_page - цена за лист для новой базы (потом её можно
         изменить в «Принтер» -> «Настройки»; на уже созданную базу не влияет)."""
         conn = await aiosqlite.connect(path)
@@ -189,20 +211,43 @@ class Database:
             await self._conn.commit()  # VACUUM нельзя выполнять внутри транзакции
             await self._conn.execute(f"VACUUM INTO '{quoted}'")
 
-    async def _init_schema(self, default_price_per_page: int) -> None:
+    async def _init_schema(self, default_price_per_page: Decimal | int) -> None:
         await self._conn.executescript(SCHEMA)
         await self._drop_legacy_work_name_column()
         await self._rebuild_transactions_if_outdated()
         await self._add_missing_columns()
+        await self._migrate_printer_money_to_cents()
         await self._conn.execute(
             "INSERT OR IGNORE INTO printer_settings (id, price_per_page) VALUES (1, ?)",
-            (default_price_per_page,),
+            (to_cents(default_price_per_page),),
         )
         await self._conn.execute(
             "CREATE INDEX IF NOT EXISTS idx_transactions_created_at "
             "ON transactions(created_at)"
         )
         await self._conn.commit()
+
+    async def _migrate_printer_money_to_cents(self) -> None:
+        """Миграция (PRAGMA user_version 0 -> 1): деньги «Принтера» были целыми
+        рублями, теперь это целые копейки (чтобы можно было вводить копейки).
+
+        Все старые суммы умножаются на 100 один раз; номер версии схемы запоминается
+        в самой базе, поэтому повторный запуск ничего не меняет. В новой (пустой)
+        базе умножать нечего, версия просто выставляется.
+        """
+        cursor = await self._conn.execute("PRAGMA user_version")
+        row = await cursor.fetchone()
+        if row[0] >= 1:
+            return
+        await self._conn.execute("UPDATE people SET received = received * 100, debt = debt * 100")
+        await self._conn.execute(
+            "UPDATE works SET price = price * 100, paid_amount = paid_amount * 100"
+        )
+        await self._conn.execute("UPDATE expenses SET amount = amount * 100")
+        await self._conn.execute("UPDATE printer_settings SET price_per_page = price_per_page * 100")
+        await self._conn.execute("PRAGMA user_version = 1")
+        await self._conn.commit()
+        logger.info("Миграция: суммы «Принтера» переведены в копейки.")
 
     async def _drop_legacy_work_name_column(self) -> None:
         """Миграция: раньше в works хранилась колонка name («#Имя Название
@@ -266,7 +311,8 @@ class Database:
         * works.paid_transaction_id / paid_amount - данные об оплате (отмена оплаты);
         * works.telegram_file_id - file_id PDF в Telegram;
         * expenses.transaction_id - парная запись расхода в «Финансах»;
-        * shopping_items.note - количество или пометка к позиции списка покупок.
+        * shopping_items.note - подпись к количеству или пометка к позиции списка покупок;
+        * shopping_items.quantity - количество товара (цена в чеке указывается за всё количество).
         """
         new_columns: dict[str, dict[str, str]] = {
             "works": {
@@ -281,7 +327,10 @@ class Database:
                     "INTEGER REFERENCES transactions(id) ON DELETE CASCADE"
                 ),
             },
-            "shopping_items": {"note": "TEXT"},
+            "shopping_items": {
+                "note": "TEXT",
+                "quantity": "TEXT NOT NULL DEFAULT '1'",
+            },
         }
         added: set[tuple[str, str]] = set()
         for table, columns_to_add in new_columns.items():

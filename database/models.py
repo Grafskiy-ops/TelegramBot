@@ -4,25 +4,27 @@
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from enum import StrEnum
 from typing import Self
+
+from database.money import from_cents, from_cents_or_none
 
 
 @dataclass(frozen=True, slots=True)
 class Person:
     id: int
     name: str
-    received: int  # сколько человек уже заплатил
-    debt: int  # сколько он должен
+    received: Decimal  # сколько человек уже заплатил
+    debt: Decimal  # сколько он должен
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Self:
         return cls(
             id=row["id"],
             name=row["name"],
-            received=row["received"],
-            debt=row["debt"],
+            received=from_cents(row["received"]),
+            debt=from_cents(row["debt"]),
         )
 
 
@@ -34,7 +36,7 @@ class Work:
     person_name: str
     file_path: str
     pages: int
-    price: int
+    price: Decimal
     is_paid: bool
     is_printed: bool
     created_at: datetime
@@ -42,7 +44,7 @@ class Work:
     # если запись дохода удалили).
     paid_transaction_id: int | None = None
     # Сколько денег клиент отдал при оплате (None: оплата до появления этого поля).
-    paid_amount: int | None = None
+    paid_amount: Decimal | None = None
     # file_id PDF в Telegram (None: у работ, добавленных до появления этого поля,
     # пока файл хотя бы раз не отправили с диска).
     telegram_file_id: str | None = None
@@ -70,12 +72,12 @@ class Work:
             person_name=row["person_name"],
             file_path=row["file_path"],
             pages=row["pages"],
-            price=row["price"],
+            price=from_cents(row["price"]),
             is_paid=bool(row["is_paid"]),
             is_printed=bool(row["is_printed"]),
             created_at=datetime.fromisoformat(row["created_at"]),
             paid_transaction_id=row["paid_transaction_id"],
-            paid_amount=row["paid_amount"],
+            paid_amount=from_cents_or_none(row["paid_amount"]),
             telegram_file_id=row["telegram_file_id"],
         )
 
@@ -90,7 +92,7 @@ class PriceMode(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class PrinterSettings:
-    price_per_page: int
+    price_per_page: Decimal
     manual_work_price: bool
     manual_sheet_price: bool
 
@@ -105,7 +107,7 @@ class PrinterSettings:
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Self:
         return cls(
-            price_per_page=row["price_per_page"],
+            price_per_page=from_cents(row["price_per_page"]),
             manual_work_price=bool(row["manual_work_price"]),
             manual_sheet_price=bool(row["manual_sheet_price"]),
         )
@@ -115,7 +117,7 @@ class PrinterSettings:
 class Expense:
     id: int
     description: str
-    amount: int
+    amount: Decimal
     created_at: datetime
     # Парная запись расхода в «Финансах» (None: у старых расходов без пары).
     transaction_id: int | None = None
@@ -125,7 +127,7 @@ class Expense:
         return cls(
             id=row["id"],
             description=row["description"],
-            amount=row["amount"],
+            amount=from_cents(row["amount"]),
             created_at=datetime.fromisoformat(row["created_at"]),
             transaction_id=row["transaction_id"],
         )
@@ -214,12 +216,20 @@ class ShoppingItem:
     added_at: datetime
     bought_at: datetime | None  # когда отмечен купленным
     price: Decimal | None  # цена в чеке (None - не указана)
-    note: str | None = None  # количество или пометка («2 шт», «3 кг»)
+    note: str | None = None  # подпись к количеству или пометка («2 шт», «3 кг»)
+    # Сколько нужно купить. Цена price - за всё это количество, а в истории цен
+    # хранится цена за одну единицу (unit_price).
+    quantity: Decimal = Decimal(1)
 
     @property
     def label(self) -> str:
         """Название с пометкой для кнопок: «Молоко (2 шт)»."""
         return f"{self.name} ({self.note})" if self.note else self.name
+
+    @property
+    def unit_price(self) -> Decimal | None:
+        """Цена за одну единицу товара (цена в чеке / количество)."""
+        return None if self.price is None else unit_price(self.price, self.quantity)
 
     @property
     def is_bought(self) -> bool:
@@ -239,6 +249,7 @@ class ShoppingItem:
             ),
             price=_optional_decimal(row["price"]),
             note=row["note"],
+            quantity=Decimal(row["quantity"]),
         )
 
 
@@ -255,6 +266,32 @@ class ShoppingPrice:
             price=Decimal(row["price"]),
             created_at=datetime.fromisoformat(row["created_at"]),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class ShoppingCard:
+    """Карта магазина: название и картинка со штрихкодом (file_id в Telegram)."""
+
+    id: int
+    name: str
+    file_id: str
+    file_type: str  # "photo" или "document"
+    created_at: datetime
+
+    @classmethod
+    def from_row(cls, row: sqlite3.Row) -> Self:
+        return cls(
+            id=row["id"],
+            name=row["name"],
+            file_id=row["file_id"],
+            file_type=row["file_type"],
+            created_at=datetime.fromisoformat(row["created_at"]),
+        )
+
+
+def unit_price(total: Decimal, quantity: Decimal) -> Decimal:
+    """Цена за одну единицу: 300 за 3 шт -> 100; округление до копеек."""
+    return (total / quantity).quantize(Decimal("0.01"), ROUND_HALF_UP)
 
 
 def _optional_decimal(value: str | None) -> Decimal | None:

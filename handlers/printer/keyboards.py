@@ -1,9 +1,11 @@
 from collections.abc import Callable, Sequence
+from decimal import Decimal
 
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from database.models import Expense, Person, PrinterSettings, Work
+from database.money import to_cents
 from handlers.printer.callbacks import (
     ExpenseMethodCallback,
     ExpensesAction,
@@ -326,7 +328,7 @@ def back_to_work(
 
 
 def pay_method_picker(
-    work: Work, amount: int, flt: WorkFilter = WorkFilter.ALL, page: int = 0
+    work: Work, amount: Decimal, flt: WorkFilter = WorkFilter.ALL, page: int = 0
 ) -> InlineKeyboardMarkup:
     """Как заплатили (наличные или безнал). amount - сколько денег принимается."""
     builder = InlineKeyboardBuilder()
@@ -334,7 +336,11 @@ def pay_method_picker(
         builder.button(
             text=METHOD_LABELS[method],
             callback_data=PayMethodCallback(
-                work_id=work.id, method=method, amount=amount, flt=flt, page=page
+                work_id=work.id,
+                method=method,
+                amount=to_cents(amount),
+                flt=flt,
+                page=page,
             ).pack(),
         )
     # «Назад» возвращает на выбор «Ввести сумму» / «Продолжить».
@@ -459,7 +465,7 @@ def pay_debt_choice(person: Person) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def debt_method_picker(person_id: int, amount: int) -> InlineKeyboardMarkup:
+def debt_method_picker(person_id: int, amount: Decimal) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     for method in SELECTABLE_METHODS:
         builder.button(
@@ -468,7 +474,7 @@ def debt_method_picker(person_id: int, amount: int) -> InlineKeyboardMarkup:
                 kind=PersonPayKind.DEBT,
                 person_id=person_id,
                 method=method,
-                amount=amount,
+                amount=to_cents(amount),
             ).pack(),
         )
     # «Назад» возвращает на выбор «Ввести сумму» / «Продолжить».

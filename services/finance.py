@@ -7,7 +7,7 @@
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from datetime import date, datetime, time, timedelta
 
 import aiosqlite
@@ -287,10 +287,7 @@ async def change_amount(
 
     async def apply(conn: aiosqlite.Connection, record: Transaction) -> None:
         await transactions.set_amount(conn, transaction_id, amount)
-        # Расход принтера хранит целые суммы: копейки округляются.
-        await expenses.set_amount_by_transaction(
-            conn, transaction_id, int(amount.quantize(Decimal(1), ROUND_HALF_UP))
-        )
+        await expenses.set_amount_by_transaction(conn, transaction_id, amount)
 
     return await _update_record(db, transaction_id, apply)
 

@@ -3,10 +3,15 @@
 from datetime import date
 from decimal import Decimal
 
-from database.models import ShoppingItem, ShoppingPrice, ShoppingProduct
+from database.models import ShoppingCard, ShoppingItem, ShoppingPrice, ShoppingProduct
 from services.numbers import format_number
 from services.pagination import Page
-from services.shopping import MAX_NAME_LENGTH, Receipt
+from services.shopping import (
+    MAX_CARD_NAME_LENGTH,
+    MAX_CARDS,
+    MAX_NAME_LENGTH,
+    Receipt,
+)
 from utils.text import esc
 
 SHOPPING_MENU = "🛒 Раздел 'Список покупок'\n\nВыберите что хотите сделать."
@@ -77,7 +82,10 @@ def show_list(items: list[ShoppingItem]) -> str:
 
 # ---- Добавление -----------------------------------------------------------------
 
-ADD_PROMPT = "➕ Добавление товара\n\nОтправьте название товара."
+ADD_PROMPT = (
+    "➕ Добавление товара\n\n"
+    "Отправьте название товара. Количество можно указать через тире: «Молоко — 2 шт»."
+)
 
 NAMES_EMPTY = (
     "❌ Не нашёл названий товаров.\n\n"
@@ -127,6 +135,69 @@ def pick_from_catalog(
         + _page_line(page)
     )
     return with_notice(notice, body)
+
+
+def ask_pick_quantity(product: ShoppingProduct) -> str:
+    lines = ["📋 Выбор из базы", "", f"<b>{esc(product.name)}</b>"]
+    prices = price_range(product.min_price, product.max_price)
+    if prices:
+        lines.append(f"Цены в базе (за единицу): {prices}")
+    lines += [
+        "",
+        "Сколько нужно? Введите количество: 3, 1,5 кг или 2 уп "
+        "(без единицы — штуки). Или нажмите «Добавить один».",
+    ]
+    return "\n".join(lines)
+
+
+QUANTITY_ERROR = (
+    "❌ Не удалось распознать количество. Введите положительное число, до трёх знаков "
+    "после запятой, при желании с единицей: 3, 1,5 кг или 2 уп.\n\n"
+)
+
+
+def added_with_quantity(name: str, note: str | None) -> str:
+    return f"{name} ({note})" if note else name
+
+
+# ---- Изменение количества ----------------------------------------------------------
+
+
+def edit_list(page: Page[ShoppingItem], notice: str | None = None) -> str:
+    if page.total == 0:
+        return with_notice(notice, "✏️ Изменение списка\n\nСписок пуст, менять нечего.")
+    lines = [item_line(n, i) for n, i in enumerate(page.items, page.first_number)]
+    body = (
+        "✏️ Изменение списка\n\n"
+        + "\n".join(lines)
+        + "\n\nНажмите номер товара, чтобы изменить его количество."
+        + _page_line(page)
+    )
+    return with_notice(notice, body)
+
+
+def _quantity_text(item: ShoppingItem) -> str:
+    return item.note or format_number(item.quantity)
+
+
+def ask_quantity(item: ShoppingItem) -> str:
+    return (
+        "✏️ Изменение количества\n\n"
+        f"<b>{esc(item.name)}</b>\n"
+        f"Сейчас: {esc(_quantity_text(item))}\n\n"
+        "Введите новое количество: 3, 1,5 кг или 2 уп (без единицы — штуки или "
+        "та же единица, что была)."
+    )
+
+
+def quantity_changed(item_name: str, note: str | None, quantity: Decimal) -> str:
+    return (
+        f"✅ Количество изменено: {esc(item_name)} — "
+        f"{esc(note) if note else format_number(quantity)}"
+    )
+
+
+ITEM_GONE = "Такого товара уже нет в списке."
 
 
 # ---- Удаление -------------------------------------------------------------------
@@ -200,11 +271,19 @@ NOTHING_BOUGHT = "Вы ещё ничего не отметили купленн�
 def price_prompt(
     item: ShoppingItem, position: int, total: int, auto_price: Decimal | None
 ) -> str:
+    several = item.quantity != 1
     lines = [f"💰 Цена товара ({position} из {total})", "", f"<b>{esc(item.label)}</b>"]
     prices = price_range(item.min_price, item.max_price)
     if prices:
-        lines.append(f"Цены в базе: {prices}")
-    lines += ["", "Введите цену."]
+        lines.append(f"Цены в базе{' (за единицу)' if several else ''}: {prices}")
+    if several:
+        lines += [
+            "",
+            f"Введите цену сразу за всё количество ({format_number(item.quantity)}): "
+            "в чек пойдёт эта сумма, а в историю цен — цена за одну единицу.",
+        ]
+    else:
+        lines += ["", "Введите цену."]
     return "\n".join(lines)
 
 
@@ -289,8 +368,10 @@ def receipt_item(item: ShoppingItem) -> str:
         f"<b>{esc(item.label)}</b>",
         f"Цена в чеке: {_receipt_price(item)}",
     ]
+    if item.quantity != 1 and item.unit_price is not None:
+        lines.append(f"Цена за единицу (в истории цен): {format_number(item.unit_price)}")
     if prices:
-        lines.append(f"Цены товара в базе: {prices}")
+        lines.append(f"Цены товара в базе (за единицу): {prices}")
     return "\n".join(lines)
 
 
@@ -298,7 +379,11 @@ def ask_receipt_price(item: ShoppingItem) -> str:
     return (
         f"✏️ Новая цена: <b>{esc(item.label)}</b>\n"
         f"Сейчас: {_receipt_price(item)}\n\n"
-        "Введите новую цену."
+        + (
+            "Введите новую цену за всё количество."
+            if item.quantity != 1
+            else "Введите новую цену."
+        )
     )
 
 
@@ -315,3 +400,55 @@ RECEIPT_ITEM_GONE = "Эта строка чека уже удалена."
 
 def format_day(day: date) -> str:
     return f"{day:%d.%m.%Y}"
+
+
+# ---- Карты магазина -------------------------------------------------------------------
+
+
+def cards_menu(cards: list[ShoppingCard], notice: str | None = None) -> str:
+    if cards:
+        body = "💳 Карты магазина\n\nНажмите на карту, чтобы получить её штрихкод."
+    else:
+        body = "💳 Карты магазина\n\nКарт пока нет. Нажмите «Добавить карту»."
+    return with_notice(notice, body)
+
+
+CARD_IMAGE_PROMPT = (
+    "💳 Добавление карты\n\n"
+    "Отправьте изображение со штрихкодом карты. Название можно сразу написать "
+    "в подписи к изображению."
+)
+
+CARD_IMAGE_ERROR = "❌ Это не изображение. Отправьте фото или картинку со штрихкодом.\n\n"
+
+
+def card_name_prompt(error: str = "") -> str:
+    return (
+        f"{error}💳 Добавление карты\n\n"
+        "Изображение получено. Теперь отправьте название карты "
+        f"(до {MAX_CARD_NAME_LENGTH} символов)."
+    )
+
+
+CARD_NAME_ERROR = (
+    f"❌ Название должно быть непустым и не длиннее {MAX_CARD_NAME_LENGTH} символов.\n\n"
+)
+
+CARDS_LIMIT = f"Достигнут предел: не больше {MAX_CARDS} карт."
+CARD_GONE = "Эта карта уже удалена."
+
+
+def card_added(name: str) -> str:
+    return f"✅ Карта «{esc(name)}» добавлена."
+
+
+def card_deleted(name: str) -> str:
+    return f"🗑 Карта «{esc(name)}» удалена."
+
+
+def card_caption(card: ShoppingCard) -> str:
+    return f"💳 {esc(card.name)}"
+
+
+def confirm_card_delete(card: ShoppingCard) -> str:
+    return f"🗑 Удалить карту «{esc(card.name)}»?"

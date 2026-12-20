@@ -1,8 +1,10 @@
 import sqlite3
+from decimal import Decimal
 
 import aiosqlite
 
 from database.models import Person
+from database.money import to_cents
 
 
 class PersonHasWorksError(Exception):
@@ -34,31 +36,33 @@ async def delete(conn: aiosqlite.Connection, person_id: int) -> bool:
     return cursor.rowcount > 0
 
 
-async def change_debt(conn: aiosqlite.Connection, person_id: int, delta: int) -> None:
+async def change_debt(
+    conn: aiosqlite.Connection, person_id: int, delta: Decimal | int
+) -> None:
     """Увеличивает (delta > 0) или уменьшает (delta < 0) долг пользователя."""
     await conn.execute(
         "UPDATE people SET debt = debt + ? WHERE id = ?",
-        (delta, person_id),
+        (to_cents(delta), person_id),
     )
 
 
 async def register_payment(
-    conn: aiosqlite.Connection, person_id: int, amount: int
+    conn: aiosqlite.Connection, person_id: int, amount: Decimal | int
 ) -> None:
     """Пользователь заплатил amount: долг уменьшается, «получено» растёт."""
     await conn.execute(
         "UPDATE people SET received = received + ?, debt = debt - ? WHERE id = ?",
-        (amount, amount, person_id),
+        (to_cents(amount), to_cents(amount), person_id),
     )
 
 
 async def reverse_payment(
-    conn: aiosqlite.Connection, person_id: int, amount: int
+    conn: aiosqlite.Connection, person_id: int, amount: Decimal | int
 ) -> None:
     """Отмена оплаты: «получено» уменьшается, долг возвращается."""
     await conn.execute(
         "UPDATE people SET received = received - ?, debt = debt + ? WHERE id = ?",
-        (amount, amount, person_id),
+        (to_cents(amount), to_cents(amount), person_id),
     )
 
 

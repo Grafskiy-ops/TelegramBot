@@ -18,7 +18,7 @@ from database.models import Category, Expense, PaymentMethod, TransactionKind
 
 
 async def add_printer_expense(
-    db: Database, description: str, amount: int, method: PaymentMethod
+    db: Database, description: str, amount: Decimal, method: PaymentMethod
 ) -> int:
     """Записывает расход принтера и дублирует его в «Финансы».
 
@@ -35,14 +35,14 @@ async def add_printer_expense(
             method=method,
             category=Category.PRINTER,
             custom_title=description,
-            amount=Decimal(amount),
+            amount=amount,
             created_at=now,
         )
         return await expenses.add(conn, description, amount, now, transaction_id)
 
 
 async def update_printer_expense(
-    db: Database, expense_id: int, description: str, amount: int
+    db: Database, expense_id: int, description: str, amount: Decimal
 ) -> Expense | None:
     """Меняет описание и сумму расхода и той же записи в «Финансах».
     None, если расхода уже нет."""
@@ -52,7 +52,7 @@ async def update_printer_expense(
             return None
         await expenses.update(conn, expense_id, description, amount)
         if expense.transaction_id is not None:
-            await transactions.set_amount(conn, expense.transaction_id, Decimal(amount))
+            await transactions.set_amount(conn, expense.transaction_id, amount)
             await transactions.set_title(conn, expense.transaction_id, description)
         return await expenses.get(conn, expense_id)
 

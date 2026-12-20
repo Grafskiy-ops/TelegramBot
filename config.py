@@ -3,9 +3,12 @@
 import os
 import sys
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 from dotenv import load_dotenv
+
+from services.numbers import parse_money
 
 # Папка, где лежат .env, storage/ и лог. Обычный запуск: папка проекта.
 # Собранный PyInstaller-ом exe: папка с самим exe (а не временная папка,
@@ -21,7 +24,7 @@ class Settings:
     bot_token: str
     admin_id: int
     developer_name: str
-    price_per_page: int
+    price_per_page: Decimal
     base_dir: Path
     storage_dir: Path
     db_path: Path
@@ -52,13 +55,22 @@ def load_settings() -> Settings:
             "ADMIN_ID=ваш_telegram_id (узнать id можно у бота @userinfobot)"
         ) from None
 
+    try:
+        # Цена за лист: можно с запятой, до двух знаков («4,50»).
+        price_per_page = parse_money(os.getenv("PRICE_PER_PAGE", "4"))
+    except ValueError:
+        raise ValueError(
+            "PRICE_PER_PAGE должен быть положительным числом, "
+            "до двух знаков после запятой (например, 4 или 4,50)"
+        ) from None
+
     storage_dir = BASE_DIR / "storage"
 
     return Settings(
         bot_token=bot_token,
         admin_id=admin_id,
         developer_name=os.getenv("DEVELOPER_NAME", "").strip(),
-        price_per_page=int(os.getenv("PRICE_PER_PAGE", "4")),
+        price_per_page=price_per_page,
         base_dir=BASE_DIR,
         storage_dir=storage_dir,
         db_path=storage_dir / "database.db",

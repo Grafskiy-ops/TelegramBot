@@ -1,8 +1,10 @@
 from datetime import datetime
+from decimal import Decimal
 
 import aiosqlite
 
 from database.models import Work
+from database.money import from_cents, to_cents
 
 _SELECT = """
     SELECT w.id, w.title, w.person_id, p.name AS person_name, w.file_path,
@@ -40,7 +42,7 @@ async def insert(
     title: str,
     file_path: str,
     pages: int,
-    price: int,
+    price: Decimal | int,
     created_at: datetime,
     telegram_file_id: str | None = None,
 ) -> int:
@@ -50,7 +52,7 @@ async def insert(
             (title, person_id, file_path, pages, price, created_at, telegram_file_id)
         VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (title, person_id, file_path, pages, price,
+        (title, person_id, file_path, pages, to_cents(price),
          created_at.isoformat(timespec="seconds"), telegram_file_id),
     )
     return cursor.lastrowid
@@ -60,13 +62,13 @@ async def set_paid(
     conn: aiosqlite.Connection,
     work_id: int,
     transaction_id: int | None,
-    paid_amount: int,
+    paid_amount: Decimal | int,
 ) -> None:
     """Отмечает работу оплаченной, запоминая связанный доход в «Финансах»
     и сумму, которую клиент отдал при оплате."""
     await conn.execute(
         "UPDATE works SET is_paid = 1, paid_transaction_id = ?, paid_amount = ? WHERE id = ?",
-        (transaction_id, paid_amount, work_id),
+        (transaction_id, to_cents(paid_amount), work_id),
     )
 
 
@@ -78,14 +80,14 @@ async def set_unpaid(conn: aiosqlite.Connection, work_id: int) -> None:
     )
 
 
-async def sum_unpaid_prices(conn: aiosqlite.Connection, person_id: int) -> int:
+async def sum_unpaid_prices(conn: aiosqlite.Connection, person_id: int) -> Decimal:
     """Сколько стоят все неоплаченные работы пользователя."""
     cursor = await conn.execute(
         "SELECT COALESCE(SUM(price), 0) FROM works WHERE person_id = ? AND is_paid = 0",
         (person_id,),
     )
     row = await cursor.fetchone()
-    return row[0]
+    return from_cents(row[0])
 
 
 async def set_printed(conn: aiosqlite.Connection, work_id: int) -> None:

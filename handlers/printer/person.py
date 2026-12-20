@@ -10,6 +10,7 @@ from aiogram.types import CallbackQuery, Message
 from config import Settings
 from database import Database
 from database import people as people_repo
+from database.money import from_cents
 from handlers.printer import keyboards, texts, views
 from handlers.printer.callbacks import (
     PersonAction,
@@ -330,7 +331,7 @@ async def pay_debt(
     if callback_data.method is PaymentMethod.UNSPECIFIED:
         await callback.answer("Выберите способ оплаты.", show_alert=True)
         return
-    amount = None if callback_data.amount < 0 else callback_data.amount
+    amount = None if callback_data.amount < 0 else from_cents(callback_data.amount)
     try:
         result = await people_service.pay_debt(
             db, callback_data.person_id, callback_data.method, amount

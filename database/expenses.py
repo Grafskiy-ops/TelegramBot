@@ -1,21 +1,28 @@
 from datetime import datetime
+from decimal import Decimal
 
 import aiosqlite
 
 from database.models import Expense
+from database.money import from_cents, to_cents
 
 
 async def add(
     conn: aiosqlite.Connection,
     description: str,
-    amount: int,
+    amount: Decimal | int,
     created_at: datetime,
     transaction_id: int | None = None,
 ) -> int:
     cursor = await conn.execute(
         "INSERT INTO expenses (description, amount, created_at, transaction_id) "
         "VALUES (?, ?, ?, ?)",
-        (description, amount, created_at.isoformat(timespec="seconds"), transaction_id),
+        (
+            description,
+            to_cents(amount),
+            created_at.isoformat(timespec="seconds"),
+            transaction_id,
+        ),
     )
     return cursor.lastrowid
 
@@ -60,18 +67,18 @@ async def count(conn: aiosqlite.Connection) -> int:
     return row[0]
 
 
-async def total_amount(conn: aiosqlite.Connection) -> int:
+async def total_amount(conn: aiosqlite.Connection) -> Decimal:
     cursor = await conn.execute("SELECT COALESCE(SUM(amount), 0) FROM expenses")
     row = await cursor.fetchone()
-    return row[0]
+    return from_cents(row[0])
 
 
 async def update(
-    conn: aiosqlite.Connection, expense_id: int, description: str, amount: int
+    conn: aiosqlite.Connection, expense_id: int, description: str, amount: Decimal | int
 ) -> None:
     await conn.execute(
         "UPDATE expenses SET description = ?, amount = ? WHERE id = ?",
-        (description, amount, expense_id),
+        (description, to_cents(amount), expense_id),
     )
 
 
@@ -94,11 +101,11 @@ async def get_by_transaction(
 
 
 async def set_amount_by_transaction(
-    conn: aiosqlite.Connection, transaction_id: int, amount: int
+    conn: aiosqlite.Connection, transaction_id: int, amount: Decimal | int
 ) -> None:
     await conn.execute(
         "UPDATE expenses SET amount = ? WHERE transaction_id = ?",
-        (amount, transaction_id),
+        (to_cents(amount), transaction_id),
     )
 
 

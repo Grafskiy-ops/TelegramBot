@@ -1,6 +1,7 @@
 import contextlib
 import logging
 import uuid
+from decimal import Decimal
 from pathlib import Path
 
 from aiogram import Bot, F, Router
@@ -12,6 +13,7 @@ from config import Settings
 from database import Database
 from database import people as people_repo
 from database import works as works_repo
+from database.money import from_cents
 from database.models import PriceMode, Person, Work
 from handlers.printer import keyboards, texts, views
 from handlers.printer.callbacks import (
@@ -26,6 +28,7 @@ from handlers.printer.callbacks import (
 from handlers.printer.states import AddWork, PayWork
 from services import printer_settings as settings_service
 from services import works as works_service
+from services.numbers import format_number
 from services.pdf import InvalidPdfError, count_pages
 from utils.pending import discard_pending_upload
 from utils.telegram import edit_callback_message, edit_prompt, safe_delete
@@ -141,7 +144,7 @@ async def pay_continue(
 
     if info.due == 0:
         # Предоплаты хватает на всю работу: деньги принимать не нужно.
-        result = await works_service.mark_paid(db, info.work.id, None, 0)
+        result = await works_service.mark_paid(db, info.work.id, None, Decimal(0))
         await _show_work_card(
             callback, result.work, texts.work_paid(result, None), callback_data
         )
@@ -228,7 +231,7 @@ async def process_pay_amount(
     await state.clear()
     if amount == 0:
         # Работа закрыта предоплатой и денег не принимается: способ оплаты не нужен.
-        result = await works_service.mark_paid(db, work_id, None, 0)
+        result = await works_service.mark_paid(db, work_id, None, Decimal(0))
         text, markup = views.work_card_content(
             result.work, texts.work_paid(result, None), flt, page
         )
@@ -246,14 +249,14 @@ async def process_pay_amount(
 async def mark_paid(
     callback: CallbackQuery, callback_data: PayMethodCallback, db: Database
 ) -> None:
-    amount = None if callback_data.amount < 0 else callback_data.amount
+    amount = None if callback_data.amount < 0 else from_cents(callback_data.amount)
     try:
         result = await works_service.mark_paid(
             db, callback_data.work_id, callback_data.method, amount
         )
     except works_service.PaymentTooSmallError as error:
         await callback.answer(
-            f"Данные изменились: нужно не меньше {error.minimum}. "
+            f"Данные изменились: нужно не меньше {format_number(error.minimum)}. "
             "Нажмите «Оплачена» заново.",
             show_alert=True,
         )
@@ -402,7 +405,7 @@ async def remove_work(
         result = f"✅ Работа «{esc(work.title)}» удалена."
         if not work.is_paid:
             result += (
-                f"\n📌 Долг за неё ({work.price}) остался у клиента."
+                f"\n📌 Долг за неё ({format_number(work.price)}) остался у клиента."
             )
 
     if work is not None and callback_data.flt is WorkFilter.PERSON:
@@ -602,7 +605,7 @@ async def _create_work(
     title: str,
     relative_path: str,
     pages: int,
-    price: int,
+    price: Decimal,
     file_id: str | None = None,
 ) -> None:
     """Создаёт работу и показывает итог. Если запись в БД не удалась, сохранённый

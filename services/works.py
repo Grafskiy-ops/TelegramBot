@@ -22,7 +22,7 @@ async def add_work(
     title: str,
     file_path: str,
     pages: int,
-    price: int,
+    price: Decimal,
     telegram_file_id: str | None = None,
 ) -> int:
     """Создаёт работу и увеличивает долг пользователя на её стоимость.
@@ -49,7 +49,7 @@ def _income_title(work: Work) -> str:
     return f"{work.title} — {work.person_name}"
 
 
-async def _credit(conn: aiosqlite.Connection, person_id: int) -> int:
+async def _credit(conn: aiosqlite.Connection, person_id: int) -> Decimal:
     """Предоплата клиента: сколько он заплатил вперёд, сверх своих неоплаченных работ.
 
     Поле «долг» у пользователя всегда равно «стоимость неоплаченных работ
@@ -59,14 +59,14 @@ async def _credit(conn: aiosqlite.Connection, person_id: int) -> int:
     """
     person = await people.get(conn, person_id)
     unpaid = await works.sum_unpaid_prices(conn, person_id)
-    return max(0, unpaid - person.debt)
+    return max(Decimal(0), unpaid - person.debt)
 
 
-async def get_person_credit(db: Database, person_id: int) -> int:
+async def get_person_credit(db: Database, person_id: int) -> Decimal:
     return await _credit(db.conn, person_id)
 
 
-async def credit_in(conn: aiosqlite.Connection, person_id: int) -> int:
+async def credit_in(conn: aiosqlite.Connection, person_id: int) -> Decimal:
     """Предоплата клиента внутри уже открытой транзакции."""
     return await _credit(conn, person_id)
 
@@ -76,10 +76,10 @@ class PaymentInfo:
     """Что нужно знать перед тем, как принять оплату за работу."""
 
     work: Work
-    credit: int  # предоплата клиента сейчас
-    due: int  # сколько ещё нужно принять, чтобы закрыть работу: цена минус предоплата
+    credit: Decimal  # предоплата клиента сейчас
+    due: Decimal  # сколько ещё нужно принять, чтобы закрыть работу: цена минус предоплата
 
-    def credit_after(self, paid: int) -> int:
+    def credit_after(self, paid: Decimal) -> Decimal:
         """Какая предоплата будет у клиента, если он сейчас отдаст `paid`."""
         return self.credit + paid - self.work.price
 
@@ -89,13 +89,13 @@ async def get_payment_info(db: Database, work_id: int) -> PaymentInfo | None:
     if work is None:
         return None
     credit = await _credit(db.conn, work.person_id)
-    return PaymentInfo(work=work, credit=credit, due=max(0, work.price - credit))
+    return PaymentInfo(work=work, credit=credit, due=max(Decimal(0), work.price - credit))
 
 
 class PaymentTooSmallError(ValueError):
     """Клиент отдал меньше, чем нужно, чтобы закрыть работу."""
 
-    def __init__(self, minimum: int) -> None:
+    def __init__(self, minimum: Decimal) -> None:
         super().__init__(f"amount is below the minimum {minimum}")
         self.minimum = minimum
 
@@ -104,16 +104,16 @@ class PaymentTooSmallError(ValueError):
 class PaymentResult:
     work: Work
     already_paid: bool  # работа и так была оплачена: ничего не менялось
-    received: int  # сколько денег принято сейчас
-    credit_before: int  # предоплата клиента до оплаты
-    credit_after: int  # предоплата клиента после оплаты
+    received: Decimal  # сколько денег принято сейчас
+    credit_before: Decimal  # предоплата клиента до оплаты
+    credit_after: Decimal  # предоплата клиента после оплаты
 
 
 async def mark_paid(
     db: Database,
     work_id: int,
     method: PaymentMethod | None,
-    amount: int | None = None,
+    amount: Decimal | None = None,
 ) -> PaymentResult | None:
     """Отмечает работу оплаченной.
 
@@ -139,7 +139,7 @@ async def mark_paid_in(
     conn: aiosqlite.Connection,
     work_id: int,
     method: PaymentMethod | None,
-    amount: int | None = None,
+    amount: Decimal | None = None,
 ) -> PaymentResult | None:
     """mark_paid внутри уже открытой транзакции (её открывает вызывающий код)."""
     work = await works.get(conn, work_id)
@@ -148,9 +148,9 @@ async def mark_paid_in(
 
     credit_before = await _credit(conn, work.person_id)
     if work.is_paid:
-        return PaymentResult(work, True, 0, credit_before, credit_before)
+        return PaymentResult(work, True, Decimal(0), credit_before, credit_before)
 
-    due = max(0, work.price - credit_before)
+    due = max(Decimal(0), work.price - credit_before)
     paid = due if amount is None else amount
     if paid < due:
         raise PaymentTooSmallError(due)
@@ -165,7 +165,7 @@ async def mark_paid_in(
             method=method,
             category=Category.PRINTER,
             custom_title=_income_title(work),
-            amount=Decimal(paid),
+            amount=paid,
             created_at=datetime.now(),
         )
     await works.set_paid(conn, work_id, transaction_id, paid)
@@ -209,7 +209,7 @@ async def unmark_paid(db: Database, work_id: int) -> UnpayResult | None:
             transaction_id = work.paid_transaction_id
             if transaction_id is None:
                 found = await transactions.find_printer_income(
-                    conn, _income_title(work), Decimal(paid)
+                    conn, _income_title(work), paid
                 )
                 transaction_id = found.id if found else None
             if transaction_id is not None:

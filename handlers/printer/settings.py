@@ -14,6 +14,7 @@ from handlers.printer.callbacks import (
 )
 from handlers.printer.states import ChangePricePerPage
 from services import printer_settings as settings_service
+from services.numbers import format_number
 from utils.telegram import edit_callback_message, edit_prompt, safe_delete
 
 router = Router(name="printer.settings")
@@ -65,7 +66,7 @@ async def ask_new_price(
     current = await settings_service.get_settings(db)
     message = await edit_callback_message(
         callback,
-        f"{texts.PRICE_PER_PAGE_PROMPT}\nСейчас: {current.price_per_page}",
+        f"{texts.PRICE_PER_PAGE_PROMPT}\nСейчас: {format_number(current.price_per_page)}",
         keyboards.back_to_settings(),
     )
     if message is not None:
@@ -91,7 +92,7 @@ async def process_new_price(
         await edit_prompt(
             bot, chat_id, prompt_id,
             f"{texts.PRICE_PER_PAGE_ERROR}{texts.PRICE_PER_PAGE_PROMPT}\n"
-            f"Сейчас: {current.price_per_page}",
+            f"Сейчас: {format_number(current.price_per_page)}",
             keyboards.back_to_settings(),
         )
         return
@@ -100,6 +101,6 @@ async def process_new_price(
     await state.clear()
     await edit_prompt(
         bot, chat_id, prompt_id,
-        texts.settings_text(updated, f"✅ Цена за лист изменена: {price}"),
+        texts.settings_text(updated, f"✅ Цена за лист изменена: {format_number(price)}"),
         keyboards.settings_menu(updated),
     )

@@ -4,8 +4,10 @@ from datetime import date
 from aiogram.types import InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
-from database.models import ShoppingItem, ShoppingProduct
+from database.models import ShoppingCard, ShoppingItem, ShoppingProduct
 from handlers.shopping.callbacks import (
+    CardAction,
+    CardCallback,
     ItemAction,
     ReceiptCallback,
     ReceiptItemAction,
@@ -46,11 +48,13 @@ def shopping_menu() -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     buttons = (
         ("➕ Добавить товар", ShopAction.ADD),
+        ("✏️ Изменить список", ShopAction.EDIT),
         ("🗑 Удалить товар", ShopAction.DELETE),
         ("✅ Отметить купленное", ShopAction.BOUGHT),
         ("📋 Показать список", ShopAction.SHOW),
         ("💲 История цен", ShopAction.HISTORY),
         ("🧾 Чеки", ShopAction.RECEIPTS),
+        ("💳 Карты магазина", ShopAction.CARDS),
         (BACK_TEXT, ShopAction.CLOSE),
     )
     for text, action in buttons:
@@ -87,6 +91,42 @@ def pick_from_catalog(page: Page[ShoppingProduct]) -> InlineKeyboardMarkup:
         next_callback=next_cb,
         back_callback=_go(ShopAction.ADD),
     )
+
+
+def pick_quantity(product_id: int, page: int) -> InlineKeyboardMarkup:
+    """Запрос количества товара из базы: «Добавить один» или «Назад» к списку базы."""
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text="1️⃣ Добавить один",
+        callback_data=ShopItemCallback(
+            action=ItemAction.PICK_ONE, item_id=product_id, page=page
+        ).pack(),
+    )
+    builder.button(text=BACK_TEXT, callback_data=_go(ShopAction.PICK, page))
+    builder.adjust(1)
+    return builder.as_markup()
+
+
+def edit_list(page: Page[ShoppingItem]) -> InlineKeyboardMarkup:
+    prev_cb, next_cb = _nav(page, lambda p: _go(ShopAction.EDIT, p))
+    return numbered_list_keyboard(
+        first_number=page.first_number,
+        record_callbacks=[
+            ShopItemCallback(
+                action=ItemAction.EDIT, item_id=item.id, page=page.page
+            ).pack()
+            for item in page.items
+        ],
+        prev_callback=prev_cb,
+        next_callback=next_cb,
+        back_callback=_go(ShopAction.MENU),
+    )
+
+
+def back_to_edit_list(page: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text=BACK_TEXT, callback_data=_go(ShopAction.EDIT, page))
+    return builder.as_markup()
 
 
 def delete_list(page: Page[ShoppingItem]) -> InlineKeyboardMarkup:
@@ -342,6 +382,59 @@ def confirm_receipt_delete(item_id: int, page: int) -> InlineKeyboardMarkup:
     builder.button(
         text="❌ Отмена",
         callback_data=_receipt_item_cb(ReceiptItemAction.OPEN, item_id, page),
+    )
+    builder.adjust(2)
+    return builder.as_markup()
+
+
+# ---- Карты магазина ---------------------------------------------------------------
+
+
+def cards_menu(cards: Sequence[ShoppingCard]) -> InlineKeyboardMarkup:
+    """Кнопки с названиями карт (по две в ряд), ниже «Добавить карту» и «Назад»."""
+    builder = InlineKeyboardBuilder()
+    for card in cards:
+        builder.button(
+            text=_short(card.name),
+            callback_data=CardCallback(action=CardAction.OPEN, card_id=card.id).pack(),
+        )
+    builder.button(text="➕ Добавить карту", callback_data=_go(ShopAction.ADD_CARD))
+    builder.button(text=BACK_TEXT, callback_data=_go(ShopAction.MENU))
+    count = len(cards)
+    builder.adjust(*_grid([2] * (count // 2) + [count % 2] + [1, 1]))
+    return builder.as_markup()
+
+
+def back_to_cards() -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(text=BACK_TEXT, callback_data=_go(ShopAction.CARDS))
+    return builder.as_markup()
+
+
+def card_actions(card_id: int) -> InlineKeyboardMarkup:
+    """Кнопки под присланной картинкой карты."""
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text="🗑 Удалить карту",
+        callback_data=CardCallback(action=CardAction.ASK_DELETE, card_id=card_id).pack(),
+    )
+    builder.button(
+        text="✖️ Закрыть",
+        callback_data=CardCallback(action=CardAction.CLOSE, card_id=card_id).pack(),
+    )
+    builder.adjust(2)
+    return builder.as_markup()
+
+
+def confirm_card_delete(card_id: int) -> InlineKeyboardMarkup:
+    builder = InlineKeyboardBuilder()
+    builder.button(
+        text="✅ Да, удалить",
+        callback_data=CardCallback(action=CardAction.DELETE, card_id=card_id).pack(),
+    )
+    builder.button(
+        text="❌ Отмена",
+        callback_data=CardCallback(action=CardAction.CANCEL, card_id=card_id).pack(),
     )
     builder.adjust(2)
     return builder.as_markup()

@@ -51,7 +51,7 @@ class NoDebtError(ValueError):
 class PersonOverview:
     person: Person
     works: list[Work]  # новые сверху
-    credit: int  # предоплата по неоплаченным работам
+    credit: Decimal  # предоплата по неоплаченным работам
 
     @property
     def unpaid(self) -> list[Work]:
@@ -62,13 +62,13 @@ class PersonOverview:
         return [work for work in self.works if not work.is_printed]
 
     @property
-    def unpaid_total(self) -> int:
-        return sum(work.price for work in self.unpaid)
+    def unpaid_total(self) -> Decimal:
+        return sum((work.price for work in self.unpaid), Decimal(0))
 
     @property
-    def works_due(self) -> int:
+    def works_due(self) -> Decimal:
         """Сколько нужно принять, чтобы закрыть все неоплаченные работы."""
-        return max(0, self.unpaid_total - self.credit)
+        return max(Decimal(0), self.unpaid_total - self.credit)
 
 
 async def get_overview(db: Database, person_id: int) -> PersonOverview | None:
@@ -91,8 +91,8 @@ async def rename(db: Database, person_id: int, name: str) -> bool:
 @dataclass(frozen=True, slots=True)
 class AllPaidResult:
     paid_works: int  # у скольких работ выставлена оплата
-    received: int  # сколько денег принято всего
-    credit_after: int  # предоплата клиента после оплаты
+    received: Decimal  # сколько денег принято всего
+    credit_after: Decimal  # предоплата клиента после оплаты
 
 
 async def mark_all_paid(
@@ -116,7 +116,7 @@ async def mark_all_paid(
         if not unpaid:
             raise NothingToPayError
 
-        received = 0
+        received = Decimal(0)
         for work in unpaid:  # от старых к новым
             result = await works_service.mark_paid_in(conn, work.id, method)
             received += result.received
@@ -150,16 +150,16 @@ async def delete_all_works(db: Database, person_id: int) -> list[Work]:
 @dataclass(frozen=True, slots=True)
 class DebtPaymentResult:
     person: Person  # после оплаты
-    received: int  # сколько принято
-    debt_before: int
-    debt_after: int  # отрицательный: предоплата
+    received: Decimal  # сколько принято
+    debt_before: Decimal
+    debt_after: Decimal  # отрицательный: предоплата
 
 
 async def pay_debt(
     db: Database,
     person_id: int,
     method: PaymentMethod,
-    amount: int | None = None,
+    amount: Decimal | None = None,
 ) -> DebtPaymentResult:
     """Принимает оплату в счёт долга пользователя.
 
@@ -192,7 +192,7 @@ async def pay_debt(
             method=method,
             category=Category.PRINTER,
             custom_title=title,
-            amount=Decimal(amount),
+            amount=amount,
             created_at=datetime.now(),
         )
         await people.register_payment(conn, person_id, amount)

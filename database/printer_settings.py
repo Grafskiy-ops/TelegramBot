@@ -1,6 +1,9 @@
+from decimal import Decimal
+
 import aiosqlite
 
 from database.models import PriceMode, PrinterSettings
+from database.money import to_cents
 
 
 async def get(conn: aiosqlite.Connection) -> PrinterSettings:
@@ -9,8 +12,13 @@ async def get(conn: aiosqlite.Connection) -> PrinterSettings:
     return PrinterSettings.from_row(row)
 
 
-async def set_price_per_page(conn: aiosqlite.Connection, price: int) -> None:
-    await conn.execute("UPDATE printer_settings SET price_per_page = ? WHERE id = 1", (price,))
+async def set_price_per_page(
+    conn: aiosqlite.Connection, price: Decimal | int
+) -> None:
+    await conn.execute(
+        "UPDATE printer_settings SET price_per_page = ? WHERE id = 1",
+        (to_cents(price),),
+    )
 
 
 async def set_mode(conn: aiosqlite.Connection, mode: PriceMode) -> None:

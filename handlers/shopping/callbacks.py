@@ -20,6 +20,9 @@ class ShopAction(StrEnum):
     SHOW = "show"  # показать список
     HISTORY = "hist"  # история цен
     RECEIPTS = "rcpt"  # чеки
+    EDIT = "edit"  # список для изменения количества
+    CARDS = "cards"  # карты магазина
+    ADD_CARD = "cardadd"  # «Добавить карту»
 
 
 class ShopCallback(CallbackData, prefix="shop"):
@@ -30,7 +33,9 @@ class ShopCallback(CallbackData, prefix="shop"):
 
 
 class ItemAction(StrEnum):
-    PICK = "pick"  # добавить в список товар из базы (item_id = id товара)
+    PICK = "pick"  # выбрать товар из базы (item_id = id товара): спросить количество
+    PICK_ONE = "pick1"  # добавить товар из базы в количестве один
+    EDIT = "edit"  # изменить количество позиции списка
     BUY = "buy"  # отметить купленным
     UNBUY = "unbuy"  # снять отметку «куплено»
     ASK_DELETE = "ask"  # спросить подтверждение удаления
@@ -76,3 +81,18 @@ class ReceiptItemCallback(CallbackData, prefix="shop_ri"):
     action: ReceiptItemAction
     item_id: int
     page: int = 0
+
+
+class CardAction(StrEnum):
+    OPEN = "o"  # прислать картинку со штрихкодом
+    CLOSE = "c"  # убрать присланную картинку
+    ASK_DELETE = "a"  # спросить подтверждение удаления карты
+    DELETE = "d"  # удалить карту
+    CANCEL = "n"  # отказаться от удаления карты
+
+
+class CardCallback(CallbackData, prefix="shop_c"):
+    """Действие с картой магазина."""
+
+    action: CardAction
+    card_id: int = 0
