@@ -4,14 +4,7 @@ from decimal import Decimal
 import aiosqlite
 
 from database.models import Category, PaymentMethod, Transaction, TransactionKind
-
-
-def _to_text(value: Decimal | int) -> str:
-    """Каноничная запись суммы: 12.50 -> '12.5', 500 -> '500'."""
-    value = Decimal(value)
-    if value == 0:
-        return "0"
-    return format(value.normalize(), "f")
+from database.money import to_cents
 
 
 async def add(
@@ -34,7 +27,7 @@ async def add(
             method.value,
             category.value,
             custom_title,
-            _to_text(amount),
+            to_cents(amount),
             created_at.isoformat(timespec="seconds"),
         ),
     )
@@ -147,7 +140,7 @@ async def set_amount(
 ) -> None:
     await conn.execute(
         "UPDATE transactions SET amount = ? WHERE id = ?",
-        (_to_text(amount), transaction_id),
+        (to_cents(amount), transaction_id),
     )
 
 
@@ -158,21 +151,3 @@ async def set_created_at(
         "UPDATE transactions SET created_at = ? WHERE id = ?",
         (created_at.isoformat(timespec="seconds"), transaction_id),
     )
-
-
-async def find_printer_income(
-    conn: aiosqlite.Connection, title: str, amount: Decimal
-) -> Transaction | None:
-    """Ищет доход «Принтер» по названию и сумме (для старых оплат, у которых
-    нет сохранённой ссылки на запись). Берётся самая свежая подходящая."""
-    cursor = await conn.execute(
-        """
-        SELECT * FROM transactions
-        WHERE kind = 'income' AND category = 'printer'
-              AND custom_title = ? AND amount = ?
-        ORDER BY id DESC LIMIT 1
-        """,
-        (title, _to_text(amount)),
-    )
-    row = await cursor.fetchone()
-    return Transaction.from_row(row) if row else None

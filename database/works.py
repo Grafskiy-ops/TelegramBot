@@ -74,7 +74,7 @@ async def set_paid(
 
 async def set_unpaid(conn: aiosqlite.Connection, work_id: int) -> None:
     await conn.execute(
-        "UPDATE works SET is_paid = 0, paid_transaction_id = NULL, paid_amount = NULL "
+        "UPDATE works SET is_paid = 0, paid_transaction_id = NULL, paid_amount = 0 "
         "WHERE id = ?",
         (work_id,),
     )

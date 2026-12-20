@@ -13,7 +13,7 @@ from datetime import date, datetime, time, timedelta
 import aiosqlite
 
 from database import Database
-from database import expenses, transactions
+from database import transactions
 from database.models import Category, PaymentMethod, Transaction, TransactionKind
 from services.numbers import parse_decimal
 from services.pagination import PAGE_SIZE, Page, clamp_page, page_count
@@ -272,11 +272,9 @@ async def change_category(
         if category is not Category.OTHER and category is record.category:
             return
         title = custom_title if category is Category.OTHER else None
+        # Расходы принтера - это записи категории «Принтер» (database/expenses.py):
+        # сменили категорию - запись сама пропала из статистики принтера.
         await transactions.set_category(conn, transaction_id, category, title)
-        if category is not Category.PRINTER:
-            # Запись больше не «Принтер»: её расход не должен оставаться
-            # в статистике принтера.
-            await expenses.delete_by_transaction(conn, transaction_id)
 
     return await _update_record(db, transaction_id, apply)
 
@@ -287,7 +285,6 @@ async def change_amount(
 
     async def apply(conn: aiosqlite.Connection, record: Transaction) -> None:
         await transactions.set_amount(conn, transaction_id, amount)
-        await expenses.set_amount_by_transaction(conn, transaction_id, amount)
 
     return await _update_record(db, transaction_id, apply)
 
@@ -301,6 +298,5 @@ async def change_date(
     async def apply(conn: aiosqlite.Connection, record: Transaction) -> None:
         new_moment = datetime.combine(new_date, record.created_at.time())
         await transactions.set_created_at(conn, transaction_id, new_moment)
-        await expenses.set_created_at_by_transaction(conn, transaction_id, new_moment)
 
     return await _update_record(db, transaction_id, apply)

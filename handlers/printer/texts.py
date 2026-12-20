@@ -146,7 +146,7 @@ def work_card(work: Work, notice: str | None = None) -> str:
     notice - строка вроде «✅ Статус изменён» (показывается над карточкой).
     """
     if work.is_paid:
-        received = work.price if work.paid_amount is None else work.paid_amount
+        received = work.paid_amount
         payment = "✅ оплачена"
         if received != work.price:
             payment += f" (принято {money(received)})"

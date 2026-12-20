@@ -8,8 +8,8 @@ METHOD_LABELS: dict[PaymentMethod, str] = {
     PaymentMethod.UNSPECIFIED: "❔ Не указан",
 }
 
-# Способы, которые пользователь может выбрать сам. «Не указан» остался только
-# у старых автозаписей (до того, как способ стали спрашивать).
+# Способы, которые пользователь может выбрать сам. «Не указан» - лишь пометка в
+# кнопках («способ не нужен»), в БД такого способа нет.
 SELECTABLE_METHODS: tuple[PaymentMethod, ...] = (
     PaymentMethod.CASH,
     PaymentMethod.CASHLESS,

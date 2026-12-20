@@ -40,13 +40,12 @@ class Work:
     is_paid: bool
     is_printed: bool
     created_at: datetime
-    # id дохода в «Финансах», созданного при оплате (None: у старых оплат или
-    # если запись дохода удалили).
+    # id дохода в «Финансах», созданного при оплате (None: денег не принималось,
+    # работа закрыта предоплатой, или запись дохода удалили).
     paid_transaction_id: int | None = None
-    # Сколько денег клиент отдал при оплате (None: оплата до появления этого поля).
-    paid_amount: Decimal | None = None
-    # file_id PDF в Telegram (None: у работ, добавленных до появления этого поля,
-    # пока файл хотя бы раз не отправили с диска).
+    # Сколько денег клиент отдал при оплате (0, пока работа не оплачена).
+    paid_amount: Decimal = Decimal(0)
+    # file_id PDF в Telegram (None: файл есть только на диске бота).
     telegram_file_id: str | None = None
 
     @property
@@ -77,7 +76,7 @@ class Work:
             is_printed=bool(row["is_printed"]),
             created_at=datetime.fromisoformat(row["created_at"]),
             paid_transaction_id=row["paid_transaction_id"],
-            paid_amount=from_cents_or_none(row["paid_amount"]),
+            paid_amount=from_cents(row["paid_amount"]),
             telegram_file_id=row["telegram_file_id"],
         )
 
@@ -119,8 +118,6 @@ class Expense:
     description: str
     amount: Decimal
     created_at: datetime
-    # Парная запись расхода в «Финансах» (None: у старых расходов без пары).
-    transaction_id: int | None = None
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Self:
@@ -129,7 +126,6 @@ class Expense:
             description=row["description"],
             amount=from_cents(row["amount"]),
             created_at=datetime.fromisoformat(row["created_at"]),
-            transaction_id=row["transaction_id"],
         )
 
 
@@ -141,7 +137,8 @@ class TransactionKind(StrEnum):
 class PaymentMethod(StrEnum):
     CASH = "cash"
     CASHLESS = "cashless"  # карта, переводы, любые электронные платежи
-    UNSPECIFIED = "unspecified"  # автозаписи из «Принтера»: как платили, неизвестно
+    # Не способ оплаты, а пометка в кнопках «способ не нужен» (в БД не хранится).
+    UNSPECIFIED = "unspecified"
 
 
 class Category(StrEnum):
@@ -180,7 +177,7 @@ class Transaction:
             method=PaymentMethod(row["method"]),
             category=Category(row["category"]),
             custom_title=row["custom_title"],
-            amount=Decimal(str(row["amount"])),
+            amount=from_cents(row["amount"]),
             created_at=datetime.fromisoformat(row["created_at"]),
         )
 
@@ -199,8 +196,8 @@ class ShoppingProduct:
         return cls(
             id=row["id"],
             name=row["name"],
-            min_price=_optional_decimal(row["min_price"]),
-            max_price=_optional_decimal(row["max_price"]),
+            min_price=from_cents_or_none(row["min_price"]),
+            max_price=from_cents_or_none(row["max_price"]),
         )
 
 
@@ -241,13 +238,13 @@ class ShoppingItem:
             id=row["id"],
             product_id=row["product_id"],
             name=row["name"],
-            min_price=_optional_decimal(row["min_price"]),
-            max_price=_optional_decimal(row["max_price"]),
+            min_price=from_cents_or_none(row["min_price"]),
+            max_price=from_cents_or_none(row["max_price"]),
             added_at=datetime.fromisoformat(row["added_at"]),
             bought_at=(
                 datetime.fromisoformat(row["bought_at"]) if row["bought_at"] else None
             ),
-            price=_optional_decimal(row["price"]),
+            price=from_cents_or_none(row["price"]),
             note=row["note"],
             quantity=Decimal(row["quantity"]),
         )
@@ -263,7 +260,7 @@ class ShoppingPrice:
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Self:
         return cls(
-            price=Decimal(row["price"]),
+            price=from_cents(row["price"]),
             created_at=datetime.fromisoformat(row["created_at"]),
         )
 
@@ -292,7 +289,3 @@ class ShoppingCard:
 def unit_price(total: Decimal, quantity: Decimal) -> Decimal:
     """Цена за одну единицу: 300 за 3 шт -> 100; округление до копеек."""
     return (total / quantity).quantize(Decimal("0.01"), ROUND_HALF_UP)
-
-
-def _optional_decimal(value: str | None) -> Decimal | None:
-    return Decimal(value) if value is not None else None

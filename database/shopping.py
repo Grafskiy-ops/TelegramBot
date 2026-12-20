@@ -1,10 +1,15 @@
-"""Запросы раздела «Список покупок» (см. SHOPPING_TABLES в database/db.py)."""
+"""Запросы раздела «Список покупок» (см. SHOPPING_TABLES в database/db.py).
+
+Деньги в БД - целые копейки (database/money.py). Мин./макс. цены товара не хранятся:
+их отдаёт представление shopping_products_view (по истории цен shopping_prices).
+"""
 
 from datetime import date, datetime
 from decimal import Decimal
 
 import aiosqlite
 
+from database.money import from_cents, to_cents
 from database.models import (
     ShoppingCard,
     ShoppingItem,
@@ -18,7 +23,7 @@ _ITEM_SELECT = """
 SELECT i.id, i.product_id, p.name, p.min_price, p.max_price,
        i.added_at, i.bought_at, i.price, i.note, i.quantity
 FROM shopping_items AS i
-JOIN shopping_products AS p ON p.id = i.product_id
+JOIN shopping_products_view AS p ON p.id = i.product_id
 """
 
 
@@ -29,7 +34,7 @@ def name_key(name: str) -> str:
 
 
 def _price_text(value: Decimal) -> str:
-    """Каноничная запись цены (и количества): 12.50 -> '12.5', 80 -> '80'."""
+    """Каноничная запись количества: 1.50 -> '1.5', 80 -> '80'."""
     return format(value.normalize(), "f")
 
 
@@ -47,7 +52,7 @@ async def get_or_create_product(
     name = " ".join(name.split())
     key = name_key(name)
     cursor = await conn.execute(
-        "SELECT * FROM shopping_products WHERE name_key = ?", (key,)
+        "SELECT * FROM shopping_products_view WHERE name_key = ?", (key,)
     )
     row = await cursor.fetchone()
     if row is not None:
@@ -66,7 +71,7 @@ async def get_catalog_not_in_list(conn: aiosqlite.Connection) -> list[ShoppingPr
     """Товары из базы, которых сейчас нет в списке (по алфавиту)."""
     cursor = await conn.execute(
         """
-        SELECT * FROM shopping_products AS p
+        SELECT * FROM shopping_products_view AS p
         WHERE NOT EXISTS (
             SELECT 1 FROM shopping_items AS i
             WHERE i.product_id = p.id AND i.is_archived = 0
@@ -78,7 +83,7 @@ async def get_catalog_not_in_list(conn: aiosqlite.Connection) -> list[ShoppingPr
 
 
 async def get_all_products(conn: aiosqlite.Connection) -> list[ShoppingProduct]:
-    cursor = await conn.execute("SELECT * FROM shopping_products ORDER BY name_key")
+    cursor = await conn.execute("SELECT * FROM shopping_products_view ORDER BY name_key")
     return [ShoppingProduct.from_row(row) for row in await cursor.fetchall()]
 
 
@@ -86,7 +91,7 @@ async def get_product(
     conn: aiosqlite.Connection, product_id: int
 ) -> ShoppingProduct | None:
     cursor = await conn.execute(
-        "SELECT * FROM shopping_products WHERE id = ?", (product_id,)
+        "SELECT * FROM shopping_products_view WHERE id = ?", (product_id,)
     )
     row = await cursor.fetchone()
     return ShoppingProduct.from_row(row) if row else None
@@ -155,11 +160,10 @@ async def change_quantity(
             (
                 item.product_id,
                 item_id,
-                _price_text(unit_price(item.price, quantity)),
+                to_cents(unit_price(item.price, quantity)),
                 created_at,
             ),
         )
-        await recalc_price_range(conn, item.product_id)
     return True
 
 
@@ -217,29 +221,10 @@ async def unmark_bought(conn: aiosqlite.Connection, item_id: int) -> bool:
         (item_id,),
     )
     await conn.execute("DELETE FROM shopping_prices WHERE item_id = ?", (item_id,))
-    await recalc_price_range(conn, row["product_id"])
     return True
 
 
 # ---- Цены ---------------------------------------------------------------------
-
-
-async def recalc_price_range(conn: aiosqlite.Connection, product_id: int) -> None:
-    """Пересчитывает мин./макс. цены товара по истории цен (shopping_prices).
-
-    Благодаря этому опечатка (890 вместо 89) не остаётся «потолком» навсегда:
-    после правки или удаления цены границы строятся заново.
-    """
-    cursor = await conn.execute(
-        "SELECT price FROM shopping_prices WHERE product_id = ?", (product_id,)
-    )
-    prices = [Decimal(row["price"]) for row in await cursor.fetchall()]
-    low = _price_text(min(prices)) if prices else None
-    high = _price_text(max(prices)) if prices else None
-    await conn.execute(
-        "UPDATE shopping_products SET min_price = ?, max_price = ? WHERE id = ?",
-        (low, high, product_id),
-    )
 
 
 async def get_bought_without_price(conn: aiosqlite.Connection) -> list[ShoppingItem]:
@@ -256,12 +241,12 @@ async def get_bought_without_price(conn: aiosqlite.Connection) -> list[ShoppingI
 async def get_distinct_prices(
     conn: aiosqlite.Connection, product_id: int
 ) -> list[Decimal]:
-    """Все разные цены товара из базы (по возрастанию)."""
+    """Все разные цены товара (за единицу) из базы, по возрастанию."""
     cursor = await conn.execute(
         "SELECT DISTINCT price FROM shopping_prices WHERE product_id = ?",
         (product_id,),
     )
-    return sorted(Decimal(row["price"]) for row in await cursor.fetchall())
+    return sorted(from_cents(row["price"]) for row in await cursor.fetchall())
 
 
 async def set_price(
@@ -288,17 +273,15 @@ async def set_price(
 
     await conn.execute(
         "UPDATE shopping_items SET price = ? WHERE id = ?",
-        (_price_text(price), item_id),
+        (to_cents(price), item_id),
     )
     await conn.execute(
         """
         INSERT INTO shopping_prices (product_id, item_id, price, created_at)
         VALUES (?, ?, ?, ?)
         """,
-        (product_id, item_id, _price_text(unit), now.isoformat(timespec="seconds")),
+        (product_id, item_id, to_cents(unit), now.isoformat(timespec="seconds")),
     )
-
-    await recalc_price_range(conn, product_id)
 
 
 async def get_price_history(
@@ -381,7 +364,7 @@ async def change_receipt_price(
     conn: aiosqlite.Connection, item_id: int, price: Decimal | None, now: datetime
 ) -> bool:
     """Меняет цену строки чека (None - убирает цену; цена - за всё количество строки)
-    и пересчитывает мин./макс. цены товара (по цене за единицу). False, если строки нет."""
+    и обновляет историю цен (за единицу). False, если строки нет."""
     item = await get_receipt_item(conn, item_id)
     if item is None:
         return False
@@ -394,7 +377,7 @@ async def change_receipt_price(
     else:
         await conn.execute(
             "UPDATE shopping_items SET price = ? WHERE id = ?",
-            (_price_text(price), item_id),
+            (to_cents(price), item_id),
         )
         # Запись в истории цен ставим на дату покупки, а не на дату правки.
         await conn.execute(
@@ -403,22 +386,20 @@ async def change_receipt_price(
             (
                 item.product_id,
                 item_id,
-                _price_text(unit_price(price, item.quantity)),
+                to_cents(unit_price(price, item.quantity)),
                 (item.bought_at or now).isoformat(timespec="seconds"),
             ),
         )
-    await recalc_price_range(conn, item.product_id)
     return True
 
 
 async def delete_receipt_item(conn: aiosqlite.Connection, item_id: int) -> bool:
-    """Удаляет строку из чека вместе с её ценой в истории; мин./макс. пересчитываются."""
+    """Удаляет строку из чека вместе с её ценой в истории."""
     item = await get_receipt_item(conn, item_id)
     if item is None:
         return False
     await conn.execute("DELETE FROM shopping_prices WHERE item_id = ?", (item_id,))
     await conn.execute("DELETE FROM shopping_items WHERE id = ?", (item_id,))
-    await recalc_price_range(conn, item.product_id)
     return True
 
 

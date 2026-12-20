@@ -188,9 +188,8 @@ class UnpayResult:
 async def unmark_paid(db: Database, work_id: int) -> UnpayResult | None:
     """Отменяет оплату: «получено» -> обратно в долг, доход из «Финансов» удаляется.
 
-    Доход ищется по сохранённой ссылке. У оплат, сделанных до появления ссылки,
-    запись ищется по названию и сумме (категория «Принтер»). Если её удалили или
-    изменили вручную, ничего лишнего не трогаем: income_removed будет False и
+    Доход ищется по сохранённой ссылке works.paid_transaction_id. Если запись уже
+    удалили вручную, ничего лишнего не трогаем: income_removed будет False и
     пользователю стоит проверить «Финансы».
     Возвращает None, если работы не существует.
     """
@@ -201,19 +200,12 @@ async def unmark_paid(db: Database, work_id: int) -> UnpayResult | None:
         if not work.is_paid:
             return UnpayResult(work, False, False, False)
 
-        # Сколько денег принято при оплате (у старых оплат поле пустое: платили цену).
-        paid = work.price if work.paid_amount is None else work.paid_amount
+        # Сколько денег принято при оплате (0 - работа закрыта предоплатой).
+        paid = work.paid_amount
         expected = paid > 0
         removed = False
-        if expected:
-            transaction_id = work.paid_transaction_id
-            if transaction_id is None:
-                found = await transactions.find_printer_income(
-                    conn, _income_title(work), paid
-                )
-                transaction_id = found.id if found else None
-            if transaction_id is not None:
-                removed = await transactions.delete(conn, transaction_id)
+        if expected and work.paid_transaction_id is not None:
+            removed = await transactions.delete(conn, work.paid_transaction_id)
 
         await works.set_unpaid(conn, work_id)
         await people.reverse_payment(conn, work.person_id, paid)
