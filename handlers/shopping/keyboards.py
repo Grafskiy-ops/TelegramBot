@@ -271,42 +271,45 @@ def receipt_years(years: Sequence[int]) -> InlineKeyboardMarkup:
     return builder.as_markup()
 
 
-def receipt_months(year: int, *, several_years: bool) -> InlineKeyboardMarkup:
-    """12 кнопок-месяцев по 3 в ряд. «Назад» ведёт к выбору года (если лет несколько)."""
+def receipt_months(
+    year: int, months: Sequence[int], *, back_callback: str
+) -> InlineKeyboardMarkup:
+    """Кнопки только тех месяцев, в которых есть чеки (по 3 в ряд)."""
     builder = InlineKeyboardBuilder()
-    for month, name in enumerate(MONTHS, 1):
+    for month in months:
         builder.button(
-            text=name,
+            text=MONTHS[month - 1],
             callback_data=_receipt_callback(ReceiptLevel.DAYS, year=year, month=month),
         )
-    builder.button(
-        text=BACK_TEXT,
-        callback_data=(
-            _receipt_callback(ReceiptLevel.YEARS)
-            if several_years
-            else _go(ShopAction.MENU)
-        ),
-    )
-    builder.adjust(3, 3, 3, 3, 1)
+    builder.button(text=BACK_TEXT, callback_data=back_callback)
+    builder.adjust(*_grid([3] * (len(months) // 3) + [len(months) % 3] + [1]))
     return builder.as_markup()
 
 
-def receipt_days(days: Sequence[date], year: int) -> InlineKeyboardMarkup:
+def receipt_days(days: Sequence[date], *, back_callback: str) -> InlineKeyboardMarkup:
     builder = InlineKeyboardBuilder()
     for day in days:
         builder.button(
             text=f"{day:%d.%m.%Y}",
             callback_data=_receipt_callback(ReceiptLevel.VIEW, day),
         )
-    builder.button(
-        text=BACK_TEXT,
-        callback_data=_receipt_callback(ReceiptLevel.MONTHS, year=year),
-    )
+    builder.button(text=BACK_TEXT, callback_data=back_callback)
     builder.adjust(*_grid([3] * (len(days) // 3) + [len(days) % 3] + [1]))
     return builder.as_markup()
 
 
-def receipt_view(day: date, page: Page[ShoppingItem]) -> InlineKeyboardMarkup:
+def receipt_back_callback(level: ReceiptLevel, year: int = 0, month: int = 0) -> str:
+    """Колбэк «Назад» на выбранный уровень чеков (для хендлеров)."""
+    return _receipt_callback(level, year=year, month=month)
+
+
+def menu_back_callback() -> str:
+    return _go(ShopAction.MENU)
+
+
+def receipt_view(
+    day: date, page: Page[ShoppingItem], *, back_callback: str
+) -> InlineKeyboardMarkup:
     """Номера строк чека (правка цены), стрелки листания и «Назад» к датам."""
 
     def view(page_number: int) -> str:
@@ -326,9 +329,7 @@ def receipt_view(day: date, page: Page[ShoppingItem]) -> InlineKeyboardMarkup:
         ],
         prev_callback=prev_cb,
         next_callback=next_cb,
-        back_callback=_receipt_callback(
-            ReceiptLevel.DAYS, year=day.year, month=day.month
-        ),
+        back_callback=back_callback,
     )
 
 

@@ -1,7 +1,9 @@
 """Чеки: год -> месяц -> дата -> чек.
 
+Показываются только годы, месяцы и даты, в которых есть чеки.
+
 Чек - все товары, купленные (отмеченные) в один день в завершённых покупках.
-Если чеки есть только за один год, выбор года пропускается.
+Если на уровне один вариант (один год, месяц или дата), он выбирается автоматически.
 """
 
 from datetime import date
@@ -30,6 +32,35 @@ from utils.text import esc
 router = Router(name="shopping.receipts")
 
 
+def _months_of(dates: list[date], year: int) -> list[int]:
+    return sorted({d.month for d in dates if d.year == year})
+
+
+def _days_of(dates: list[date], year: int, month: int) -> list[date]:
+    return [d for d in dates if d.year == year and d.month == month]
+
+
+def _back_from_months(dates: list[date]) -> str:
+    """«Назад» из списка месяцев: к годам, если их несколько, иначе в меню."""
+    if len({d.year for d in dates}) > 1:
+        return keyboards.receipt_back_callback(ReceiptLevel.YEARS)
+    return keyboards.menu_back_callback()
+
+
+def _back_from_days(dates: list[date], year: int) -> str:
+    """«Назад» из списка дат: к месяцам, если их несколько, иначе выше."""
+    if len(_months_of(dates, year)) > 1:
+        return keyboards.receipt_back_callback(ReceiptLevel.MONTHS, year)
+    return _back_from_months(dates)
+
+
+def _back_from_receipt(dates: list[date], day: date) -> str:
+    """«Назад» из чека: к датам, если их несколько, иначе выше."""
+    if len(_days_of(dates, day.year, day.month)) > 1:
+        return keyboards.receipt_back_callback(ReceiptLevel.DAYS, day.year, day.month)
+    return _back_from_days(dates, day.year)
+
+
 async def _show_years(callback: CallbackQuery, db: Database) -> None:
     dates = await repo.get_receipt_dates(db.conn)
     if not dates:
@@ -45,11 +76,39 @@ async def _show_years(callback: CallbackQuery, db: Database) -> None:
 
 async def _show_months(callback: CallbackQuery, db: Database, year: int) -> None:
     dates = await repo.get_receipt_dates(db.conn)
-    several_years = len({d.year for d in dates}) > 1
+    months = _months_of(dates, year)
+    if not months:
+        await _show_years(callback, db)
+        return
+    if len(months) == 1:  # месяц один: выбирать нечего
+        await _show_days(callback, db, year, months[0])
+        return
     await edit_callback_message(
         callback,
         texts.choose_month(year),
-        keyboards.receipt_months(year, several_years=several_years),
+        keyboards.receipt_months(year, months, back_callback=_back_from_months(dates)),
+    )
+
+
+async def _show_days(
+    callback: CallbackQuery,
+    db: Database,
+    year: int,
+    month: int,
+    notice: str | None = None,
+) -> None:
+    dates = await repo.get_receipt_dates(db.conn)
+    days = _days_of(dates, year, month)
+    if not days:
+        await _show_months(callback, db, year)
+        return
+    if len(days) == 1:  # дата одна: сразу открываем чек
+        await _render_receipt(callback, db, days[0], notice=notice)
+        return
+    await edit_callback_message(
+        callback,
+        texts.with_notice(notice, texts.choose_day(year, month)),
+        keyboards.receipt_days(days, back_callback=_back_from_days(dates, year)),
     )
 
 
@@ -80,17 +139,11 @@ async def choose_month(
 async def choose_day(
     callback: CallbackQuery, callback_data: ReceiptCallback, db: Database
 ) -> None:
-    year, month = callback_data.year, callback_data.month
-    days = [
-        d for d in await repo.get_receipt_dates(db.conn)
-        if d.year == year and d.month == month
-    ]
-    if not days:
+    dates = await repo.get_receipt_dates(db.conn)
+    if not _days_of(dates, callback_data.year, callback_data.month):
         await callback.answer("За этот месяц чеков нет.")
         return
-    await edit_callback_message(
-        callback, texts.choose_day(year, month), keyboards.receipt_days(days, year)
-    )
+    await _show_days(callback, db, callback_data.year, callback_data.month)
     await callback.answer()
 
 
@@ -103,23 +156,15 @@ async def _render_receipt(
 ) -> None:
     receipt = await service.get_receipt(db, day)
     if not receipt.items:
-        # Все строки чека удалены: возвращаемся к датам месяца.
-        days = [
-            d for d in await repo.get_receipt_dates(db.conn)
-            if (d.year, d.month) == (day.year, day.month)
-        ]
-        if days:
-            await edit_callback_message(
-                callback,
-                texts.with_notice(notice, texts.choose_day(day.year, day.month)),
-                keyboards.receipt_days(days, day.year),
-            )
-        else:
-            await _show_years(callback, db)
+        # Все строки чека удалены: возвращаемся к ближайшему непустому уровню.
+        await _show_days(callback, db, day.year, day.month, notice)
         return
+    dates = await repo.get_receipt_dates(db.conn)
     page = paginate(receipt.items, page_number)
     await edit_callback_message(
-        callback, texts.receipt(receipt, page, notice), keyboards.receipt_view(day, page)
+        callback,
+        texts.receipt(receipt, page, notice),
+        keyboards.receipt_view(day, page, back_callback=_back_from_receipt(dates, day)),
     )
 
 
