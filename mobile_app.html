@@ -539,12 +539,12 @@ async function shopping(){
   if(sub==='catalog'){
     const a=await api('shopping/catalog');
     return {...head,html:`${chips}<input class="input" style="margin-bottom:14px" placeholder="Поиск по базе" data-input="filter" data-target="#catList">
-      ${a.length?`<div class="card list" id="catList">${a.map(x=>`<div class="item" data-n="${esc(x.name.toLowerCase())}"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.min_price==null?'нет цен':money(x.min_price)}</span></span><button class="mini" data-a="s-known" data-name="${esc(x.name)}">+ В список</button></div>`).join('')}</div>`:emptyHTML('📚','Всё уже в списке','Товары, которые вы покупали ранее, появятся здесь.')}`};
+      ${a.length?`<div class="card list" id="catList">${a.map(x=>`<div class="item" data-n="${esc(x.name.toLowerCase())}"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.min_price==null?'нет цен':money(x.min_price)}</span></span><button class="mini" data-a="s-known" data-name="${esc(x.name)}">+ В список</button><button class="icon-btn sm" style="margin-left:8px;color:var(--bad)" data-a="s-del-product" data-id="${x.id}" data-name="${esc(x.name)}" aria-label="Удалить товар из базы">${ico('trash')}</button></div>`).join('')}</div>`:emptyHTML('📚','Всё уже в списке','Товары, которые вы покупали ранее, появятся здесь.')}`};
   }
   if(sub==='history'){
     const a=await api('shopping/history');
     return {...head,html:`${chips}<input class="input" style="margin-bottom:14px" placeholder="Поиск по товарам" data-input="filter" data-target="#hisList">
-      ${a.length?`<div class="card list" id="hisList">${a.map(x=>`<details class="stat" data-n="${esc(x.name.toLowerCase())}"><summary class="stat-top"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.count} цен</span></span><b class="amt">${x.min_price==null?'—':money(x.min_price)+(x.min_price!==x.max_price?' — '+money(x.max_price):'')}</b></summary><div class="meta" style="margin-top:8px;line-height:1.7">${x.history.map(p=>`${esc(dayKey(p.created_at))}: <b style="color:var(--text)">${money(p.price)}</b>`).join('<br>')||'Истории нет'}</div></details>`).join('')}</div>`:emptyHTML('📈','Истории нет','Цены появятся после первых покупок.')}`};
+      ${a.length?`<div class="card list" id="hisList">${a.map(x=>`<details class="stat" data-n="${esc(x.name.toLowerCase())}"><summary class="stat-top"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.count} цен</span></span><b class="amt">${x.min_price==null?'—':money(x.min_price)+(x.min_price!==x.max_price?' — '+money(x.max_price):'')}</b></summary><div class="meta" style="margin-top:8px;line-height:1.7">${x.history.map(p=>`${esc(dayKey(p.created_at))}: <b style="color:var(--text)">${money(p.price)}</b>`).join('<br>')||'Истории нет'}</div><button class="btn danger block" style="margin-top:12px" data-a="s-del-product" data-id="${x.id}" data-name="${esc(x.name)}">${ico('trash')}Удалить товар из базы</button></details>`).join('')}</div>`:emptyHTML('📈','Истории нет','Цены появятся после первых покупок.')}`};
   }
   if(sub==='receipts'){
     const a=await api('receipts');
@@ -632,11 +632,13 @@ A['c-menu']=async d=>{
   const k=await menu({title:p.name,sub:p.debt>0?'Долг '+money(p.debt):'Долга нет',items:[
     {key:'debt',label:'Принять оплату / аванс',icon:'cash'},
     {key:'all',label:'Оплатить все работы',icon:'check'},
+    {key:'editdebt',label:'Изменить долг',icon:'edit'},
     {key:'rename',label:'Переименовать',icon:'edit'},
     {key:'clean',label:'Удалить завершённые работы',icon:'eraser',danger:true},
     {key:'del',label:'Удалить клиента',icon:'trash',danger:true}]});
   if(k==='debt'){if(await form({title:'Принять оплату',sub:p.name,fields:[{type:'text',name:'amount',label:'Сумма, ₽',inputmode:'decimal',placeholder:p.debt>0?money(p.debt):'0,00',hint:'Оставьте пустым — закрыть весь долг. Больше долга — будет аванс.',autofocus:true},methodField()],submit:'Принять',onSubmit:async v=>{await send(`people/${p.id}/pay-debt`,'POST',{amount:v.amount||null,method:v.method});return 'Оплата принята'}}))render()}
   if(k==='all'){if(await form({title:'Оплатить все работы',sub:p.name,fields:[methodField()],submit:'Оплатить',onSubmit:async v=>{const r=await send(`people/${p.id}/pay-all`,'POST',{method:v.method});return `Оплачено работ: ${r.count}; принято ${r.received} ₽`}}))render()}
+  if(k==='editdebt'){if(await form({title:'Изменить долг',sub:p.name,fields:[{type:'text',name:'debt',label:'Долг, ₽',value:p.debt>0?String(p.debt/100).replace('.',','):'0',inputmode:'decimal',placeholder:'0,00',hint:'Новая сумма заменит текущий долг. 0 — долга нет.',autofocus:true}],submit:'Сохранить',onSubmit:async v=>{if(String(v.debt??'').trim()==='')throw Error('Введите сумму долга');await send(`people/${p.id}/debt`,'PATCH',{debt:v.debt});return 'Долг обновлён'}}))render()}
   if(k==='rename'){if(await form({title:'Переименовать',fields:[{type:'text',name:'name',label:'Имя клиента',value:p.name,autofocus:true}],onSubmit:async v=>{if(!v.name)throw Error('Введите имя');await send('people/'+p.id,'PATCH',{name:v.name});return 'Сохранено'}}))render()}
   if(k==='clean'&&await confirmDlg({title:'Удалить завершённые работы?',text:'Работы клиента будут удалены. Допускается, только когда все работы оплачены и распечатаны.'})){await send(`people/${p.id}/delete-finished-works`,'POST');toast('Работы удалены');render()}
   if(k==='del'&&await confirmDlg({title:'Удалить клиента?',text:'Удаление невозможно, если у клиента есть работы.'})){await send('people/'+p.id,'DELETE');toast('Клиент удалён');render()}
@@ -699,6 +701,10 @@ A['qa-item']=async()=>{
 };
 A['s-toggle']=async d=>{await send('shopping/'+d.id,'PATCH',{bought:!!d.v});hap();render()};
 A['s-known']=async(d,el)=>{await send('shopping','POST',{name:d.name,quantity:'1'});toast('Добавлено: '+d.name);el.closest('.item').remove()};
+A['s-del-product']=async d=>{
+  if(!await confirmDlg({title:'Удалить товар из базы?',text:`«${d.name}» будет удалён из базы и из цен вместе с историей. Если товар есть в списке или в чеках, он пропадёт и оттуда. Действие нельзя отменить.`}))return;
+  await send('shopping/products/'+d.id,'DELETE');toast('Товар удалён');hap('medium');render();
+};
 A['s-price']=async d=>{
   const i=C.item[d.id];
   if(await form({title:'Цена покупки',sub:i.name,fields:[{type:'text',name:'price',label:'Цена всего, ₽',inputmode:'decimal',placeholder:'0,00',autofocus:true}],onSubmit:async v=>{await send(`shopping/${i.id}/price`,'POST',{price:v.price});return 'Цена сохранена'}}))render();

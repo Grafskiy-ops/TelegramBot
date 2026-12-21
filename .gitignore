@@ -10,3 +10,4 @@ storage/
 bot.log*
 backups/
 *.patch
+*.diff

@@ -87,6 +87,23 @@ async def get_all_products(conn: aiosqlite.Connection) -> list[ShoppingProduct]:
     return [ShoppingProduct.from_row(row) for row in await cursor.fetchall()]
 
 
+async def delete_product(conn: aiosqlite.Connection, product_id: int) -> bool:
+    """Удаляет товар из базы целиком: историю цен, позиции списка и строки чеков.
+
+    Благодаря этому товар пропадает и из «Базы», и из «Цен». Всё удаляется явно,
+    а не только через ON DELETE CASCADE, чтобы не зависеть от настроек соединения.
+    """
+    cursor = await conn.execute(
+        "SELECT 1 FROM shopping_products WHERE id = ?", (product_id,)
+    )
+    if await cursor.fetchone() is None:
+        return False
+    await conn.execute("DELETE FROM shopping_prices WHERE product_id = ?", (product_id,))
+    await conn.execute("DELETE FROM shopping_items WHERE product_id = ?", (product_id,))
+    await conn.execute("DELETE FROM shopping_products WHERE id = ?", (product_id,))
+    return True
+
+
 async def get_product(
     conn: aiosqlite.Connection, product_id: int
 ) -> ShoppingProduct | None:

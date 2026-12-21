@@ -24,6 +24,7 @@ class Settings:
     bot_token: str
     admin_id: int
     developer_name: str
+    miniapp_url: str
     price_per_page: Decimal
     base_dir: Path
     storage_dir: Path
@@ -70,6 +71,7 @@ def load_settings() -> Settings:
         bot_token=bot_token,
         admin_id=admin_id,
         developer_name=os.getenv("DEVELOPER_NAME", "").strip(),
+        miniapp_url=os.getenv("MINIAPP_URL", "").strip(),
         price_per_page=price_per_page,
         base_dir=BASE_DIR,
         storage_dir=storage_dir,

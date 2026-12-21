@@ -10,16 +10,16 @@ from logging.handlers import RotatingFileHandler
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.types import MenuButtonWebApp, WebAppInfo
 
 from config import BASE_DIR, load_settings
 from database import Database
-from handlers import get_root_router
 from middlewares.access import AdminOnlyMiddleware
 from services.backup import create_daily_backup
 from utils.memory import release_memory
-from utils.menu_tracker import MenuTracker
 from mobile_api import create_app
 import uvicorn
+import welcome
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,6 @@ async def main() -> None:
         logger.info("Резервная копия базы: %s", backup)
     except Exception:
         logger.exception("Не удалось создать резервную копию базы")
-    menu = MenuTracker()
 
     bot = Bot(
         token=settings.bot_token,
@@ -74,15 +73,27 @@ async def main() -> None:
     )
 
     # Всё, что передано в Dispatcher(...), становится доступно хендлерам
-    # как аргумент с тем же именем: async def handler(message, db: Database)
-    dp = Dispatcher(db=db, settings=settings, menu=menu)
+    # как аргумент с тем же именем: async def handler(message, settings: Settings)
+    dp = Dispatcher(db=db, settings=settings)
     dp.update.outer_middleware(AdminOnlyMiddleware(settings.admin_id))
-    dp.include_router(get_root_router())
+    # В чате у бота нет ни кнопок, ни меню: только приветствие. Всё остальное - Mini App.
+    dp.include_router(welcome.router)
 
-    async def on_shutdown() -> None:
-        await menu.clear(bot)
-
-    dp.shutdown.register(on_shutdown)
+    # Кнопка «Открыть» рядом с полем ввода запускает Mini App.
+    if settings.miniapp_url:
+        try:
+            await bot.set_chat_menu_button(
+                menu_button=MenuButtonWebApp(
+                    text="Открыть", web_app=WebAppInfo(url=settings.miniapp_url)
+                )
+            )
+        except Exception:
+            logger.exception("Не удалось установить кнопку Mini App")
+    else:
+        logger.warning(
+            "MINIAPP_URL не задан: кнопку Mini App нужно настроить в @BotFather "
+            "(Bot Settings -> Menu Button)."
+        )
 
     release_memory()  # отдать ОС память, занятую при запуске
     logger.info("Бот запущен.")

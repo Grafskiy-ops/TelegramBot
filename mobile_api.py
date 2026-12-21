@@ -127,6 +127,13 @@ def create_app(db, settings: Settings) -> FastAPI:
         if not ok: raise HTTPException(404,"Клиент не найден")
         return {"ok":True}
 
+    @app.patch("/api/people/{pid}/debt")
+    async def edit_debt(pid:int,request:Request):
+        b=await request.json()
+        debt=_cents(b.get("debt"))
+        if not await people_service.set_debt(db,pid,debt): raise HTTPException(404,"Клиент не найден")
+        return {"ok":True,"debt":str(debt)}
+
     @app.post("/api/people/{pid}/pay-debt")
     async def pay_debt(pid:int,request:Request):
         b=await request.json()
@@ -319,7 +326,7 @@ def create_app(db, settings: Settings) -> FastAPI:
             date.fromisoformat(start); end_date=date.fromisoformat(end)
             if custom: end=(end_date+__import__('datetime').timedelta(days=1)).isoformat()
         except ValueError: raise HTTPException(422,"Неверный формат периода")
-        async with db.conn.execute("SELECT kind,category,COALESCE(custom_title,'') title,SUM(amount) amount,COUNT(*) n FROM transactions WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<? GROUP BY kind,category,title ORDER BY kind,amount DESC",(start,end)) as c: raw=[dict(r) for r in await c.fetchall()]
+        async with db.conn.execute("SELECT kind,category,CASE WHEN category='printer' THEN '' ELSE COALESCE(custom_title,'') END title,SUM(amount) amount,COUNT(*) n FROM transactions WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<? GROUP BY kind,category,title ORDER BY kind,amount DESC",(start,end)) as c: raw=[dict(r) for r in await c.fetchall()]
         excluded_set={x for x in excluded.split(",") if x}
         rows=[r for r in raw if f"{r['kind']}:{r['category']}:{r['title']}" not in excluded_set and r['category'] not in excluded_set]
         totals={k:sum(r['amount'] for r in rows if r['kind']==k) for k in ('income','expense')}
@@ -329,6 +336,11 @@ def create_app(db, settings: Settings) -> FastAPI:
     async def shopping_catalog():
         async with db.conn.execute("SELECT p.id,p.name,p.min_price,p.max_price FROM shopping_products_view p WHERE NOT EXISTS(SELECT 1 FROM shopping_items i WHERE i.product_id=p.id AND i.is_archived=0) ORDER BY p.name_key") as c:
             return [dict(r) for r in await c.fetchall()]
+
+    @app.delete("/api/shopping/products/{pid}")
+    async def delete_shopping_product(pid:int):
+        if not await shop_service.delete_product(db,pid): raise HTTPException(404,"Товар не найден")
+        return {"ok":True}
 
     @app.get("/api/shopping/history")
     async def shopping_history():

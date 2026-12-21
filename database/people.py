@@ -46,6 +46,16 @@ async def change_debt(
     )
 
 
+async def set_debt(
+    conn: aiosqlite.Connection, person_id: int, debt: Decimal | int
+) -> bool:
+    """Устанавливает долг пользователя ровно в debt (ручная правка)."""
+    cursor = await conn.execute(
+        "UPDATE people SET debt = ? WHERE id = ?", (to_cents(debt), person_id)
+    )
+    return cursor.rowcount > 0
+
+
 async def register_payment(
     conn: aiosqlite.Connection, person_id: int, amount: Decimal | int
 ) -> None:

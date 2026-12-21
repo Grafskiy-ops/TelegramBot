@@ -85,6 +85,16 @@ async def rename(db: Database, person_id: int, name: str) -> bool:
         return await people.rename(conn, person_id, name)
 
 
+async def set_debt(db: Database, person_id: int, debt: Decimal) -> bool:
+    """Ручная правка долга клиента: новое значение заменяет текущее.
+
+    Деньги при этом не принимаются, записей в «Финансах» не создаётся: это просто
+    исправление суммы долга (например, поправить ошибку или внести старый долг).
+    """
+    async with db.transaction() as conn:
+        return await people.set_debt(conn, person_id, debt)
+
+
 # ---- «Оплачены все работы» --------------------------------------------------------
 
 

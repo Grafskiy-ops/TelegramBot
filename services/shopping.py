@@ -211,6 +211,12 @@ async def change_quantity(
         return await repo.change_quantity(conn, item_id, quantity, note, datetime.now())
 
 
+async def delete_product(db: Database, product_id: int) -> bool:
+    """Удаляет товар из базы вместе с историей цен (пропадает из «Базы» и «Цен»)."""
+    async with db.transaction() as conn:
+        return await repo.delete_product(conn, product_id)
+
+
 async def delete_item(db: Database, item_id: int) -> bool:
     async with db.transaction() as conn:
         return await repo.delete_item(conn, item_id)
