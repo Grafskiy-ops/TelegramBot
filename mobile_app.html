@@ -236,8 +236,10 @@ input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:
     l.dataset.failed='1';
     l.innerHTML='<div class="si">⚠️</div><b>Не удалось запустить приложение</b>'+String(msg||'').replace(/[&<>]/g,'')+'<br>Обновите Telegram и откройте Mini App заново.';
   }
-  window.addEventListener('error',function(e){fail(e&&e.message)});
-  window.addEventListener('unhandledrejection',function(e){fail(e&&e.reason&&e.reason.message)});
+  // Ошибки моста Telegram (postMessage в десктопном клиенте) не мешают работе приложения — игнорируем их.
+  function bridge(m){return /postMessage|TelegramWebviewProxy|chrome\.webview|external\.notify/i.test(String(m||''))}
+  window.addEventListener('error',function(e){if(bridge(e&&e.message)){e.preventDefault();return}fail(e&&e.message)});
+  window.addEventListener('unhandledrejection',function(e){var m=e&&e.reason&&e.reason.message;if(bridge(m)){e.preventDefault();return}fail(m)});
   window.__gaFail=fail;
   setTimeout(function(){if(!window.__gaStarted)fail('Скрипт приложения не запустился.')},8000);
 })();
@@ -245,7 +247,11 @@ input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:
 <script>
 window.__gaStarted=true;
 /* ═════════ Утилиты ═════════ */
-const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+const tg=window.Telegram?.WebApp;
+/* В десктопном Telegram мост (TelegramWebviewProxy / chrome.webview) может быть недоступен — любой вызов tg.* способен бросить
+   «Cannot read properties of undefined (reading 'postMessage')». Такие вызовы не критичны, поэтому глотаем ошибки. */
+const tgTry=fn=>{try{return fn()}catch(e){try{console.warn('Telegram WebApp:',e)}catch{}}};
+tgTry(()=>tg&&tg.ready());tgTry(()=>tg&&tg.expand());
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -328,7 +334,7 @@ function applyTheme(t){
   const b=$('#themeBtn');if(b){b.innerHTML=ico(t==='dark'?'sun':'moon');b.title=t==='dark'?'Включить светлую тему':'Включить тёмную тему'}
   const bg=t==='dark'?'#0e1715':'#f3f7f4';
   $('meta[name=theme-color]').content=bg;
-  tg?.setHeaderColor?.(bg);tg?.setBackgroundColor?.(bg);
+  tgTry(()=>tg?.setHeaderColor?.(bg));tgTry(()=>tg?.setBackgroundColor?.(bg));
   $$('[data-a=set-theme]').forEach(x=>x.classList.toggle('on',x.dataset.v===t));
 }
 let savedTheme='dark';try{savedTheme=localStorage.getItem('ga-theme')||'dark'}catch{}
