@@ -3,6 +3,7 @@ from utils import lean_aiogram
 
 import asyncio
 import logging
+import os
 import sys
 from logging.handlers import RotatingFileHandler
 
@@ -17,6 +18,8 @@ from middlewares.access import AdminOnlyMiddleware
 from services.backup import create_daily_backup
 from utils.memory import release_memory
 from utils.menu_tracker import MenuTracker
+from mobile_api import create_app
+import uvicorn
 
 logger = logging.getLogger(__name__)
 
@@ -83,9 +86,19 @@ async def main() -> None:
 
     release_memory()  # отдать ОС память, занятую при запуске
     logger.info("Бот запущен.")
+    # The host provides the single public port through SERVER_PORT. The API shares
+    # this process and the existing Database connection with Telegram handlers.
+    port = int(os.getenv("SERVER_PORT", "8000"))
+    api_config = uvicorn.Config(
+        create_app(db, settings), host="0.0.0.0", port=port, log_level="warning"
+    )
+    api_server = uvicorn.Server(api_config)
+    api_task = asyncio.create_task(api_server.serve(), name="mobile-api")
     try:
         await dp.start_polling(bot)
     finally:
+        api_server.should_exit = True
+        await api_task
         await db.close()
         await bot.session.close()
 
