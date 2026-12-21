@@ -25,7 +25,6 @@ def validate_init_data(init_data: str, bot_token: str, admin_id: int) -> dict[st
     try:
         values = dict(parse_qsl(init_data, keep_blank_values=True, strict_parsing=True))
         supplied_hash = values.pop("hash")
-        values.pop("signature", None)
         auth_date = int(values.get("auth_date", "0"))
         if abs(int(time.time()) - auth_date) > 86400:
             return None
