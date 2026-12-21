@@ -1,11 +1,11 @@
 """Telegram Mini App API sharing the bot's database and business services."""
 from __future__ import annotations
-import hashlib, hmac, json, os, time, uuid
-from datetime import date, datetime
+import base64, hashlib, hmac, json, os, re, time, uuid
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, quote
 from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
 from fastapi.responses import HTMLResponse, FileResponse, Response
 from starlette.background import BackgroundTask
@@ -45,6 +45,51 @@ def validate_init_data(init_data: str, bot_token: str, admin_id: int) -> dict[st
         return None
 
 
+def make_download_token(secret: bytes, kind: str, ident: int, ttl: int = 600) -> str:
+    """Короткоживущий подписанный токен для прямой ссылки на скачивание.
+
+    Telegram WebView не умеет сохранять файлы из blob:-ссылок (то есть `a[download]` + fetch
+    с заголовком авторизации «молча» ничего не делает), а `tg.downloadFile` / `tg.openLink`
+    принимают только обычный URL без заголовков. Поэтому Mini App запрашивает такую ссылку
+    через обычное авторизованное API, а сам файл отдаётся по /dl/<токен>.
+    """
+    payload = base64.urlsafe_b64encode(
+        json.dumps({"k": kind, "i": ident, "e": int(time.time()) + ttl}, separators=(",", ":")).encode()
+    ).decode().rstrip("=")
+    sig = hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def parse_download_token(secret: bytes, token: str) -> dict[str, Any] | None:
+    try:
+        payload, sig = token.split(".", 1)
+        expected = hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, sig):
+            return None
+        data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        if int(data["e"]) < time.time():
+            return None
+        return data
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def _safe_filename(name: str, ext: str) -> str:
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', " ", name or "").strip(" .") or "work"
+    name = " ".join(name.split())[:80].strip(" .") or "work"
+    return name if name.lower().endswith(ext) else name + ext
+
+
+def _attachment(name: str) -> dict[str, str]:
+    stem, ext = os.path.splitext(name)
+    stem = re.sub(r"[^A-Za-z0-9._-]+", "_", stem.encode("ascii", "ignore").decode()).strip("_.")
+    ascii_name = (stem or "download") + re.sub(r"[^A-Za-z0-9.]", "", ext)
+    return {
+        "Content-Disposition": f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name)}",
+        "Cache-Control": "no-store",
+    }
+
+
 def _cents(value: Any, *, allow_zero: bool = True) -> Decimal:
     try:
         val = parse_money(str(value), allow_zero=True)
@@ -61,10 +106,11 @@ def _row(row):
 
 def create_app(db, settings: Settings) -> FastAPI:
     app = FastAPI(title="GhostAssistant Mini App", docs_url=None, redoc_url=None)
+    dl_secret = hmac.new(b"GhostAssistant-download", settings.bot_token.encode(), hashlib.sha256).digest()
 
     @app.middleware("http")
     async def telegram_auth(request: Request, call_next):
-        if request.url.path in ("/", "/health"):
+        if request.url.path in ("/", "/health") or request.url.path.startswith("/dl/"):
             return await call_next(request)
         init_data = request.headers.get("X-Telegram-Init-Data", "")
         user = validate_init_data(init_data, settings.bot_token, settings.admin_id)
@@ -78,13 +124,47 @@ def create_app(db, settings: Settings) -> FastAPI:
     async def health():
         return {"ok": True}
 
+    async def _backup_response() -> FileResponse:
+        settings.backups_dir.mkdir(parents=True, exist_ok=True)
+        path = settings.backups_dir / f"miniapp-{datetime.now().strftime('%Y%m%d-%H%M%S')}.db"
+        path.unlink(missing_ok=True)
+        await db.backup_to(path)  # VACUUM INTO: целостная копия, даже если база сейчас используется
+        name = f"GhostAssistant-{datetime.now().strftime('%Y-%m-%d')}.db"
+        return FileResponse(path, media_type="application/octet-stream", headers=_attachment(name),
+                            background=BackgroundTask(path.unlink, missing_ok=True))
+
+    async def _pdf_response(wid: int):
+        w = await works_db.get(db.conn, wid)
+        if w is None: raise HTTPException(404, "Работа не найдена")
+        name = _safe_filename(w.title, ".pdf")
+        path = settings.resolve_path(w.file_path) if w.file_path else None
+        if path and path.is_file():
+            return FileResponse(path, media_type="application/pdf", headers=_attachment(name))
+        if w.telegram_file_id:
+            bot = Bot(settings.bot_token); buff = BytesIO()
+            try:
+                f = await bot.get_file(w.telegram_file_id); await bot.download_file(f.file_path, destination=buff)
+                return Response(buff.getvalue(), media_type="application/pdf", headers=_attachment(name))
+            finally: await bot.session.close()
+        raise HTTPException(404, "PDF недоступен")
+
     @app.get("/api/backup")
     async def download_backup():
-        settings.backups_dir.mkdir(parents=True, exist_ok=True)
-        path=settings.backups_dir/f"miniapp-{datetime.now().strftime('%Y%m%d-%H%M%S')}.db"
-        async with aiosqlite.connect(path) as target:
-            await db.conn.backup(target)
-        return FileResponse(path,filename="GhostAssistant-backup.db",media_type="application/octet-stream",background=BackgroundTask(path.unlink,missing_ok=True))
+        return await _backup_response()
+
+    @app.get("/api/backup-link")
+    async def backup_link():
+        return {"url": "/dl/" + make_download_token(dl_secret, "backup", 0),
+                "name": f"GhostAssistant-{datetime.now().strftime('%Y-%m-%d')}.db"}
+
+    @app.get("/dl/{token}")
+    async def download_by_token(token: str):
+        data = parse_download_token(dl_secret, token)
+        if data is None:
+            raise HTTPException(403, "Ссылка устарела. Вернитесь в приложение и повторите скачивание.")
+        if data["k"] == "backup": return await _backup_response()
+        if data["k"] == "pdf": return await _pdf_response(int(data["i"]))
+        raise HTTPException(404, "Файл не найден")
 
     @app.get("/api/me")
     async def me(request: Request):
@@ -241,17 +321,13 @@ def create_app(db, settings: Settings) -> FastAPI:
 
     @app.get("/api/works/{wid}/pdf")
     async def get_pdf(wid:int):
+        return await _pdf_response(wid)
+
+    @app.get("/api/works/{wid}/pdf-link")
+    async def get_pdf_link(wid:int):
         w=await works_db.get(db.conn,wid)
         if w is None:raise HTTPException(404,"Работа не найдена")
-        path=settings.resolve_path(w.file_path) if w.file_path else None
-        if path and path.is_file():return FileResponse(path,media_type="application/pdf",filename=path.name)
-        if w.telegram_file_id:
-            bot=Bot(settings.bot_token); buff=BytesIO()
-            try:
-                f=await bot.get_file(w.telegram_file_id); await bot.download_file(f.file_path,destination=buff)
-                return Response(buff.getvalue(),media_type="application/pdf",headers={"Content-Disposition":f'attachment; filename="work-{wid}.pdf"'})
-            finally: await bot.session.close()
-        raise HTTPException(404,"PDF недоступен")
+        return {"url":"/dl/"+make_download_token(dl_secret,"pdf",wid),"name":_safe_filename(w.title,".pdf")}
 
     @app.get("/api/printer/expenses")
     async def printer_expenses():
@@ -281,10 +357,25 @@ def create_app(db, settings: Settings) -> FastAPI:
         return {"ok":True}
 
     @app.get("/api/transactions")
-    async def get_transactions(month:str|None=None, kind:str|None=None):
+    async def get_transactions(month:str|None=None, kind:str|None=None, start:str|None=None, end:str|None=None,
+                               category:str|None=None, title:str|None=None, excluded:str=""):
+        """Операции за месяц (month) или за период (start/end включительно, можно только одну границу).
+        category — одна категория, title — название «Другого» (как в статистике), excluded — отключённые категории."""
         sql="SELECT id,kind,method,category,custom_title,amount,created_at FROM transactions WHERE 1=1";args=[]
-        if month:sql+=" AND substr(created_at,1,7)=?";args.append(month)
+        if start or end:
+            try:
+                if start:date.fromisoformat(start)
+                if end:date.fromisoformat(end)
+            except ValueError:raise HTTPException(422,"Неверный формат периода")
+            if start:sql+=" AND substr(created_at,1,10)>=?";args.append(start)
+            if end:sql+=" AND substr(created_at,1,10)<=?";args.append(end)
+        elif month:sql+=" AND substr(created_at,1,7)=?";args.append(month)
         if kind in ("income","expense"):sql+=" AND kind=?";args.append(kind)
+        if category:sql+=" AND category=?";args.append(category)
+        if title is not None:sql+=" AND (CASE WHEN category='printer' THEN '' ELSE COALESCE(custom_title,'') END)=?";args.append(title)
+        known={c.value for c in Category}
+        skip=[x for x in excluded.split(",") if x in known]
+        if skip:sql+=" AND category NOT IN ("+",".join("?"*len(skip))+")";args+=skip
         sql+=" ORDER BY created_at DESC,id DESC LIMIT 500"
         async with db.conn.execute(sql,args) as c:return [dict(r) for r in await c.fetchall()]
 
@@ -325,11 +416,11 @@ def create_app(db, settings: Settings) -> FastAPI:
         month=month or datetime.now().strftime("%Y-%m")
         custom=bool(start or end)
         if not custom:
-            start=f"{month}-01"; end=(date.fromisoformat(start).replace(day=28)+__import__('datetime').timedelta(days=4)).replace(day=1).isoformat()
+            start=f"{month}-01"; end=(date.fromisoformat(start).replace(day=28)+timedelta(days=4)).replace(day=1).isoformat()
         try:
             start=start or "0001-01-01"; end=end or "9999-12-31"
             date.fromisoformat(start); end_date=date.fromisoformat(end)
-            if custom: end=(end_date+__import__('datetime').timedelta(days=1)).isoformat()
+            if custom and end_date<date.max: end=(end_date+timedelta(days=1)).isoformat()
         except ValueError: raise HTTPException(422,"Неверный формат периода")
         async with db.conn.execute("SELECT kind,category,CASE WHEN category='printer' THEN '' ELSE COALESCE(custom_title,'') END title,SUM(amount) amount,COUNT(*) n FROM transactions WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<? GROUP BY kind,category,title ORDER BY kind,amount DESC",(start,end)) as c: raw=[dict(r) for r in await c.fetchall()]
         excluded_set={x for x in excluded.split(",") if x}

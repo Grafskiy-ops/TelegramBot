@@ -10,7 +10,7 @@
 /* ───────── Палитра (без изменений) ───────── */
 :root{color-scheme:dark;--bg:#0e1715;--panel:#16231f;--line:#294139;--text:#eef8f2;--muted:#a8bdb2;--accent:#00b300;--good:#54d854;--bad:#ff8192;--glow:#00b30022;--on-accent:#04180b}
 :root[data-theme="light"]{color-scheme:light;--bg:#f3f7f4;--panel:#ffffff;--line:#dce7df;--text:#14251b;--muted:#617469;--accent:#00b300;--good:#138a26;--bad:#cf4257;--glow:#00b30018}
-:root{--soft:color-mix(in srgb,var(--text) 5%,var(--panel));--col:600px;--nav-h:68px}
+:root{--soft:color-mix(in srgb,var(--text) 5%,var(--panel));--col:600px;--nav-h:68px;--ac-text:var(--good);--sel-img:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%2300b300' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l6 6 6-6'/%3E%3C/svg%3E")}
 
 @supports not (color:color-mix(in srgb,red 50%,blue)){:root{--soft:rgba(128,128,128,.1)}.hero{background:var(--panel)}.duo>div,.duo>button{background:rgba(128,128,128,.12)}.topbar{background:var(--bg)}.tabbar{background:var(--panel)}}
 /* ───────── База ───────── */
@@ -49,7 +49,7 @@ main{padding:6px 16px calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
 .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;color:var(--muted);font-size:11px;font-weight:600}
 .tabbar .ti{width:54px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .25s,color .25s,transform .15s}
 .tabbar button:active .ti{transform:scale(.92)}
-.tabbar button.on{color:var(--good)}
+.tabbar button.on{color:var(--ac-text)}
 .tabbar button.on .ti{background:color-mix(in srgb,var(--accent) 22%,transparent)}
 
 /* ───────── Плавающая кнопка и нижняя панель действий ───────── */
@@ -66,12 +66,12 @@ main{padding:6px 16px calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
 .btn.sm{min-height:38px;padding:0 14px;font-size:14px;border-radius:12px}
 .btn:disabled{opacity:.5;pointer-events:none}
 .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.link{color:var(--good);font-weight:650;font-size:14px;padding:6px 0}
+.link{color:var(--ac-text);font-weight:650;font-size:14px;padding:6px 0}
 
 /* ───────── Переключатели, чипы ───────── */
 .seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:var(--soft);border:1px solid var(--line);margin-bottom:14px}
 .seg button{flex:1;min-height:40px;padding:0 8px;border-radius:12px;color:var(--muted);font-weight:650;font-size:14px;transition:background .2s,color .2s;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.seg button.on{background:var(--panel);color:var(--good);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent),0 4px 12px -6px #0006}
+.seg button.on{background:var(--panel);color:var(--ac-text);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent),0 4px 12px -6px #0006}
 .seg svg.i{width:18px;height:18px}
 .field .seg{margin-bottom:0}
 .seg.s5 button{font-size:13px;padding:0 2px}
@@ -79,7 +79,7 @@ main{padding:6px 16px calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
 .chips::-webkit-scrollbar{display:none}
 .chips.wrap{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
 .chips button{flex:none;min-height:38px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;transition:background .2s,color .2s,border-color .2s}
-.chips button.on{background:var(--glow);border-color:var(--accent);color:var(--good)}
+.chips button.on{background:var(--glow);border-color:var(--accent);color:var(--ac-text)}
 .chip-label{font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 8px;letter-spacing:.02em}
 
 /* ───────── Карточки и списки ───────── */
@@ -93,7 +93,7 @@ button.item:active,.item .tap:active{background:var(--soft)}
 .nm{font-weight:650;font-size:15.5px;overflow-wrap:anywhere}
 .meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .amt{font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15.5px}
-.av{width:42px;height:42px;border-radius:14px;flex:none;display:grid;place-items:center;font-size:20px;background:var(--glow);font-weight:750;color:var(--good)}
+.av{width:42px;height:42px;border-radius:14px;flex:none;display:grid;place-items:center;font-size:20px;background:var(--glow);font-weight:750;color:var(--ac-text)}
 .day{display:flex;justify-content:space-between;align-items:baseline;margin:18px 4px 8px;font-size:13px;font-weight:700;color:var(--muted)}
 .sec{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px}
 .sec h2{font-size:17px;font-weight:800;letter-spacing:-.01em}
@@ -110,7 +110,7 @@ button.item:active,.item .tap:active{background:var(--soft)}
 .qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
 .qa button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 2px 11px;border-radius:18px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;font-weight:650;transition:transform .12s}
 .qa button:active{transform:scale(.95)}
-.qa .qi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glow);color:var(--good)}
+.qa .qi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glow);color:var(--ac-text)}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .tile{text-align:left;padding:14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-height:84px;justify-content:space-between;transition:transform .12s}
 .tile:active{transform:scale(.97)}
@@ -133,7 +133,7 @@ button.item:active,.item .tap:active{background:var(--soft)}
 .st{flex:1;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:13.5px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;transition:background .2s,border-color .2s,transform .12s}
 .st:active{transform:scale(.97)}
 .st svg.i{width:18px;height:18px}
-.st.ok{background:var(--glow);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--good)}
+.st.ok{background:var(--glow);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--ac-text)}
 .work-actions .icon-btn{width:42px;height:42px;border-radius:12px}
 
 /* Покупки */
@@ -144,8 +144,8 @@ button.item:active,.item .tap:active{background:var(--soft)}
 .chk svg.i{width:16px;height:16px;stroke-width:3}
 .chk.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .done .nm{text-decoration:line-through;color:var(--muted)}
-.mini{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;background:var(--glow);color:var(--good);font-size:13px;font-weight:650;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);flex:none;white-space:nowrap}
-.add-tile{border:1.5px dashed var(--line);justify-content:center;color:var(--good);font-weight:700;min-height:56px;border-radius:20px;margin-bottom:12px}
+.mini{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;background:var(--glow);color:var(--ac-text);font-size:13px;font-weight:650;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);flex:none;white-space:nowrap}
+.add-tile{border:1.5px dashed var(--line);justify-content:center;color:var(--ac-text);font-weight:700;min-height:56px;border-radius:20px;margin-bottom:12px}
 details.stat summary{cursor:pointer;list-style:none}
 details.stat summary::-webkit-details-marker{display:none}
 
@@ -169,7 +169,7 @@ textarea.input{padding:13px 14px;resize:none;line-height:1.35}
 .input::placeholder{color:color-mix(in srgb,var(--muted) 70%,transparent)}
 .input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--glow)}
 .input.big{font-size:30px;font-weight:800;min-height:64px;letter-spacing:-.02em}
-select.input{padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%2300b300' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+select.input{padding-right:40px;background-image:var(--sel-img);background-repeat:no-repeat;background-position:right 14px center}
 input[type=file].input{padding:8px;display:flex;align-items:center;font-size:14px}
 input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:10px;min-height:34px;padding:0 14px;font:inherit;font-weight:700;background:var(--accent);color:var(--on-accent);cursor:pointer}
 .hint,.note{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.45}
@@ -205,6 +205,50 @@ input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:
 .toast{max-width:min(100%,460px);padding:12px 16px;border-radius:16px;background:var(--panel);border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line));box-shadow:0 12px 32px -8px #000a;font-weight:650;font-size:14.5px;animation:rise .25s both;transition:opacity .3s,transform .3s}
 .toast.err{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));color:var(--bad)}
 .toast.out{opacity:0;transform:translateY(-8px)}
+
+/* ───────── Количество в списке покупок ───────── */
+.qty{flex:none;display:inline-flex;align-items:baseline;gap:4px;max-width:42%;padding:6px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qty b{font-size:17px;font-weight:800}
+.qty span{font-size:13px;font-weight:650;color:var(--muted)}
+.done .qty{opacity:.6}
+
+/* ───────── Выпадающий список категорий ───────── */
+.dd{margin:0 0 14px}
+.dd-bar{display:flex;gap:8px;align-items:stretch}
+.dd-btn{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:46px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);text-align:left;font-weight:650;font-size:14.5px;transition:border-color .2s}
+.dd-btn.open{border-color:var(--accent)}
+.dd-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dd-v{color:var(--ac-text);font-weight:700;white-space:nowrap}
+.dd-ch{display:grid;place-items:center;color:var(--muted)}
+.dd-ch svg.i{width:18px;height:18px;transition:transform .2s}
+.dd-btn.open .dd-ch svg.i{transform:rotate(90deg)}
+.dd-bar .btn{min-height:46px;border-radius:14px}
+.dd-panel{margin-top:8px;padding:6px;border-radius:16px;border:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:1fr 1fr;gap:2px;animation:rise .18s both}
+.dd-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:12px;text-align:left;font-size:14px;font-weight:600;color:var(--muted)}
+.dd-row.on{color:var(--text)}
+.dd-row:active{background:var(--soft)}
+.cb{width:22px;height:22px;border-radius:7px;border:2px solid color-mix(in srgb,var(--muted) 55%,var(--line));display:grid;place-items:center;flex:none;color:transparent;transition:background .2s,border-color .2s,color .2s}
+.cb svg.i{width:14px;height:14px;stroke-width:3.2}
+.dd-row.on .cb{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.stat[data-a]{cursor:pointer;transition:background .15s}
+.stat[data-a]:active{background:var(--soft)}
+.stat-go{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.stat-go svg.i{width:16px;height:16px;color:var(--muted)}
+.per-hint{font-size:12.5px;color:var(--muted);margin:-6px 0 14px;line-height:1.4}
+
+/* ───────── Основной цвет ───────── */
+.swatches{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.sw{width:38px;height:38px;border-radius:50%;background:var(--c);border:2px solid var(--line);box-shadow:inset 0 0 0 3px var(--panel);transition:transform .12s,border-color .2s}
+.sw.on{border-color:var(--text)}
+.sw:active{transform:scale(.9)}
+.hexrow{display:flex;gap:10px}
+.hexrow input[type=color]{width:52px;height:50px;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--soft);cursor:pointer;flex:none}
+.hexrow input[type=color]::-webkit-color-swatch-wrapper{padding:5px}
+.hexrow input[type=color]::-webkit-color-swatch{border:0;border-radius:9px}
+.hexrow input[type=color]::-moz-color-swatch{border:0;border-radius:9px}
+#accHex{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em;text-transform:uppercase}
+.input.bad{border-color:var(--bad);box-shadow:0 0 0 4px color-mix(in srgb,var(--bad) 18%,transparent)}
+@media(max-width:340px){.dd-panel{grid-template-columns:1fr}}
 
 @media(max-width:360px){.hero .big{font-size:30px}.qa button{font-size:11.5px}.tb-title h1{font-size:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -300,7 +344,8 @@ const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}<
 
 /* ═════════ Состояние ═════════ */
 const S={tab:'home',view:null,me:null,sub:{finance:'ops',printer:'works',shopping:'list'},
-  month:curMonth(),txKind:'',statsMode:'month',range:{start:'',end:''},excl:new Set(),workFilter:'all'};
+  month:curMonth(),txKind:'',workFilter:'all',
+  per:{ops:{mode:'month',start:'',end:''},stats:{mode:'month',start:'',end:''}},ex:{ops:new Set(),stats:new Set()},dd:{ops:false,stats:false}};
 const C={tx:{},work:{},person:{},pexp:{},item:{},rcpt:{},card:{}};
 const TABS=[['home','Главная','home'],['finance','Финансы','wallet'],['printer','Принтер','printer'],['shopping','Покупки','cart'],['settings','Настройки','settings']];
 
@@ -324,12 +369,65 @@ async function blobOf(path){
   if(!r.ok)throw Error('Не удалось загрузить файл');
   return r.blob();
 }
-function saveBlob(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+/* Telegram WebView не умеет сохранять файлы из blob:-ссылок (a[download] там ничего не делает), поэтому сервер выдаёт
+   короткоживущую подписанную ссылку /dl/<токен>, а скачивание запускает сам Telegram (downloadFile → openLink → обычная ссылка). */
+async function downloadFile(linkPath,fallbackName){
+  const r=await api(linkPath);
+  const url=new URL(r.url,location.href).href,name=r.name||fallbackName;
+  const inTg=!!tg?.initData;
+  if(inTg&&typeof tg.downloadFile==='function'&&tgTry(()=>tg.isVersionAtLeast?.('8.0'))){
+    try{tg.downloadFile({url,file_name:name});return}catch(e){try{console.warn('downloadFile:',e)}catch{}}
+  }
+  if(inTg&&typeof tg.openLink==='function'){
+    try{tg.openLink(url);return}catch(e){try{console.warn('openLink:',e)}catch{}}
+  }
+  const a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';document.body.appendChild(a);a.click();a.remove();
+}
+
+/* ═════════ Основной цвет ═════════ */
+const ACC_DEF='#00b300';
+const ACC_PRESETS=['#00b300','#2f80ed','#7c4dff','#e91e63','#ef4444','#ff7a1a','#f5a623','#00bfa5'];
+const hexNorm=v=>{let h=String(v??'').trim().replace(/^#/,'');if(/^[0-9a-f]{3}$/i.test(h))h=h.split('').map(c=>c+c).join('');return /^[0-9a-f]{6}$/i.test(h)?'#'+h.toLowerCase():null};
+const rgbOf=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const hexOf=a=>'#'+a.map(x=>Math.round(Math.max(0,Math.min(255,x))).toString(16).padStart(2,'0')).join('');
+const mixC=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+const lumin=c=>{const f=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
+let accent=null; // null — стандартный зелёный
+try{accent=hexNorm(localStorage.getItem('ga-accent'))}catch{}
+if(accent===ACC_DEF)accent=null;
+function applyAccent(hex,save=true){
+  const h=hexNorm(hex),st=document.documentElement.style;
+  const props=['--accent','--glow','--ac-text','--on-accent','--sel-img'];
+  if(!h||h===ACC_DEF){
+    props.forEach(k=>st.removeProperty(k));accent=null;
+    if(save)try{localStorage.removeItem('ga-accent')}catch{}
+    return;
+  }
+  const rgb=rgbOf(h),dark=document.documentElement.dataset.theme!=='light',L=lumin(rgb);
+  // цвет текста/иконок на фоне темы: светлеем (тёмная тема) или темнеем (светлая), пока не станет читаемым
+  let c=rgb;
+  if(dark){for(let t=0;t<=1&&lumin(c)<.38;t+=.04)c=mixC(rgb,[255,255,255],t)}
+  else{for(let t=0;t<=1&&lumin(c)>.17;t+=.04)c=mixC(rgb,[0,0,0],t)}
+  accent=h;
+  st.setProperty('--accent',h);
+  st.setProperty('--glow',h+(dark?'26':'1c'));
+  st.setProperty('--ac-text',hexOf(c));
+  st.setProperty('--on-accent',1.05/(L+.05)>(L+.05)/.055?'#ffffff':'#06140b');
+  st.setProperty('--sel-img',`url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%23${h.slice(1)}' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l6 6 6-6'/%3E%3C/svg%3E")`);
+  if(save)try{localStorage.setItem('ga-accent',h)}catch{}
+}
+function syncAccentUI(h,setText){
+  const pick=$('#accPick'),txt=$('#accHex');
+  if(pick&&h)pick.value=h;
+  if(txt){if(setText&&h)txt.value=h.toUpperCase();txt.classList.toggle('bad',!!txt.value.trim()&&!hexNorm(txt.value))}
+  if(h)$$('.sw').forEach(b=>b.classList.toggle('on',b.dataset.v===h));
+}
 
 /* ═════════ Тема ═════════ */
 function applyTheme(t){
   if(!['dark','light'].includes(t))t='dark';
   document.documentElement.dataset.theme=t;
+  applyAccent(accent,false);
   try{localStorage.setItem('ga-theme',t)}catch{}
   const b=$('#themeBtn');if(b){b.innerHTML=ico(t==='dark'?'sun':'moon');b.title=t==='dark'?'Включить светлую тему':'Включить тёмную тему'}
   const bg=t==='dark'?'#0e1715':'#f3f7f4';
@@ -454,7 +552,7 @@ async function render({skeleton=false,reset=false}={}){
   }
 }
 const segHTML=(act,opts,val,cls='')=>`<div class="seg ${cls}">${opts.map(o=>`<button class="${o.v===val?'on':''}" data-a="${act}" data-v="${esc(o.v)}">${o.l}</button>`).join('')}</div>`;
-const chipsHTML=(act,opts,val)=>`<div class="chips">${opts.map(o=>`<button class="${o.v===val?'on':''}" data-a="${act}" data-v="${esc(o.v)}">${o.l}</button>`).join('')}</div>`;
+const chipsHTML=(act,opts,val,extra='')=>`<div class="chips">${opts.map(o=>`<button class="${o.v===val?'on':''}" data-a="${act}" data-v="${esc(o.v)}" ${extra}>${o.l}</button>`).join('')}</div>`;
 const sectionHead=(t,right='')=>`<div class="sec"><h2>${t}</h2>${right}</div>`;
 const emptyHTML=(icon,title,text,btn='')=>`<div class="empty"><div class="ei">${icon}</div><b>${title}</b>${text}${btn}</div>`;
 const heroHTML=(label,inc,exp,bal)=>`<section class="hero"><div class="lbl">${label}</div><div class="big ${bal<0?'neg':''}">${signed(bal)}</div><div class="duo"><div><span class="lbl">Доходы</span><b class="pos">${money(inc)}</b></div><div><span class="lbl">Расходы</span><b>${money(exp)}</b></div></div></section>`;
@@ -493,8 +591,32 @@ async function finance(){
   const seg=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'}],S.sub.finance);
   return S.sub.finance==='ops'?financeOps(seg):financeStats(seg);
 }
+/* период и категории — общие для «Операций» и «Статистики» (scope: 'ops' | 'stats') */
+const DD_LABEL={ops:'Категории',stats:'Учитывать категории'};
+const fullDate=k=>{const d=new Date(k+'T00:00:00');return isNaN(d)?k:d.toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})};
+const perQuery=sc=>{const p=S.per[sc];if(p.mode==='month')return 'month='+S.month;const q=[];if(p.start)q.push('start='+p.start);if(p.end)q.push('end='+p.end);return q.join('&')};
+const perTitle=sc=>{
+  const p=S.per[sc];if(p.mode==='month')return monthLabel(S.month);
+  if(p.start&&p.end)return p.start===p.end?fullDate(p.start):fullDate(p.start)+' — '+fullDate(p.end);
+  if(p.start)return 'С '+fullDate(p.start);if(p.end)return 'По '+fullDate(p.end);return 'Всё время';
+};
+const exQuery=sc=>encodeURIComponent([...S.ex[sc]].join(','));
+const perModeHTML=sc=>chipsHTML('per-mode',[{v:'month',l:'По месяцам'},{v:'range',l:'За период'}],S.per[sc].mode,`data-scope="${sc}"`);
+const periodHTML=sc=>{
+  const p=S.per[sc];if(p.mode==='month')return monthNav();
+  return `<div class="btn-row" style="margin-bottom:14px"><div class="field" style="margin:0"><label>С</label><input class="input" type="date" data-change="range" data-scope="${sc}" data-k="start" value="${esc(p.start)}" ${p.end?`max="${esc(p.end)}"`:''}></div><div class="field" style="margin:0"><label>По</label><input class="input" type="date" data-change="range" data-scope="${sc}" data-k="end" value="${esc(p.end)}" ${p.start?`min="${esc(p.start)}"`:''}></div></div>${sc==='ops'?'<div class="per-hint">Чтобы увидеть один день, выберите одну и ту же дату в обоих полях. Пустое поле — без ограничения.</div>':''}`;
+};
+const catDropdown=sc=>{
+  const ex=S.ex[sc],keys=Object.keys(cats),on=keys.length-ex.size,open=S.dd[sc];
+  return `<div class="dd" id="dd-${sc}"><div class="dd-bar"><button class="dd-btn ${open?'open':''}" data-a="dd" data-scope="${sc}" aria-expanded="${open}"><span class="dd-l">${DD_LABEL[sc]}</span><span class="dd-v">${ex.size?on+' из '+keys.length:'Все'}</span><span class="dd-ch">${ico('chev')}</span></button><button class="btn sm" data-a="excl-reset" data-scope="${sc}" ${ex.size?'':'disabled'}>Сбросить</button></div>${open?`<div class="dd-panel">${keys.map(k=>`<button class="dd-row ${ex.has(k)?'':'on'}" data-a="excl" data-scope="${sc}" data-v="${k}"><span class="cb">${ico('check')}</span><span>${catIcon[k]} ${cats[k]}</span></button>`).join('')}</div>`:''}</div>`;
+};
+const redrawDD=sc=>{const el=$('#dd-'+sc);if(el)el.outerHTML=catDropdown(sc)};
+
 async function financeOps(seg){
-  const [list,s]=await Promise.all([api(`transactions?month=${S.month}${S.txKind?'&kind='+S.txKind:''}`),api('finance/stats?month='+S.month)]);
+  const p=S.per.ops,q=perQuery('ops'),ex=exQuery('ops');
+  const [list,s]=await Promise.all([
+    api(`transactions?${q}${q?'&':''}${S.txKind?'kind='+S.txKind+'&':''}excluded=${ex}`),
+    api(`finance/stats?${q||'start=1970-01-01'}&excluded=${ex}`)]);
   C.tx={};list.forEach(t=>C.tx[t.id]=t);
   const groups={};list.forEach(t=>{const k=dayKey(t.created_at);(groups[k]||(groups[k]=[])).push(t)});
   const row=t=>{
@@ -503,27 +625,24 @@ async function financeOps(seg){
     return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${catIcon[t.category]||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${inc?'+':'−'}${money(t.amount)}</span></button>`;
   };
   const body=Object.keys(groups).sort().reverse().map(k=>`<div class="day"><span>${esc(dayLabel(k))}</span></div><div class="card list">${groups[k].map(row).join('')}</div>`).join('');
-  return {title:'Финансы',sub:'Доходы и расходы',fab:{label:'Операция',act:'add-tx'},html:`${seg}${monthNav()}${heroHTML('Баланс за месяц',s.income,s.expense,s.balance)}
+  const filtered=S.ex.ops.size>0;
+  return {title:'Финансы',sub:'Доходы и расходы',fab:{label:'Операция',act:'add-tx'},html:`${seg}${perModeHTML('ops')}${periodHTML('ops')}${heroHTML(p.mode==='month'?'Баланс за месяц':'Баланс · '+perTitle('ops'),s.income,s.expense,s.balance)}
+    ${catDropdown('ops')}
     ${chipsHTML('tx-kind',[{v:'',l:'Все'},{v:'income',l:'Доходы'},{v:'expense',l:'Расходы'}],S.txKind)}
-    ${body||emptyHTML('🧾','Операций нет','В этом периоде пока ничего не записано.')}`};
+    ${body||emptyHTML('🧾','Операций нет',filtered?'По выбранным категориям и датам ничего не найдено.':'В этом периоде пока ничего не записано.')}`};
 }
 async function financeStats(seg){
-  const month=S.statsMode==='month';
-  const ex=[...S.excl].join(',');
-  let s=null,q=null;
-  if(month)q=`month=${S.month}`;else if(S.range.start&&S.range.end)q=`start=${S.range.start}&end=${S.range.end}`;
-  if(q)s=await api(`finance/stats?${q}&excluded=${encodeURIComponent(ex)}`);
+  const p=S.per.stats,month=p.mode==='month',q=perQuery('stats');
+  const s=q?await api(`finance/stats?${q}&excluded=${exQuery('stats')}`):null;
   const block=(kind,label)=>{
     const rows=s.rows.filter(r=>r.kind===kind);if(!rows.length)return '';
     const tot=kind==='income'?s.income:s.expense;
     return sectionHead(label,`<span class="muted">${money(tot)}</span>`)+`<div class="card list">${rows.map(r=>{
       const pc=tot?Math.round(r.amount/tot*100):0;
-      return `<div class="stat"><div class="stat-top"><span class="nm">${catIcon[r.category]||''} ${esc(r.title||cats[r.category]||r.category)}</span><b class="amt">${money(r.amount)}</b></div><div class="bar ${kind==='expense'?'bad':''}"><i style="width:${Math.max(2,pc)}%"></i></div><div class="meta">${r.title?esc(cats[r.category]||r.category)+' · ':''}${r.n} опер. · ${pc}%</div></div>`}).join('')}</div>`;
+      return `<div class="stat" role="button" tabindex="0" data-a="stat-open" data-kind="${kind}" data-cat="${esc(r.category)}" data-title="${esc(r.title||'')}"><div class="stat-top"><span class="nm">${catIcon[r.category]||''} ${esc(r.title||cats[r.category]||r.category)}</span><b class="amt">${money(r.amount)}</b></div><div class="bar ${kind==='expense'?'bad':''}"><i style="width:${Math.max(2,pc)}%"></i></div><div class="stat-go"><span class="meta">${r.title?esc(cats[r.category]||r.category)+' · ':''}${r.n} опер. · ${pc}%</span>${ico('chev')}</div></div>`}).join('')}</div>`;
   };
-  const rangeHTML=month?monthNav():`<div class="btn-row" style="margin-bottom:14px"><div class="field" style="margin:0"><label>С</label><input class="input" type="date" data-change="range" data-k="start" value="${esc(S.range.start)}"></div><div class="field" style="margin:0"><label>По</label><input class="input" type="date" data-change="range" data-k="end" value="${esc(S.range.end)}"></div></div>`;
-  const catChips=`<div class="chip-label">Учитывать категории</div><div class="chips">${Object.entries(cats).map(([k,v])=>`<button class="${S.excl.has(k)?'':'on'}" data-a="excl" data-v="${k}">${catIcon[k]} ${v}</button>`).join('')}</div>`;
-  return {title:'Финансы',sub:'Статистика',html:`${seg}${chipsHTML('stats-mode',[{v:'month',l:'По месяцам'},{v:'range',l:'За период'}],S.statsMode)}${rangeHTML}${catChips}
-    ${s?heroHTML(month?monthLabel(S.month):'Выбранный период',s.income,s.expense,s.balance)+(block('expense','Расходы')+block('income','Доходы')||emptyHTML('📊','Нет данных','За выбранный период операций нет.')):emptyHTML('📅','Выберите даты','Укажите начало и конец периода.')}`};
+  return {title:'Финансы',sub:'Статистика',html:`${seg}${perModeHTML('stats')}${periodHTML('stats')}${catDropdown('stats')}
+    ${s?heroHTML(month?monthLabel(S.month):perTitle('stats'),s.income,s.expense,s.balance)+(block('expense','Расходы')+block('income','Доходы')||emptyHTML('📊','Нет данных','За выбранный период операций нет.')):emptyHTML('📅','Выберите даты','Укажите начало и/или конец периода.')}`};
 }
 
 /* ── Принтер ── */
@@ -562,7 +681,14 @@ async function shopping(){
     const a=await api('shopping');C.item={};a.forEach(i=>C.item[i.id]=i);
     const todo=a.filter(i=>!i.bought_at),done=a.filter(i=>i.bought_at);
     const priceTxt=i=>i.min_price==null?'цены нет':money(i.min_price)+(i.max_price!==i.min_price?' — '+money(i.max_price):'');
-    const row=i=>`<div class="item ${i.bought_at?'done':''}"><button class="chk ${i.bought_at?'on':''}" data-a="s-toggle" data-id="${i.id}" data-v="${i.bought_at?'':'1'}" aria-label="Отметить">${ico('check')}</button><button class="tap grow" data-a="s-menu" data-id="${i.id}"><span class="nm">${esc(i.name)}</span><span class="meta">${i.quantity?esc(i.quantity)+' · ':''}${i.note?esc(i.note)+' · ':''}${priceTxt(i)}</span></button>${i.bought_at?`<button class="mini" data-a="s-price" data-id="${i.id}">Цена</button>`:''}</div>`;
+    // Количество и единица: «2 шт», «1,5 кг» лежат в примечании; свободный текст примечания остаётся мелким под названием.
+    const qtyOf=i=>{
+      const note=String(i.note||'').trim(),m=note.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
+      if(m)return {q:m[1].replace('.',','),u:m[2].trim()||'шт',extra:''};
+      const n=Number(i.quantity);
+      return {q:String(Number.isFinite(n)&&n>0?+n.toFixed(3):(i.quantity||1)).replace('.',','),u:'шт',extra:note};
+    };
+    const row=i=>{const q=qtyOf(i);return `<div class="item ${i.bought_at?'done':''}"><button class="chk ${i.bought_at?'on':''}" data-a="s-toggle" data-id="${i.id}" data-v="${i.bought_at?'':'1'}" aria-label="Отметить">${ico('check')}</button><button class="tap grow" data-a="s-menu" data-id="${i.id}"><span class="nm">${esc(i.name)}</span><span class="meta">${q.extra?esc(q.extra)+' · ':''}${priceTxt(i)}</span></button><button class="qty" data-a="s-menu" data-id="${i.id}" aria-label="Количество"><b>${esc(q.q)}</b><span>${esc(q.u)}</span></button>${i.bought_at?`<button class="mini" data-a="s-price" data-id="${i.id}">Цена</button>`:''}</div>`};
     return {...head,bar:done.length?`<div class="actionbar"><button class="btn primary block" data-a="s-finish">${ico('check')}Завершить покупку · ${done.length}</button></div>`:'',html:`${chips}
       <div class="addbar"><textarea class="input" id="sname" rows="1" data-grow placeholder="Что купить?"></textarea><button class="btn primary" data-a="s-add" aria-label="Добавить">${ico('plus')}</button></div>
       ${todo.length?sectionHead('К покупке',`<span class="muted">${todo.length}</span>`)+`<div class="card list">${todo.map(row).join('')}</div>`:''}
@@ -607,6 +733,11 @@ async function settings(){
   return {title:'Настройки',sub:'Оформление и параметры разделов',html:`
     ${sectionHead('Оформление')}
     <div class="seg"><button class="${th==='dark'?'on':''}" data-a="set-theme" data-v="dark">${ico('moon')} Тёмная</button><button class="${th==='light'?'on':''}" data-a="set-theme" data-v="light">${ico('sun')} Светлая</button></div>
+    ${sectionHead('Основной цвет')}
+    <div class="card" id="accCard"><div class="nm">Цвет приложения</div><div class="meta" style="margin:2px 0 14px">Выберите из палитры или введите HEX-код. По умолчанию — зелёный.</div>
+      <div class="swatches">${ACC_PRESETS.map(c=>`<button class="sw ${c===(accent||ACC_DEF)?'on':''}" style="--c:${c}" data-a="accent-set" data-v="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div>
+      <div class="field"><label for="accHex">HEX-код</label><div class="hexrow"><input type="color" id="accPick" value="${accent||ACC_DEF}" aria-label="Выбрать цвет"><input class="input" id="accHex" value="${(accent||ACC_DEF).toUpperCase()}" maxlength="7" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="#00B300"></div><div class="hint">Например: #00B300 или короткая запись 0B3. Цвет применяется сразу.</div></div>
+      <button class="btn block" data-a="accent-reset">Вернуть стандартный</button></div>
     ${sectionHead('Принтер')}
     <form class="card" id="setForm" novalidate>${fields.map(fieldHTML).join('')}<div class="form-err hide" role="alert"></div><button class="btn primary block" type="submit">Сохранить</button></form>
     ${sectionHead('Данные')}
@@ -620,6 +751,8 @@ A.retry=()=>render({skeleton:true});
 A.back=()=>{if(sheetEl)return closeSheet();S.view=null;render({skeleton:true})};
 A.theme=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
 A['set-theme']=d=>applyTheme(d.v);
+A['accent-set']=d=>{applyAccent(d.v);syncAccentUI(hexNorm(d.v),true);hap()};
+A['accent-reset']=()=>{applyAccent(null);syncAccentUI(ACC_DEF,true);toast('Возвращён стандартный цвет');hap()};
 A.tab=d=>{if(S.tab===d.v&&!S.view){window.scrollTo({top:0,behavior:'smooth'});return}S.tab=d.v;S.view=null;render({skeleton:true})};
 A.go=d=>{S.tab=d.tab;S.view=null;if(d.sub)S.sub[d.tab]=d.sub;if(d.filter)S.workFilter=d.filter;render({skeleton:true})};
 
@@ -627,8 +760,19 @@ A.go=d=>{S.tab=d.tab;S.view=null;if(d.sub)S.sub[d.tab]=d.sub;if(d.filter)S.workF
 A['fin-sub']=d=>{S.sub.finance=d.v;render({skeleton:true})};
 A.month=d=>{S.month=shiftMonth(S.month,+d.d);render()};
 A['tx-kind']=d=>{S.txKind=d.v;render()};
-A['stats-mode']=d=>{S.statsMode=d.v;render()};
-A.excl=d=>{S.excl.has(d.v)?S.excl.delete(d.v):S.excl.add(d.v);render()};
+A['per-mode']=d=>{S.per[d.scope].mode=d.v;render()};
+A.dd=d=>{S.dd[d.scope]=!S.dd[d.scope];redrawDD(d.scope)};
+A.excl=d=>{const e=S.ex[d.scope];e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD(d.scope);render()};
+A['excl-reset']=d=>{S.ex[d.scope].clear();redrawDD(d.scope);render()};
+/* список всех операций выбранной строки статистики */
+A['stat-open']=async d=>{
+  const q=perQuery('stats');if(!q)return;
+  const list=await api(`transactions?${q}&kind=${d.kind}&category=${encodeURIComponent(d.cat)}&title=${encodeURIComponent(d.title||'')}`);
+  const total=list.reduce((a,t)=>a+t.amount,0),inc=d.kind==='income';
+  const name=d.title||cats[d.cat]||d.cat;
+  const rows=list.map(t=>`<div class="item"><span class="grow"><span class="nm">${esc(dayLabel(dayKey(t.created_at)))}</span><span class="meta">${esc([t.custom_title&&t.custom_title!==d.title?t.custom_title:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · '))}</span></span><span class="amt ${inc?'pos':''}">${inc?'+':'−'}${money(t.amount)}</span></div>`).join('');
+  openSheet({title:`${catIcon[d.cat]||''} ${name}`.trim(),sub:`${perTitle('stats')} · ${list.length} опер. · ${money(total)}`,html:list.length?`<div class="card list" style="margin-bottom:0">${rows}</div>${list.length>=500?'<div class="hint">Показаны последние 500 операций.</div>':''}`:emptyHTML('🧾','Операций нет','В этом периоде записей не найдено.')});
+};
 function txForm(t,kind='expense'){
   const edit=!!t;
   const fields=[
@@ -705,7 +849,7 @@ A['w-unpay']=async d=>{if(await confirmDlg({title:'Отменить оплату
 A['w-menu']=async d=>{
   const w=C.work[d.id];
   const k=await menu({title:w.title,sub:w.person,items:[{key:'pdf',label:'Скачать PDF',icon:'file'},{key:'del',label:'Удалить работу',icon:'trash',danger:true}]});
-  if(k==='pdf'){saveBlob(await blobOf(`works/${w.id}/pdf`),'work.pdf')}
+  if(k==='pdf'){await downloadFile(`works/${w.id}/pdf-link`,'work.pdf');toast('Скачивание PDF запущено')}
   if(k==='del'&&await confirmDlg({title:'Удалить работу?',text:'Долг клиента не изменится.'})){await send('works/'+w.id,'DELETE');toast('Работа удалена');render()}
 };
 A['p-settings']=async()=>{
@@ -775,7 +919,7 @@ A['card-open']=async d=>{
 };
 
 /* настройки */
-A.backup=async()=>{saveBlob(await blobOf('backup'),'GhostAssistant-backup.db');toast('Резервная копия скачана')};
+A.backup=async()=>{await downloadFile('backup-link','GhostAssistant-backup.db');toast('Скачивание копии запущено')};
 
 /* ═════════ Глобальные обработчики ═════════ */
 document.addEventListener('click',async e=>{
@@ -787,10 +931,14 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('change',e=>{
   const el=e.target.closest('[data-change="range"]');if(!el)return;
-  S.range[el.dataset.k]=el.value;if(S.range.start&&S.range.end)render();
+  const p=S.per[el.dataset.scope];p[el.dataset.k]=el.value;
+  if(p.start&&p.end&&p.start>p.end){if(el.dataset.k==='start')p.end=p.start;else p.start=p.end}
+  render();
 });
 document.addEventListener('input',e=>{
   const t=e.target;
+  if(t.id==='accHex'){const h=hexNorm(t.value);if(h){applyAccent(h);syncAccentUI(h,false)}else syncAccentUI(null,false)}
+  if(t.id==='accPick'){applyAccent(t.value);syncAccentUI(hexNorm(t.value),true)}
   if(t.matches('[data-grow]')){t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,140)+'px'}
   if(t.dataset.input==='filter'){const q=t.value.trim().toLowerCase();$$('[data-n]',$(t.dataset.target)).forEach(r=>r.classList.toggle('hide',!!q&&!r.dataset.n.includes(q)))}
 });
