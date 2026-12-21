@@ -96,7 +96,12 @@ def create_app(db, settings: Settings) -> FastAPI:
         async with db.conn.execute("SELECT COUNT(*) n,COALESCE(SUM(price),0) amount FROM works WHERE is_paid=0") as c: w=_row(await c.fetchone())
         month=datetime.now().strftime("%Y-%m")
         async with db.conn.execute("SELECT kind,COALESCE(SUM(amount),0) amount FROM transactions WHERE substr(created_at,1,7)=? GROUP BY kind",(month,)) as c: sums={r["kind"]:r["amount"] for r in await c.fetchall()}
-        return {"clients":p["n"],"debt":p["debt"],"unpaid_works":w["n"],"unpaid":w["amount"],"income":sums.get("income",0),"expense":sums.get("expense",0)}
+        async with db.conn.execute("SELECT COUNT(*) n FROM works WHERE is_printed=0") as c: up=_row(await c.fetchone())
+        # Статистика принтера за всё время: доходы/расходы категории «Принтер» из общего журнала.
+        async with db.conn.execute("SELECT kind,COALESCE(SUM(amount),0) amount FROM transactions WHERE category='printer' GROUP BY kind") as c: ps={r["kind"]:r["amount"] for r in await c.fetchall()}
+        p_income,p_expense=ps.get("income",0),ps.get("expense",0)
+        return {"clients":p["n"],"debt":p["debt"],"unpaid_works":w["n"],"unpaid":w["amount"],"income":sums.get("income",0),"expense":sums.get("expense",0),
+                "unprinted_works":up["n"],"printer_income":p_income,"printer_expense":p_expense,"printer_profit":p_income-p_expense}
 
     @app.get("/api/people")
     async def get_people():

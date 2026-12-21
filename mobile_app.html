@@ -12,6 +12,7 @@
 :root[data-theme="light"]{color-scheme:light;--bg:#f3f7f4;--panel:#ffffff;--line:#dce7df;--text:#14251b;--muted:#617469;--accent:#00b300;--good:#138a26;--bad:#cf4257;--glow:#00b30018}
 :root{--soft:color-mix(in srgb,var(--text) 5%,var(--panel));--col:600px;--nav-h:68px}
 
+@supports not (color:color-mix(in srgb,red 50%,blue)){:root{--soft:rgba(128,128,128,.1)}.hero{background:var(--panel)}.duo>div,.duo>button{background:rgba(128,128,128,.12)}.topbar{background:var(--bg)}.tabbar{background:var(--panel)}}
 /* ───────── База ───────── */
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%}
@@ -102,6 +103,8 @@ button.item:active,.item .tap:active{background:var(--soft)}
 .hero .big{font-size:36px;font-weight:850;letter-spacing:-.03em;margin:4px 0 14px;font-variant-numeric:tabular-nums;line-height:1.1;overflow-wrap:anywhere}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .duo>div{background:color-mix(in srgb,var(--bg) 45%,transparent);border-radius:14px;padding:10px 12px;min-width:0}
+.duo>button{display:block;text-align:left;background:color-mix(in srgb,var(--bg) 45%,transparent);border-radius:14px;padding:10px 12px;min-width:0;transition:transform .12s}
+.duo>button:active{transform:scale(.97)}
 .duo b{display:block;font-size:16.5px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 
 .qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
@@ -225,6 +228,22 @@ input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:
 <div id="toasts"></div>
 
 <script>
+/* Если основной скрипт не запустился (ошибка синтаксиса/старый движок WebView) — не висим на «Проверяю вход…». */
+(function(){
+  function fail(msg){
+    var l=document.getElementById('loading');
+    if(!l||l.classList.contains('hide')||l.dataset.failed)return;
+    l.dataset.failed='1';
+    l.innerHTML='<div class="si">⚠️</div><b>Не удалось запустить приложение</b>'+String(msg||'').replace(/[&<>]/g,'')+'<br>Обновите Telegram и откройте Mini App заново.';
+  }
+  window.addEventListener('error',function(e){fail(e&&e.message)});
+  window.addEventListener('unhandledrejection',function(e){fail(e&&e.reason&&e.reason.message)});
+  window.__gaFail=fail;
+  setTimeout(function(){if(!window.__gaStarted)fail('Скрипт приложения не запустился.')},8000);
+})();
+</script>
+<script>
+window.__gaStarted=true;
 /* ═════════ Утилиты ═════════ */
 const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
 const $=(s,r=document)=>r.querySelector(s);
@@ -284,7 +303,11 @@ async function api(path,opt={}){
   const h=new Headers(opt.headers||{});
   h.set('X-Telegram-Init-Data',tg?.initData||'');
   if(!(opt.body instanceof FormData))h.set('Content-Type','application/json');
-  const r=await fetch('/api/'+path,{...opt,headers:h,credentials:'same-origin'});
+  const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);
+  let r;
+  try{r=await fetch('/api/'+path,{...opt,headers:h,credentials:'same-origin',signal:ac.signal})}
+  catch(e){throw Error(e.name==='AbortError'?'Сервер не отвечает':'Нет соединения с сервером')}
+  finally{clearTimeout(to)}
   const d=await r.json().catch(()=>({}));
   if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?'Проверьте введённые данные':'Ошибка запроса '+r.status);
   return d;
@@ -429,6 +452,16 @@ const chipsHTML=(act,opts,val)=>`<div class="chips">${opts.map(o=>`<button class
 const sectionHead=(t,right='')=>`<div class="sec"><h2>${t}</h2>${right}</div>`;
 const emptyHTML=(icon,title,text,btn='')=>`<div class="empty"><div class="ei">${icon}</div><b>${title}</b>${text}${btn}</div>`;
 const heroHTML=(label,inc,exp,bal)=>`<section class="hero"><div class="lbl">${label}</div><div class="big ${bal<0?'neg':''}">${signed(bal)}</div><div class="duo"><div><span class="lbl">Доходы</span><b class="pos">${money(inc)}</b></div><div><span class="lbl">Расходы</span><b>${money(exp)}</b></div></div></section>`;
+const printerHeroHTML=x=>{
+  const profit=Number(x.printer_profit||0);
+  const box=(lbl,val,cls,sub,filter)=>`<button data-a="go" data-tab="printer" data-sub="${sub}"${filter?` data-filter="${filter}"`:''}><span class="lbl">${lbl}</span><b${cls?` class="${cls}"`:''}>${val}</b></button>`;
+  return `<section class="hero hero-p"><div class="lbl">Чистая прибыль</div><div class="big ${profit<0?'neg':''}">${signed(profit)}</div><div class="duo">${
+    box('Расходы',money(x.printer_expense),'','expenses')+
+    box('К оплате',money(x.unpaid),x.unpaid>0?'neg':'','works','unpaid')+
+    box('Неоплаченные работы',x.unpaid_works,'','works','unpaid')+
+    box('Не распечатаны',x.unprinted_works,'','works','unprinted')
+  }</div></section>`;
+};
 const monthNav=()=>`<div class="monthnav"><button class="icon-btn sm" data-a="month" data-d="-1" aria-label="Предыдущий месяц">${ico('back')}</button><div class="mlabel">${monthLabel(S.month)}</div><button class="icon-btn sm" data-a="month" data-d="1" ${S.month>=curMonth()?'disabled':''} aria-label="Следующий месяц">${ico('chev')}</button></div>`;
 
 /* ═════════ Экраны ═════════ */
@@ -446,12 +479,7 @@ async function home(){
       <button data-a="qa-item"><span class="qi">${ico('cart')}</span>Товар</button>
     </div>
     ${sectionHead('Принтер',`<button class="link" data-a="go" data-tab="printer">Открыть ›</button>`)}
-    <div class="tiles">
-      <button class="tile" data-a="go" data-tab="printer" data-sub="clients"><span class="lbl">Клиенты</span><b>${x.clients}</b></button>
-      <button class="tile" data-a="go" data-tab="printer" data-sub="clients"><span class="lbl">Долг клиентов</span><b class="${x.debt>0?'neg':''}">${money(x.debt)}</b></button>
-      <button class="tile" data-a="go" data-tab="printer" data-sub="works" data-filter="unpaid"><span class="lbl">Неоплаченные работы</span><b>${x.unpaid_works}</b></button>
-      <button class="tile" data-a="go" data-tab="printer" data-sub="works" data-filter="unpaid"><span class="lbl">К оплате</span><b>${money(x.unpaid)}</b></button>
-    </div>`};
+    ${printerHeroHTML(x)}`};
 }
 
 /* ── Финансы ── */
@@ -462,7 +490,7 @@ async function finance(){
 async function financeOps(seg){
   const [list,s]=await Promise.all([api(`transactions?month=${S.month}${S.txKind?'&kind='+S.txKind:''}`),api('finance/stats?month='+S.month)]);
   C.tx={};list.forEach(t=>C.tx[t.id]=t);
-  const groups={};list.forEach(t=>(groups[dayKey(t.created_at)]??=[]).push(t));
+  const groups={};list.forEach(t=>{const k=dayKey(t.created_at);(groups[k]||(groups[k]=[])).push(t)});
   const row=t=>{
     const inc=t.kind==='income',name=t.custom_title||cats[t.category]||t.category;
     const sub=[t.custom_title?cats[t.category]:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · ');
@@ -764,6 +792,8 @@ try{tg?.BackButton?.onClick(()=>A.back())}catch{}
 
 /* ═════════ Старт ═════════ */
 async function init(){
+  // В десктопном Telegram initData иногда появляется чуть позже загрузки скрипта.
+  for(let i=0;i<10&&!tg?.initData;i++)await new Promise(r=>setTimeout(r,150));
   try{S.me=await api('me')}
   catch(e){$('#loading').innerHTML=`<div class="si">🔒</div><b>Нет доступа</b>${esc(e.message)} — откройте Mini App из меню бота.`;return}
   $('#loading').classList.add('hide');
@@ -772,7 +802,7 @@ async function init(){
   $('#topbar').classList.remove('hide');$('#tabbar').classList.remove('hide');
   await render({skeleton:true});
 }
-init();
+init().catch(e=>window.__gaFail&&window.__gaFail(e&&e.message));
 </script>
 </body>
 </html>
