@@ -1,69 +1,772 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#15172b"><title>GhostAssistant</title><script src="https://telegram.org/js/telegram-web-app.js"></script><style>
-:root{color-scheme:dark;--bg:#0e1715;--panel:#16231f;--line:#294139;--text:#eef8f2;--muted:#a8bdb2;--accent:#00b300;--good:#54d854;--bad:#ff8192;--glow:#00b30022}:root[data-theme="light"]{color-scheme:light;--bg:#f3f7f4;--panel:#ffffff;--line:#dce7df;--text:#14251b;--muted:#617469;--accent:#00b300;--good:#138a26;--bad:#cf4257;--glow:#00b30018}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif}header{padding:14px 16px;background:var(--panel);position:sticky;top:0;z-index:2;border-bottom:1px solid var(--line)}h1{font-size:23px;margin:0;letter-spacing:-.3px}main{max-width:780px;margin:auto;padding:14px 14px 130px}.page-head{padding:8px 58px 14px 0;margin-bottom:4px}.page-head h1{font-size:28px;line-height:1.15}.page-head p{margin:7px 0 0;color:var(--muted);line-height:1.45}.theme-fab{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;z-index:60;width:44px;height:44px;padding:0;border-radius:50%;font-size:21px;background:var(--panel);box-shadow:0 4px 18px #0004;border-color:var(--line)}.tabs{position:fixed;z-index:20;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(720px,calc(100% - 16px));display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:7px;background:color-mix(in srgb,var(--panel) 92%,transparent);backdrop-filter:blur(18px);border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 32px #0006}.tabs button{white-space:nowrap;border:0;background:transparent;padding:7px 3px;font-size:11px;color:var(--muted);display:flex;flex-direction:column;gap:3px;align-items:center}.tabs button span{font-size:18px;line-height:18px}.tabs button.active{background:var(--glow);color:var(--accent);border-radius:13px}.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:15px;margin:10px 0;box-shadow:0 8px 24px var(--glow)}button,input,select{font:inherit;border-radius:10px;border:1px solid var(--line);padding:10px;background:var(--panel);color:var(--text)}button{cursor:pointer}button.primary{background:var(--accent);border-color:var(--accent);font-weight:700}button.danger{color:var(--bad)}.active{border-color:var(--accent);color:#c7caff}input,select,textarea{width:100%;margin:5px 0 10px}textarea{min-height:76px;resize:vertical;border-radius:12px;border:1px solid var(--line);padding:11px;background:var(--panel);color:var(--text);font:inherit}label{color:var(--muted);font-size:13px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row>*{flex:1 1 130px;min-width:0}.topline{flex-wrap:wrap}.topline>*{min-width:0;overflow-wrap:anywhere}button{max-width:100%;white-space:normal;line-height:1.25;overflow-wrap:anywhere}.muted{color:var(--muted)}.amount{font-size:21px;font-weight:700}.line{border-top:1px solid var(--line);padding:11px 0}.hide{display:none}.err{color:var(--bad)}.pill{font-size:12px;background:var(--glow);border-radius:99px;padding:4px 8px}.title{font-weight:700}.small{font-size:13px}.topline{display:flex;justify-content:space-between;align-items:center;gap:8px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stats .card{margin:0}.blank{text-align:center;padding:22px;color:var(--muted)}.checkbox{width:20px;height:20px;margin:0}.stack{display:grid;grid-template-columns:1fr;gap:6px}.btnsmall{padding:7px 9px;font-size:13px}.tag{color:var(--good)}.file{font-size:13px}.separator{height:1px;background:var(--line);margin:12px 0}
-/* === Redesign overlay: layout, glass dock, motion, touch-friendly controls (palette unchanged) === */
-html{-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent;scroll-behavior:smooth}
-body{background:radial-gradient(120% 55% at 50% -8%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 62%) fixed,var(--bg);line-height:1.4;-webkit-font-smoothing:antialiased;padding-top:env(safe-area-inset-top)}
-main{padding:10px 14px calc(116px + env(safe-area-inset-bottom))}
-.page-head{padding:12px 60px 16px 2px;margin-bottom:2px}
-.page-head h1{font-size:30px;font-weight:800;letter-spacing:-.8px;background:linear-gradient(100deg,var(--text) 35%,var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent;width:fit-content;max-width:100%}
-.page-head p{font-size:14px;margin-top:6px}
-.theme-fab{width:46px;height:46px;background:color-mix(in srgb,var(--panel) 80%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 6px 20px #0004,inset 0 0 0 1px color-mix(in srgb,var(--text) 6%,transparent);transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
-.theme-fab:active{transform:rotate(90deg) scale(.9)}
-.tabs{width:min(560px,calc(100% - 20px));gap:2px;padding:6px;border-radius:26px;background:color-mix(in srgb,var(--panel) 78%,transparent);-webkit-backdrop-filter:blur(22px) saturate(1.4);backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 14px 40px #0005,inset 0 1px 0 color-mix(in srgb,var(--text) 8%,transparent)}
-.tabs button{position:relative;min-height:54px;border-radius:20px;padding:8px 2px 7px;font-size:10.5px;font-weight:600;letter-spacing:.01em;transition:background .25s,color .25s,transform .15s}
-.tabs button span{font-size:20px;line-height:20px;transition:transform .3s cubic-bezier(.3,1.5,.5,1)}
-.tabs button:active{transform:scale(.93)}
-.tabs button.active{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 22%,transparent),var(--glow));color:var(--good);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 38%,transparent)}
-.tabs button.active span{transform:translateY(-1px) scale(1.15)}
-.card{position:relative;border-radius:22px;padding:16px;margin:12px 0;background:linear-gradient(180deg,color-mix(in srgb,var(--text) 3.5%,var(--panel)),var(--panel));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--text) 6%,transparent),0 10px 28px -12px #0003}
-#view>*{animation:rise .28s cubic-bezier(.2,.8,.2,1) both}
-#view>*:nth-child(2){animation-delay:.03s}#view>*:nth-child(3){animation-delay:.06s}#view>*:nth-child(4){animation-delay:.09s}#view>*:nth-child(n+5){animation-delay:.12s}
-@keyframes rise{from{opacity:.5;transform:translateY(8px)}}
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e1715">
+<title>GhostAssistant</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+/* ───────── Палитра (без изменений) ───────── */
+:root{color-scheme:dark;--bg:#0e1715;--panel:#16231f;--line:#294139;--text:#eef8f2;--muted:#a8bdb2;--accent:#00b300;--good:#54d854;--bad:#ff8192;--glow:#00b30022;--on-accent:#04180b}
+:root[data-theme="light"]{color-scheme:light;--bg:#f3f7f4;--panel:#ffffff;--line:#dce7df;--text:#14251b;--muted:#617469;--accent:#00b300;--good:#138a26;--bad:#cf4257;--glow:#00b30018}
+:root{--soft:color-mix(in srgb,var(--text) 5%,var(--panel));--col:600px;--nav-h:68px}
+
+/* ───────── База ───────── */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:radial-gradient(120% 40% at 50% -6%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 65%) fixed,var(--bg);color:var(--text);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+body.lock{overflow:hidden}
+.app{max-width:var(--col);margin:0 auto;min-height:100vh}
+.hide{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+h2,h3,p{margin:0}
+.muted{color:var(--muted)}
+.pos{color:var(--good)}
+.neg{color:var(--bad)}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ───────── Верхняя панель ───────── */
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 16px 10px;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.tb-title{flex:1;min-width:0}
+.tb-title h1{margin:0;font-size:22px;font-weight:800;letter-spacing:-.02em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-title p{margin:2px 0 0;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon-btn{width:42px;height:42px;flex:none;display:grid;place-items:center;border-radius:50%;background:var(--panel);border:1px solid var(--line);color:var(--text);transition:transform .12s,border-color .2s}
+.icon-btn:active{transform:scale(.92)}
+.icon-btn.sm{width:36px;height:36px}
+.icon-btn svg.i{width:20px;height:20px}
+
+main{padding:6px 16px calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
+#view>*{animation:rise .26s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
-.stats{gap:10px}
-.stats .card{margin:0;padding:15px 14px;overflow:hidden;min-height:92px;display:flex;flex-direction:column;justify-content:space-between;gap:6px}
-.stats .card::after{content:"";position:absolute;right:-26px;top:-26px;width:90px;height:90px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--accent) 24%,transparent),transparent 70%);pointer-events:none}
-.stats .card .muted{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
-.amount{font-size:23px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-button,input,select{min-height:46px;border-radius:14px}textarea{border-radius:16px}
-button{font-size:15px;font-weight:600;padding:11px 14px;background:color-mix(in srgb,var(--text) 5%,var(--panel));touch-action:manipulation;-webkit-user-select:none;user-select:none;transition:border-color .2s,box-shadow .2s,background .2s,transform .12s,opacity .2s}
-button:active{transform:scale(.97)}
-@media(hover:hover){button:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.card:hover{border-color:color-mix(in srgb,var(--accent) 22%,var(--line))}}
-button.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 80%,#fff),var(--accent));border-color:transparent;box-shadow:0 8px 20px -6px color-mix(in srgb,var(--accent) 65%,transparent),inset 0 1px 0 #fff3}
-button.danger{background:color-mix(in srgb,var(--bad) 9%,var(--panel));border-color:color-mix(in srgb,var(--bad) 38%,var(--line))}
-button:disabled{opacity:.45;cursor:not-allowed;transform:none}
-.btnsmall{min-height:38px;padding:8px 12px;font-size:13px;border-radius:12px}
-.active{background:var(--glow);border-color:var(--accent);color:var(--good)}
-input,select,textarea{padding:12px 14px;font-size:16px;background:color-mix(in srgb,var(--text) 4%,var(--panel));margin:6px 0 12px;transition:border-color .2s,box-shadow .2s}
-input::placeholder,textarea::placeholder{color:color-mix(in srgb,var(--muted) 70%,transparent)}
-input:focus,select:focus,textarea:focus,button:focus-visible{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px var(--glow)}
-select{-webkit-appearance:none;appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%2300b300' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
-input[type=checkbox],input[type=radio]{accent-color:var(--accent);width:22px;height:22px;min-height:0;margin:0;padding:0;flex:none;box-shadow:none}
-input[type=file]{padding:9px 10px;font-size:14px}input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:10px;padding:8px 12px;font:inherit;font-weight:600;background:var(--accent);color:inherit;cursor:pointer}
-label{font-weight:600;font-size:12.5px;letter-spacing:.02em}
-.row{gap:10px}
-.line{padding:13px 0;transition:background .2s}
-.topline{gap:10px}
-.title{font-size:16px;letter-spacing:-.01em}
-.small,.file{line-height:1.45}
-.pill{font-weight:700;padding:5px 10px;border:1px solid color-mix(in srgb,var(--text) 8%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
-.tag{font-weight:700}
-.separator{height:1px;background:linear-gradient(90deg,transparent,var(--line) 15%,var(--line) 85%,transparent);margin:16px 0}
-.blank{border:1.5px dashed var(--line);border-radius:22px;margin:14px 0;padding:28px 18px;line-height:1.5}
-#loading{border:0;padding-top:60px}
-#loading::before{content:"";display:block;width:34px;height:34px;margin:0 auto 16px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
-#error{border-color:color-mix(in srgb,var(--bad) 45%,var(--line));background:color-mix(in srgb,var(--bad) 9%,var(--panel));font-weight:600}
-h2,h3{letter-spacing:-.02em;margin:.2em 0 .5em}
-a{color:var(--good);text-underline-offset:3px}
-@media(max-width:380px){.page-head h1{font-size:26px}.amount{font-size:20px}.tabs button{font-size:9.5px}}
-@media(min-width:700px){main{padding-top:24px}.page-head h1{font-size:34px}}
-@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-</style></head><body><button class="theme-fab hide" id="themeBtn" onclick="cycleTheme()" title="Сменить тему" aria-label="Сменить тему">☼</button><main><div id="error" class="card err hide"></div><div id="app" class="hide"><nav class="tabs"><button class="active" onclick="go('home',this)"><span>⌂</span>Главная</button><button onclick="go('finance',this)"><span>▤</span>Финансы</button><button onclick="go('printer',this)"><span>⎙</span>Принтер</button><button onclick="go('shopping',this)"><span>☷</span>Покупки</button><button onclick="go('settings',this)"><span>⚙</span>Настройки</button></nav><div id="view"></div></div><div id="loading" class="blank">Проверяю вход через Telegram…</div></main><script>
-const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();function applyTheme(t){if(!['dark','light'].includes(t))t='dark';document.documentElement.dataset.theme=t;localStorage.setItem('ga-theme',t);let b=document.querySelector('#themeBtn');if(b){b.textContent=t==='dark'?'☼':'☾';b.title=t==='dark'?'Включить светлую тему':'Включить тёмную тему'}tg?.setHeaderColor?.(t==='dark'?'#0e1715':'#f3f7f4');tg?.setBackgroundColor?.(t==='dark'?'#0e1715':'#f3f7f4')}function cycleTheme(){applyTheme((document.documentElement.dataset.theme||'dark')==='dark'?'light':'dark')}applyTheme(localStorage.getItem('ga-theme')||'dark');const $=s=>document.querySelector(s), money=v=>(Number(v||0)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';async function api(path,opt={}){let h=new Headers(opt.headers||{});h.set('X-Telegram-Init-Data',tg?.initData||'');if(!(opt.body instanceof FormData))h.set('Content-Type','application/json');let r=await fetch('/api/'+path,{...opt,headers:h,credentials:'same-origin'});let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.detail||'Ошибка запроса '+r.status);return d}function showErr(e){$('#error').textContent=e.message;$('#error').classList.remove('hide');setTimeout(()=>$('#error').classList.add('hide'),5000)}function esc(x){return String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}async function init(){try{await api('me');$('#loading').classList.add('hide');$('#app').classList.remove('hide');$('#themeBtn').classList.remove('hide');await home()}catch(e){$('#loading').textContent=e.message+' — откройте Mini App из меню бота.'}}function go(tab,b){document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('active'));b?.classList.add('active');({home,printer,finance,shopping,receipts,settings})[tab]().catch(showErr)}async function home(){let x=await api('overview');$('#view').innerHTML=`<div class="page-head"><h1>Главная</h1><p>Сводка по принтеру, финансам и покупкам</p></div><div class="stats"><div class="card"><div class="muted">Клиенты</div><div class="amount">${x.clients}</div></div><div class="card"><div class="muted">Долг</div><div class="amount">${money(x.debt)}</div></div><div class="card"><div class="muted">Неоплаченные работы</div><div class="amount">${x.unpaid_works}</div></div><div class="card"><div class="muted">К оплате</div><div class="amount">${money(x.unpaid)}</div></div></div><div class="card"><b>Финансы за месяц</b><p>Доходы: ${money(x.income)}</p><p>Расходы: ${money(x.expense)}</p></div>`}
-async function settings(){let s=await api('printer/settings');$('#view').innerHTML=`<div class="page-head"><h1>Настройки</h1><p>Параметры доступных разделов</p></div><div class="card"><div class="title">Принтер</div><p class="muted">Настройка цены для новых работ</p><label>Цена за страницу</label><input id="settingsPagePrice" inputmode="decimal" value="${esc(s.price_per_page)}"><label>Режим цены</label><select id="settingsPriceMode"><option value="auto" ${s.mode==='auto'?'selected':''}>Автоматически: страницы × цена</option><option value="work" ${s.mode==='work'?'selected':''}>Цена работы вручную</option><option value="sheet" ${s.mode==='sheet'?'selected':''}>Цена листа вручную</option></select><button class="primary" onclick="saveAllSettings()">Сохранить</button></div><div class="card"><div class="title">Резервная копия</div><p class="muted">Скачать копию текущей базы данных.</p><button onclick="downloadBackup()">Скачать резервную копию</button></div>`}async function downloadBackup(){let r=await fetch('/api/backup',{headers:{'X-Telegram-Init-Data':tg.initData}});if(!r.ok)throw Error('Не удалось создать резервную копию');let a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download='GhostAssistant-backup.db';a.click();URL.revokeObjectURL(a.href)}async function saveAllSettings(){await api('printer/settings',{method:'PATCH',body:JSON.stringify({price_per_page:$('#settingsPagePrice').value,mode:$('#settingsPriceMode').value})});alert('Настройки сохранены')}async function printer(){let filter=window.workStatus||'all';let [p,w,s,e]=await Promise.all([api('people'),api('works?status='+filter),api('printer/settings'),api('printer/expenses')]);$('#view').innerHTML=`<div class="page-head"><h1>Принтер</h1><p>Работы, клиенты, оплаты и расходы</p></div><div class="card"><div class="topline"><b>Настройки принтера</b><button class="btnsmall" onclick="savePrinterSettings()">Сохранить</button></div><label>Цена за страницу</label><input id="pagePrice" value="${esc(s.price_per_page)}" inputmode="decimal"><label>Режим цены новых работ</label><select id="priceMode"><option value="auto" ${s.mode==='auto'?'selected':''}>Автоматически: страницы × цена</option><option value="work" ${s.mode==='work'?'selected':''}>Цена работы вручную</option><option value="sheet" ${s.mode==='sheet'?'selected':''}>Цена листа вручную</option></select></div>`+`<div class="card"><b>Добавить клиента</b><div class="row"><input id="pname" placeholder="Имя"><button class="primary" onclick="addPerson()">Добавить</button></div></div><div class="card"><b>Загрузить PDF-работу</b><label>Клиент</label><select id="wp">${p.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select><input id="pdfTitle" placeholder="Название (необязательно)"><input id="pdfPrice" inputmode="decimal" placeholder="${s.mode==='auto'?'Цена рассчитается автоматически':s.mode==='sheet'?'Цена за лист, ₽':'Цена работы, ₽'}" ${s.mode==='auto'?'disabled':''}><input id="pdffile" class="file" type="file" accept="application/pdf"><button class="primary" onclick="uploadWork()">Добавить работу</button></div><div class="topline"><h3>Работы</h3><select onchange="window.workStatus=this.value;printer()"><option value="all" ${filter==='all'?'selected':''}>Все</option><option value="unprinted" ${filter==='unprinted'?'selected':''}>Не распечатаны</option><option value="unpaid" ${filter==='unpaid'?'selected':''}>Не оплачены</option></select></div><div class="card">${w.map(x=>`<div class="line"><div class="topline"><b>${esc(x.title)} · ${esc(x.person)}</b><span class="pill">${money(x.price)}</span></div><div class="small muted">${x.pages} стр. · ${esc(x.created_at)}<br>${x.is_printed?'Распечатана':'Не распечатана'} · ${x.is_paid?'Оплачена':'Не оплачена'}</div><div class="row"><button class="btnsmall" onclick="printed(${x.id},${!x.is_printed})">${x.is_printed?'Снять печать':'Распечатана'}</button>${x.is_paid?`<button class="btnsmall" onclick="unpay(${x.id})">Отменить оплату</button>`:`<button class="btnsmall" onclick="pay(${x.id})">Оплатить</button>`}<button class="btnsmall" onclick="pdf(${x.id})">PDF</button><button class="btnsmall danger" onclick="delWork(${x.id})">Удалить</button></div></div>`).join('')||'<div class="blank">Работ пока нет</div>'}</div><h3>Расходы принтера</h3><div class="card"><input id="expDesc" placeholder="Описание"><div class="row"><input id="expAmount" inputmode="decimal" placeholder="Сумма, ₽"><select id="expMethod"><option value="cash">Наличные</option><option value="cashless">Безнал</option></select></div><button onclick="addPrinterExpense()">Добавить расход</button>${e.map(x=>`<div class="line topline"><span>${esc(x.description)} · ${money(x.amount)}<div class="small muted">${esc(x.created_at)}</div></span><span><button class="btnsmall" onclick="editPrinterExpense(${x.id},'${esc(x.description)}','${x.amount/100}')">Изменить</button><button class="btnsmall danger" onclick="deletePrinterExpense(${x.id})">Удалить</button></span></div>`).join('')}</div><h3>Клиенты</h3><div class="card">${p.map(x=>`<div class="line"><div class="topline"><span><b>${esc(x.name)}</b><br><span class="small muted">Долг ${money(x.debt)} · Получено ${money(x.received)}</span></span><button class="btnsmall" onclick="renamePerson(${x.id},'${esc(x.name).replaceAll("'","\\'")}')">Переименовать</button><button class="btnsmall danger" onclick="deletePerson(${x.id})">Удалить</button></div><div class="row"><button class="btnsmall" onclick="payDebt(${x.id})">Принять оплату / аванс</button><button class="btnsmall" onclick="payAll(${x.id})">Оплатить все работы</button><button class="btnsmall danger" onclick="deleteAllWorks(${x.id})">Очистить завершённые</button></div></div>`).join('')||'<div class="blank">Клиентов нет</div>'}</div>`}
-async function addPrinterExpense(){await api('printer/expenses',{method:'POST',body:JSON.stringify({description:$('#expDesc').value,amount:$('#expAmount').value,method:$('#expMethod').value})});printer()}async function editPrinterExpense(id,description,amount){let d=prompt('Описание',description);if(d===null)return;let a=prompt('Сумма',amount);if(a===null)return;await api('printer/expenses/'+id,{method:'PATCH',body:JSON.stringify({description:d,amount:a})});printer()}async function deletePrinterExpense(id){if(confirm('Удалить расход принтера?')){await api('printer/expenses/'+id,{method:'DELETE'});printer()}}async function savePrinterSettings(){await api('printer/settings',{method:'PATCH',body:JSON.stringify({price_per_page:$('#pagePrice').value,mode:$('#priceMode').value})});alert('Настройки сохранены')}async function addPerson(){await api('people',{method:'POST',body:JSON.stringify({name:$('#pname').value})});printer()}async function renamePerson(id,n){let v=prompt('Имя клиента',n);if(v){await api('people/'+id,{method:'PATCH',body:JSON.stringify({name:v})});printer()}}async function deletePerson(id){if(confirm('Удалить клиента? Удаление невозможно, если есть работы.')){await api('people/'+id,{method:'DELETE'});printer()}}async function payDebt(id){let a=prompt('Сумма оплаты или аванса (пусто — закрыть весь долг)','');if(a===null)return;let m=confirm('Оплата наличными? Нажмите «Отмена» для безналичной оплаты.')?'cash':'cashless';await api('people/'+id+'/pay-debt',{method:'POST',body:JSON.stringify({amount:a||null,method:m})});printer()}async function payAll(id){let m=confirm('Оплата наличными? Нажмите «Отмена» для безналичной оплаты.')?'cash':'cashless';try{let r=await api('people/'+id+'/pay-all',{method:'POST',body:JSON.stringify({method:m})});alert(`Оплачено работ: ${r.count}; принято ${r.received} ₽`);printer()}catch(e){alert(e.message)}}async function deleteAllWorks(id){if(confirm('Удалить все работы клиента? Допускается, только когда все работы оплачены и распечатаны.')){await api('people/'+id+'/delete-finished-works',{method:'POST'});printer()}}async function uploadWork(){let f=$('#pdffile').files[0];if(!f)return alert('Выберите PDF');let fd=new FormData();fd.set('person_id',$('#wp').value);fd.set('title',$('#pdfTitle').value||f.name);fd.set('price',$('#pdfPrice').value);fd.set('pdf',f);await api('works',{method:'POST',body:fd});printer()}async function printed(id,v){await api('works/'+id+'/printed',{method:'POST',body:JSON.stringify({printed:v})});printer()}async function pay(id){let a=prompt('Сумма, принятая от клиента (руб.). Оставьте пустым, чтобы зачесть цену с учётом предоплаты.');if(a===null)return;let m=a===''?null:(confirm('Оплата наличными? Нажмите «Отмена» для безналичной оплаты.')?'cash':'cashless');await api('works/'+id+'/paid',{method:'POST',body:JSON.stringify({amount:a||null,method:m})});printer()}async function unpay(id){if(confirm('Отменить оплату?')){await api('works/'+id+'/paid',{method:'DELETE'});printer()}}async function delWork(id){if(confirm('Удалить работу? Долг клиента не изменится.')){await api('works/'+id,{method:'DELETE'});printer()}}async function pdf(id){let r=await fetch('/api/works/'+id+'/pdf',{headers:{'X-Telegram-Init-Data':tg.initData}});if(!r.ok)throw Error('PDF недоступен');let u=URL.createObjectURL(await r.blob());let a=document.createElement('a');a.href=u;a.download='work.pdf';a.click();URL.revokeObjectURL(u)}
-const cats={store:'Магазины',flat:'Квартира',subscriptions:'Подписки',scholarship:'Стипендия',pension:'Пенсия',ozon_dad:'Ozon папа',ozon_mom:'Ozon мама',printer:'Принтер',other:'Другое'};async function finance(){let txKind=window.txKind||'';let [a,s]=await Promise.all([api('transactions'+(txKind?'?kind='+txKind:'')),api('finance/stats')]);$('#view').innerHTML=`<div class="page-head"><h1>Финансы</h1><p>Доходы, расходы и статистика</p></div><div class="card"><b>Новая операция</b><label>Тип</label><select id="kind"><option value="expense">Расход</option><option value="income">Доход</option></select><label>Сумма, ₽</label><input id="amount" inputmode="decimal" placeholder="0,00"><label>Категория</label><select id="cat">${Object.entries(cats).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><input id="txTitle" placeholder="Название для категории Другое"><label>Способ</label><select id="method"><option value="cash">Наличные</option><option value="cashless">Безнал</option></select><button class="primary" onclick="addTx()">Сохранить</button></div><div class="card"><div class="topline"><b>Статистика</b><input id="statsMonth" type="month" value="${esc(s.month)}" onchange="loadFinanceMonth()"></div><details><summary>Выбрать период</summary><div class="row"><input type="date" id="statsStart"><input type="date" id="statsEnd"></div><button onclick="loadFinanceRange()">Показать период</button></details><div class="stats" id="statsTotals"><div class="card">Доходы<br><b>${money(s.income)}</b></div><div class="card">Расходы<br><b>${money(s.expense)}</b></div><div class="card">Баланс<br><b>${money(s.balance)}</b></div></div><details><summary>Исключить категории</summary><select id="excludeCats" multiple size="5" onchange="loadFinanceMonth()">${Object.entries(cats).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}</select><div class="small muted">Можно выбрать несколько; повторное нажатие снимет выделение.</div></details><div id="statsRows">${s.rows.map(r=>`<div class="line">${r.kind==='income'?'Доход':'Расход'} · ${esc(cats[r.category]||r.category)} ${r.title?`(${esc(r.title)})`:''}: <b>${money(r.amount)}</b></div>`).join('')}</div></div><div class="card"><div class="topline"><b>Операции</b><select onchange="window.txKind=this.value;finance()"><option value="" ${!txKind?'selected':''}>Все</option><option value="income" ${txKind==='income'?'selected':''}>Доходы</option><option value="expense" ${txKind==='expense'?'selected':''}>Расходы</option></select></div>${a.map(t=>`<div class="line topline"><div>${t.kind==='income'?'Доход':'Расход'} · ${money(t.amount)}<div class="small muted">${esc(cats[t.category]||t.category)} ${esc(t.custom_title||'')} · ${esc(t.created_at)}</div></div><div class="row"><button class="btnsmall" onclick="editTx(${t.id},'${t.amount/100}','${esc(t.custom_title||'')}','${t.category}','${t.method}','${t.created_at.slice(0,10)}')">Изменить</button><button class="btnsmall danger" onclick="delTx(${t.id})">Удалить</button></div></div>`).join('')}</div>`}async function loadFinanceRange(){let a=$('#statsStart').value,b=$('#statsEnd').value;if(!a||!b)return alert('Выберите обе даты');let excluded=[...$('#excludeCats').selectedOptions].map(o=>o.value).join(',');let s=await api('finance/stats?start='+a+'&end='+b+'&excluded='+encodeURIComponent(excluded));$('#statsTotals').innerHTML=`<div class="card">Доходы<br><b>${money(s.income)}</b></div><div class="card">Расходы<br><b>${money(s.expense)}</b></div><div class="card">Баланс<br><b>${money(s.balance)}</b></div>`;$('#statsRows').innerHTML=s.rows.map(r=>`<div class="line">${r.kind==='income'?'Доход':'Расход'} · ${esc(cats[r.category]||r.category)} ${r.title?`(${esc(r.title)})`:''}: <b>${money(r.amount)}</b></div>`).join('')||'<div class="blank">За период операций нет</div>'}async function loadFinanceMonth(){let excluded=[...$('#excludeCats').selectedOptions].map(o=>o.value).join(',');let s=await api('finance/stats?month='+encodeURIComponent($('#statsMonth').value)+'&excluded='+encodeURIComponent(excluded));$('#statsTotals').innerHTML=`<div class="card">Доходы<br><b>${money(s.income)}</b></div><div class="card">Расходы<br><b>${money(s.expense)}</b></div><div class="card">Баланс<br><b>${money(s.balance)}</b></div>`;$('#statsRows').innerHTML=s.rows.map(r=>`<div class="line">${r.kind==='income'?'Доход':'Расход'} · ${esc(cats[r.category]||r.category)} ${r.title?`(${esc(r.title)})`:''}: <b>${money(r.amount)}</b></div>`).join('')||'<div class="blank">За этот месяц операций нет</div>'}async function addTx(){await api('transactions',{method:'POST',body:JSON.stringify({kind:$('#kind').value,method:$('#method').value,category:$('#cat').value,title:$('#txTitle').value,amount:$('#amount').value})});finance()}async function editTx(id,amount,title,category,method,day){let a=prompt('Сумма, ₽',amount);if(a===null)return;let t=prompt('Название (для «Другое» обязательно)',title);if(t===null)return;let c=prompt('Категория: '+Object.keys(cats).join(', '),category);if(!cats[c])return alert('Неизвестная категория');let m=prompt('Способ оплаты: cash / cashless',method);if(!['cash','cashless'].includes(m))return alert('Неизвестный способ');let d=prompt('Дата ГГГГ-ММ-ДД',day);if(d===null)return;await api('transactions/'+id,{method:'PATCH',body:JSON.stringify({amount:a,title:t,category:c,method:m,date:d})});finance()}async function delTx(id){if(confirm('Удалить операцию?')){await api('transactions/'+id,{method:'DELETE'});finance()}}
-async function shopping(){let a=await api('shopping');$('#view').innerHTML=`<div class="page-head"><h1>Покупки</h1><p>Список, цены, карты магазинов и чеки</p></div><div class="card"><b>Добавить товар</b><textarea id="sname" placeholder="Один товар на строку или разделите ; / запятой. Например: Молоко — 2 шт"></textarea><button class="primary" onclick="addItem()">Добавить</button></div><div class="card">${a.map(i=>`<div class="line"><div class="topline"><b>${esc(i.name)}</b><label><input type="checkbox" class="checkbox" ${i.bought_at?'checked':''} onchange="bought(${i.id},this.checked)"> Куплено</label></div><div class="small muted">Кол-во: ${esc(i.quantity)} ${esc(i.note||'')} · ${i.min_price==null?'цены нет':money(i.min_price)+(i.max_price!==i.min_price?' — '+money(i.max_price):'')}</div><div class="row"><button class="btnsmall" onclick="editQty(${i.id},'${esc(i.quantity)}','${esc(i.note||'')}')">Изменить</button><button class="btnsmall danger" onclick="delItem(${i.id})">Удалить</button></div>${i.bought_at?`<div class="row"><input id="price${i.id}" placeholder="Цена всего, ₽" inputmode="decimal"><button class="btnsmall" onclick="itemPrice(${i.id})">Цена</button></div>`:''}</div>`).join('')||'<div class="blank">Список пуст</div>'}</div><button class="primary" onclick="archiveItems()">Завершить покупку (убрать отмеченные)</button><div class="row"><button onclick="openCatalog()">Выбрать из базы</button><button onclick="priceHistory()">История цен</button><button onclick="cardsView()">Карты магазинов</button><button onclick="receipts()">Чеки</button></div>`}async function openCatalog(){let a=await api('shopping/catalog');$('#view').innerHTML='<button onclick="shopping()">← Назад</button><h3>Товары из базы</h3><div class="card">'+(a.map(x=>`<div class="line topline"><span>${esc(x.name)} · ${x.min_price==null?'нет цен':money(x.min_price)}</span><button class="btnsmall" onclick="addKnown(${x.id},'${esc(x.name)}')">Добавить</button></div>`).join('')||'<div class="blank">Всё уже в списке</div>')+'</div>'}async function addKnown(id,name){await api('shopping',{method:'POST',body:JSON.stringify({name,quantity:'1'})});openCatalog()}async function priceHistory(){let a=await api('shopping/history');$('#view').innerHTML='<button onclick="shopping()">← Назад</button><h3>История цен</h3><div class="card">'+a.map(x=>`<div class="line"><b>${esc(x.name)}</b> · ${x.count} цен · ${x.min_price==null?'нет цены':money(x.min_price)+(x.min_price!==x.max_price?' — '+money(x.max_price):'')}<div class="small muted">${x.history.map(p=>`${esc(p.created_at.slice(0,10))}: ${money(p.price)}`).join(' · ')}</div></div>`).join('')+'</div>'}async function cardsView(){let a=await api('shopping/cards');$('#view').innerHTML=`<button onclick="shopping()">← Назад</button><h3>Карты магазинов</h3><div class="card"><input id="cardName" placeholder="Название карты"><input id="cardImage" type="file" accept="image/*"><button class="primary" onclick="uploadCard()">Добавить изображение</button></div><div class="card">${a.map(x=>`<div class="line topline"><span>${esc(x.name)}</span><span><button class="btnsmall" onclick="viewCard(${x.id})">Показать</button><button class="btnsmall danger" onclick="deleteCard(${x.id})">Удалить</button></span></div>`).join('')||'<div class="blank">Сохранённых карт нет</div>'}<img id="cardPreview" style="display:none;max-width:100%;border-radius:12px"></div>`}async function uploadCard(){let f=$('#cardImage').files[0];if(!f)return alert('Выберите изображение');let fd=new FormData();fd.set('name',$('#cardName').value);fd.set('image',f);await api('shopping/cards',{method:'POST',body:fd});cardsView()}async function viewCard(id){let r=await fetch('/api/shopping/cards/'+id+'/image',{headers:{'X-Telegram-Init-Data':tg.initData}});if(!r.ok)throw Error('Не удалось открыть карту');let im=$('#cardPreview');im.src=URL.createObjectURL(await r.blob());im.style.display='block'}async function deleteCard(id){if(confirm('Удалить карту?')){await api('shopping/cards/'+id,{method:'DELETE'});cardsView()}}async function addItem(){let r=await api('shopping',{method:'POST',body:JSON.stringify({text:$('#sname').value})});if(r.too_long?.length)alert('Слишком длинные названия пропущены: '+r.too_long.join(', '));shopping()}async function bought(id,v){await api('shopping/'+id,{method:'PATCH',body:JSON.stringify({bought:v})});shopping()}async function editQty(id,q,n){let v=prompt('Количество',q);if(v===null)return;let note=prompt('Примечание (можно пустое)',n);await api('shopping/'+id,{method:'PATCH',body:JSON.stringify({quantity:v,note})});shopping()}async function delItem(id){if(confirm('Удалить?')){await api('shopping/'+id,{method:'DELETE'});shopping()}}async function itemPrice(id){await api('shopping/'+id+'/price',{method:'POST',body:JSON.stringify({price:$('#price'+id).value})});shopping()}async function archiveItems(){let x=await api('shopping/archive',{method:'POST'});alert('Завершено позиций: '+x.archived);shopping()}
-async function receipts(){let a=await api('receipts');$('#view').innerHTML='<h3>История чеков</h3><div class="card">'+(a.map(d=>`<button class="line" onclick="receipt('${d}')">${d}</button>`).join('')||'<div class="blank">Чеков пока нет</div>')+'</div><div id="receipt"></div>'}async function receipt(d){let r=await api('receipts/'+d);$('#receipt').innerHTML=`<div class="card"><b>Чек ${r.day} · Итого ${money(Number(r.total)*100)}</b>${r.items.map(i=>`<div class="line topline"><span>${esc(i.name)} × ${esc(i.quantity)} · ${i.price==null?'цена не указана':money(Number(i.price)*100)}</span><span><button class="btnsmall" onclick="editReceipt('${d}',${i.id},'${i.price??''}')">Цена</button><button class="btnsmall danger" onclick="removeReceipt('${d}',${i.id})">Удалить</button></span></div>`).join('')}</div>`}async function editReceipt(d,id,p){let v=prompt('Цена за всю позицию (пусто — убрать цену)',p);if(v===null)return;await api('receipts/'+d+'/items/'+id,{method:'PATCH',body:JSON.stringify({price:v||null})});receipt(d)}async function removeReceipt(d,id){if(confirm('Удалить строку чека?')){await api('receipts/'+d+'/items/'+id,{method:'DELETE'});receipt(d)}}
+@keyframes shimmer{to{background-position:-200% 0}}
+
+/* ───────── Нижняя навигация ───────── */
+.tabbar{position:fixed;z-index:50;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,var(--col));display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border-top:1px solid var(--line)}
+.tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;color:var(--muted);font-size:11px;font-weight:600}
+.tabbar .ti{width:54px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .25s,color .25s,transform .15s}
+.tabbar button:active .ti{transform:scale(.92)}
+.tabbar button.on{color:var(--good)}
+.tabbar button.on .ti{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+
+/* ───────── Плавающая кнопка и нижняя панель действий ───────── */
+.fab{position:fixed;z-index:40;right:max(16px,calc(50% - var(--col)/2 + 16px));bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));height:54px;padding:0 20px 0 14px;border-radius:27px;display:flex;align-items:center;gap:6px;background:var(--accent);color:var(--on-accent);font-weight:750;font-size:15px;box-shadow:0 12px 28px -8px color-mix(in srgb,var(--accent) 75%,#000);transition:transform .12s}
+.fab:active{transform:scale(.95)}
+.actionbar{position:fixed;z-index:35;left:50%;transform:translateX(-50%);width:min(100%,var(--col));bottom:calc(var(--nav-h) + env(safe-area-inset-bottom));padding:24px 16px 12px;background:linear-gradient(transparent,var(--bg) 55%)}
+
+/* ───────── Кнопки ───────── */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--soft);font-weight:650;font-size:15px;transition:transform .12s,border-color .2s,opacity .2s}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent);font-weight:750;box-shadow:0 8px 20px -8px color-mix(in srgb,var(--accent) 70%,transparent)}
+.btn.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line));background:color-mix(in srgb,var(--bad) 8%,var(--panel))}
+.btn.block{width:100%}
+.btn.sm{min-height:38px;padding:0 14px;font-size:14px;border-radius:12px}
+.btn:disabled{opacity:.5;pointer-events:none}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.link{color:var(--good);font-weight:650;font-size:14px;padding:6px 0}
+
+/* ───────── Переключатели, чипы ───────── */
+.seg{display:flex;gap:4px;padding:4px;border-radius:16px;background:var(--soft);border:1px solid var(--line);margin-bottom:14px}
+.seg button{flex:1;min-height:40px;padding:0 8px;border-radius:12px;color:var(--muted);font-weight:650;font-size:14px;transition:background .2s,color .2s;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.seg button.on{background:var(--panel);color:var(--good);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent),0 4px 12px -6px #0006}
+.seg svg.i{width:18px;height:18px}
+.field .seg{margin-bottom:0}
+.seg.s5 button{font-size:13px;padding:0 2px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:2px 16px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips.wrap{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+.chips button{flex:none;min-height:38px;padding:0 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--muted);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:6px;transition:background .2s,color .2s,border-color .2s}
+.chips button.on{background:var(--glow);border-color:var(--accent);color:var(--good)}
+.chip-label{font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 8px;letter-spacing:.02em}
+
+/* ───────── Карточки и списки ───────── */
+.card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:16px;margin-bottom:12px}
+.list{padding:0;overflow:hidden}
+.item{display:flex;align-items:center;gap:12px;width:100%;padding:13px 16px;text-align:left;background:none;transition:background .15s}
+.item+.item,.stat+.stat{border-top:1px solid var(--line)}
+button.item:active,.item .tap:active{background:var(--soft)}
+.grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;text-align:left}
+.tap{display:flex;flex-direction:column;gap:2px;text-align:left;padding:2px 0}
+.nm{font-weight:650;font-size:15.5px;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.amt{font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15.5px}
+.av{width:42px;height:42px;border-radius:14px;flex:none;display:grid;place-items:center;font-size:20px;background:var(--glow);font-weight:750;color:var(--good)}
+.day{display:flex;justify-content:space-between;align-items:baseline;margin:18px 4px 8px;font-size:13px;font-weight:700;color:var(--muted)}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 10px}
+.sec h2{font-size:17px;font-weight:800;letter-spacing:-.01em}
+
+.hero{position:relative;overflow:hidden;border-radius:24px;padding:20px;margin:4px 0 14px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--accent) 30%,transparent),transparent 60%),linear-gradient(180deg,color-mix(in srgb,var(--text) 4%,var(--panel)),var(--panel))}
+.lbl{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.hero .big{font-size:36px;font-weight:850;letter-spacing:-.03em;margin:4px 0 14px;font-variant-numeric:tabular-nums;line-height:1.1;overflow-wrap:anywhere}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.duo>div{background:color-mix(in srgb,var(--bg) 45%,transparent);border-radius:14px;padding:10px 12px;min-width:0}
+.duo b{display:block;font-size:16.5px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.qa button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 2px 11px;border-radius:18px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;font-weight:650;transition:transform .12s}
+.qa button:active{transform:scale(.95)}
+.qa .qi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glow);color:var(--good)}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{text-align:left;padding:14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-height:84px;justify-content:space-between;transition:transform .12s}
+.tile:active{transform:scale(.97)}
+.tile b{font-size:21px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+.monthnav{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+.monthnav .mlabel{font-weight:750;font-size:16px}
+.monthnav button:disabled{opacity:.35;pointer-events:none}
+
+.stat{padding:13px 16px}
+.stat-top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.bar{height:6px;border-radius:3px;background:var(--soft);margin:8px 0 6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--accent)}
+.bar.bad i{background:var(--bad)}
+
+/* Работы */
+.work-top{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.price{font-weight:800;font-size:17px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.work-actions{display:flex;gap:8px;margin-top:12px}
+.st{flex:1;min-height:42px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-size:13.5px;font-weight:650;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 8px;transition:background .2s,border-color .2s,transform .12s}
+.st:active{transform:scale(.97)}
+.st svg.i{width:18px;height:18px}
+.st.ok{background:var(--glow);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--good)}
+.work-actions .icon-btn{width:42px;height:42px;border-radius:12px}
+
+/* Покупки */
+.addbar{display:flex;gap:10px;align-items:flex-end;margin-bottom:14px}
+.addbar .input{flex:1;max-height:140px;padding-top:13px}
+.addbar .btn{width:50px;padding:0;flex:none}
+.chk{width:28px;height:28px;border-radius:50%;border:2px solid color-mix(in srgb,var(--muted) 55%,var(--line));display:grid;place-items:center;flex:none;color:transparent;transition:background .2s,border-color .2s,color .2s}
+.chk svg.i{width:16px;height:16px;stroke-width:3}
+.chk.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.done .nm{text-decoration:line-through;color:var(--muted)}
+.mini{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:99px;background:var(--glow);color:var(--good);font-size:13px;font-weight:650;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);flex:none;white-space:nowrap}
+.add-tile{border:1.5px dashed var(--line);justify-content:center;color:var(--good);font-weight:700;min-height:56px;border-radius:20px;margin-bottom:12px}
+details.stat summary{cursor:pointer;list-style:none}
+details.stat summary::-webkit-details-marker{display:none}
+
+.empty{text-align:center;padding:36px 20px;border:1.5px dashed var(--line);border-radius:22px;color:var(--muted);margin-bottom:12px}
+.empty .ei{font-size:34px;margin-bottom:8px}
+.empty b{display:block;color:var(--text);font-size:16px;margin-bottom:4px}
+.empty .btn{margin-top:14px}
+.splash{text-align:center;padding:90px 24px;color:var(--muted)}
+.splash .spin{width:34px;height:34px;margin:0 auto 16px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite}
+.splash .si{font-size:40px;margin-bottom:10px}
+.splash b{display:block;color:var(--text);font-size:18px;margin-bottom:6px}
+.sk{height:84px;border-radius:20px;margin-bottom:12px;background:linear-gradient(90deg,var(--panel) 30%,var(--soft) 50%,var(--panel) 70%) 0 0/200% 100%;animation:shimmer 1.3s linear infinite;border:1px solid var(--line)}
+.sk.h{height:150px}
+#view>.sk{animation:shimmer 1.3s linear infinite}
+
+/* ───────── Формы ───────── */
+.field{margin:0 0 14px}
+.field>label{display:block;font-size:12.5px;font-weight:650;color:var(--muted);margin:0 0 6px;letter-spacing:.02em}
+.input{display:block;width:100%;min-height:50px;padding:0 14px;border-radius:14px;border:1px solid var(--line);background:var(--soft);font-size:16px;outline:0;appearance:none;-webkit-appearance:none;transition:border-color .2s,box-shadow .2s}
+textarea.input{padding:13px 14px;resize:none;line-height:1.35}
+.input::placeholder{color:color-mix(in srgb,var(--muted) 70%,transparent)}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 4px var(--glow)}
+.input.big{font-size:30px;font-weight:800;min-height:64px;letter-spacing:-.02em}
+select.input{padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' fill='none' stroke='%2300b300' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
+input[type=file].input{padding:8px;display:flex;align-items:center;font-size:14px}
+input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:10px;min-height:34px;padding:0 14px;font:inherit;font-weight:700;background:var(--accent);color:var(--on-accent);cursor:pointer}
+.hint,.note{font-size:13px;color:var(--muted);margin-top:6px;line-height:1.45}
+.note{padding:12px 14px;border-radius:14px;background:var(--glow);color:var(--text);margin:0 0 14px}
+.form-err{color:var(--bad);font-weight:600;font-size:14px;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
+.choices{display:flex;flex-direction:column;gap:8px}
+.choices button{display:flex;align-items:center;gap:12px;padding:12px 14px;text-align:left;border-radius:14px;border:1px solid var(--line);background:var(--soft);font-weight:650}
+.choices button small{display:block;font-weight:500;color:var(--muted);font-size:12.5px;margin-top:1px}
+.choices button.on{border-color:var(--accent);background:var(--glow)}
+.choices button::before{content:"";width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none;transition:.2s}
+.choices button.on::before{border-color:var(--accent);background:radial-gradient(var(--accent) 45%,transparent 50%)}
+
+/* ───────── Нижние шторки ───────── */
+.scrim{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center;background:#0009;opacity:0;transition:opacity .2s;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.scrim.in{opacity:1}
+.sheet{width:min(100%,var(--col));max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--line);border-bottom:0;border-radius:26px 26px 0 0;padding:8px 18px calc(20px + env(safe-area-inset-bottom));transform:translateY(40px);transition:transform .25s cubic-bezier(.2,.9,.3,1);box-shadow:0 -20px 60px #0006}
+.scrim.in .sheet{transform:none}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 12px}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px}
+.sheet-head h2{font-size:20px;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere}
+.sheet-head p{color:var(--muted);font-size:13.5px;margin-top:2px;overflow-wrap:anywhere}
+.sheet-text{color:var(--muted);margin:-4px 0 18px;line-height:1.5}
+.menu-item{display:flex;align-items:center;gap:14px;width:100%;min-height:54px;padding:0 14px;border-radius:14px;text-align:left;font-weight:650;font-size:16px;transition:background .15s}
+.menu-item:active{background:var(--soft)}
+.menu-item .mi{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--soft);color:var(--muted);flex:none}
+.menu-item.danger{color:var(--bad)}
+.menu-item.danger .mi{background:color-mix(in srgb,var(--bad) 12%,var(--panel));color:var(--bad)}
+.menu-item+.menu-item{margin-top:2px}
+.card-img{width:100%;border-radius:16px;display:block;margin-bottom:14px;min-height:120px;background:var(--soft)}
+
+/* ───────── Уведомления ───────── */
+#toasts{position:fixed;z-index:200;left:0;right:0;top:calc(env(safe-area-inset-top) + 12px);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none;padding:0 16px}
+.toast{max-width:min(100%,460px);padding:12px 16px;border-radius:16px;background:var(--panel);border:1px solid color-mix(in srgb,var(--accent) 50%,var(--line));box-shadow:0 12px 32px -8px #000a;font-weight:650;font-size:14.5px;animation:rise .25s both;transition:opacity .3s,transform .3s}
+.toast.err{border-color:color-mix(in srgb,var(--bad) 55%,var(--line));color:var(--bad)}
+.toast.out{opacity:0;transform:translateY(-8px)}
+
+@media(max-width:360px){.hero .big{font-size:30px}.qa button{font-size:11.5px}.tb-title h1{font-size:20px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar hide" id="topbar">
+    <button class="icon-btn hide" id="backBtn" data-a="back" aria-label="Назад"></button>
+    <div class="tb-title"><h1 id="tbTitle">GhostAssistant</h1><p id="tbSub" class="hide"></p></div>
+    <button class="icon-btn" id="themeBtn" data-a="theme" aria-label="Сменить тему"></button>
+  </header>
+  <main>
+    <div id="loading" class="splash"><div class="spin"></div>Проверяю вход через Telegram…</div>
+    <div id="view"></div>
+  </main>
+  <div id="bar"></div>
+  <button class="fab hide" id="fab"></button>
+  <nav class="tabbar hide" id="tabbar"></nav>
+</div>
+<div id="toasts"></div>
+
+<script>
+/* ═════════ Утилиты ═════════ */
+const tg=window.Telegram?.WebApp;tg?.ready();tg?.expand();
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>(Number(v||0)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
+const signed=v=>(v>0?'+':v<0?'−':'')+money(Math.abs(v));
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const hap=(t='light')=>{try{tg?.HapticFeedback?.impactOccurred(t)}catch{}};
+const pad=n=>String(n).padStart(2,'0');
+const MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+const curMonth=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const shiftMonth=(m,k)=>{const [y,mm]=m.split('-').map(Number);const d=new Date(y,mm-1+k,1);return d.getFullYear()+'-'+pad(d.getMonth()+1)};
+const monthLabel=m=>{const [y,mm]=m.split('-');return MONTHS[mm-1]+' '+y};
+const dayKey=s=>String(s||'').slice(0,10);
+const timeOf=s=>{const m=String(s||'').match(/[ T](\d\d:\d\d)/);return m?m[1]:''};
+const shortDate=s=>{const d=new Date(dayKey(s)+'T00:00:00');return isNaN(d)?dayKey(s):d.toLocaleDateString('ru-RU',{day:'numeric',month:'short'})};
+function dayLabel(k){const d=new Date(k+'T00:00:00');if(isNaN(d))return k;const t=new Date();t.setHours(0,0,0,0);const diff=Math.round((t-d)/864e5);if(diff===0)return 'Сегодня';if(diff===1)return 'Вчера';return cap(d.toLocaleDateString('ru-RU',{day:'numeric',month:'long',weekday:'short',...(d.getFullYear()!==t.getFullYear()?{year:'numeric'}:{})}))}
+
+const cats={store:'Магазины',flat:'Квартира',subscriptions:'Подписки',scholarship:'Стипендия',pension:'Пенсия',ozon_dad:'Ozon папа',ozon_mom:'Ozon мама',printer:'Принтер',other:'Другое'};
+const catIcon={store:'🛒',flat:'🏠',subscriptions:'🔁',scholarship:'🎓',pension:'🧓',ozon_dad:'📦',ozon_mom:'📦',printer:'🖨️',other:'✨'};
+const methods={cash:'Наличные',cashless:'Безнал'};
+const modes={auto:['Автоматически','Страницы × цена за страницу'],work:['Цена работы вручную','Цену вводите при добавлении работы'],sheet:['Цена листа вручную','Цена листа умножается на страницы']};
+
+const P={
+  home:'<path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  wallet:'<path d="M3 7a2 2 0 0 1 2-2h12v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2Z"/><circle cx="16.5" cy="14.5" r=".8"/>',
+  printer:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+  cart:'<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2.5 3.5h3l2.4 11.2a1 1 0 0 0 1 .8h8.7a1 1 0 0 0 1-.8L20.5 8H6.2"/>',
+  settings:'<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h9M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',
+  back:'<path d="M15 5l-7 7 7 7"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  dots:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  chev:'<path d="M9 5l7 7-7 7"/>',
+  close:'<path d="M6 6l12 12M18 6L6 18"/>',
+  file:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>',
+  down:'<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>',
+  up:'<path d="M12 20V9M7 13l5-5 5 5M5 4h14"/>',
+  cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+  eraser:'<path d="M7 21h13M5.5 14.5l8-8a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8l-2.5-2.5a2 2 0 0 1 0-2z"/>'
+};
+const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;
+
+/* ═════════ Состояние ═════════ */
+const S={tab:'home',view:null,me:null,sub:{finance:'ops',printer:'works',shopping:'list'},
+  month:curMonth(),txKind:'',statsMode:'month',range:{start:'',end:''},excl:new Set(),workFilter:'all'};
+const C={tx:{},work:{},person:{},pexp:{},item:{},rcpt:{},card:{}};
+const TABS=[['home','Главная','home'],['finance','Финансы','wallet'],['printer','Принтер','printer'],['shopping','Покупки','cart'],['settings','Настройки','settings']];
+
+/* ═════════ Сеть ═════════ */
+async function api(path,opt={}){
+  const h=new Headers(opt.headers||{});
+  h.set('X-Telegram-Init-Data',tg?.initData||'');
+  if(!(opt.body instanceof FormData))h.set('Content-Type','application/json');
+  const r=await fetch('/api/'+path,{...opt,headers:h,credentials:'same-origin'});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?'Проверьте введённые данные':'Ошибка запроса '+r.status);
+  return d;
+}
+const send=(path,method,body)=>api(path,{method,body:body===undefined?undefined:JSON.stringify(body)});
+async function blobOf(path){
+  const r=await fetch('/api/'+path,{headers:{'X-Telegram-Init-Data':tg?.initData||''}});
+  if(!r.ok)throw Error('Не удалось загрузить файл');
+  return r.blob();
+}
+function saveBlob(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
+
+/* ═════════ Тема ═════════ */
+function applyTheme(t){
+  if(!['dark','light'].includes(t))t='dark';
+  document.documentElement.dataset.theme=t;
+  try{localStorage.setItem('ga-theme',t)}catch{}
+  const b=$('#themeBtn');if(b){b.innerHTML=ico(t==='dark'?'sun':'moon');b.title=t==='dark'?'Включить светлую тему':'Включить тёмную тему'}
+  const bg=t==='dark'?'#0e1715':'#f3f7f4';
+  $('meta[name=theme-color]').content=bg;
+  tg?.setHeaderColor?.(bg);tg?.setBackgroundColor?.(bg);
+  $$('[data-a=set-theme]').forEach(x=>x.classList.toggle('on',x.dataset.v===t));
+}
+let savedTheme='dark';try{savedTheme=localStorage.getItem('ga-theme')||'dark'}catch{}
+applyTheme(savedTheme);
+
+/* ═════════ Уведомления и шторки ═════════ */
+function toast(msg,type){
+  const t=document.createElement('div');t.className='toast'+(type==='err'?' err':'');t.textContent=msg;$('#toasts').appendChild(t);
+  setTimeout(()=>t.classList.add('out'),type==='err'?4200:2200);setTimeout(()=>t.remove(),4700);
+}
+let sheetEl=null;
+function openSheet({title,sub,html,onClose}){
+  closeSheet();
+  const el=document.createElement('div');el.className='scrim';
+  el.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${title?`<div class="sheet-head"><div><h2>${esc(title)}</h2>${sub?`<p>${esc(sub)}</p>`:''}</div><button class="icon-btn sm" data-close aria-label="Закрыть">${ico('close')}</button></div>`:''}${html}</div>`;
+  el.addEventListener('click',e=>{if(e.target===el||e.target.closest('[data-close]'))closeSheet()});
+  document.body.appendChild(el);document.body.classList.add('lock');
+  requestAnimationFrame(()=>el.classList.add('in'));
+  sheetEl={el,onClose};return el;
+}
+function closeSheet(){
+  if(!sheetEl)return;const {el,onClose}=sheetEl;sheetEl=null;
+  el.classList.remove('in');setTimeout(()=>el.remove(),230);document.body.classList.remove('lock');onClose?.();
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+function menu({title,sub,items}){
+  return new Promise(res=>{
+    const el=openSheet({title,sub,onClose:()=>res(null),html:items.map((it,i)=>`<button class="menu-item${it.danger?' danger':''}" data-i="${i}"><span class="mi">${ico(it.icon||'chev')}</span>${esc(it.label)}</button>`).join('')});
+    el.addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;res(items[b.dataset.i].key);closeSheet()});
+  });
+}
+function confirmDlg({title,text,ok='Удалить',danger=true}){
+  return new Promise(res=>{
+    let v=false;
+    const el=openSheet({title,onClose:()=>res(v),html:`${text?`<p class="sheet-text">${esc(text)}</p>`:''}<div class="btn-row"><button class="btn" data-no>Отмена</button><button class="btn ${danger?'danger':'primary'}" data-yes>${esc(ok)}</button></div>`});
+    $('[data-yes]',el).onclick=()=>{v=true;closeSheet()};$('[data-no]',el).onclick=()=>closeSheet();
+  });
+}
+
+/* ═════════ Формы ═════════ */
+function fieldHTML(f){
+  if(f.type==='note')return `<div class="note">${esc(f.text)}</div>`;
+  const val=f.value??'';
+  const grp=f.type==='seg'||f.type==='chips'||f.type==='choice';
+  const lab=f.label?`<label${grp?'':` for="f_${f.name}"`}>${esc(f.label)}</label>`:'';
+  let ctl;
+  if(grp){
+    const cls=f.type==='seg'?'seg':f.type==='chips'?'chips wrap':'choices';
+    ctl=`<div class="${cls}" data-seg="${f.name}">${f.options.map(o=>`<button type="button" class="${String(o.v)===String(val)?'on':''}" data-v="${esc(o.v)}">${o.icon?`<span>${o.icon}</span>`:''}<span>${esc(o.l)}${o.d?`<small>${esc(o.d)}</small>`:''}</span></button>`).join('')}</div><input type="hidden" name="${f.name}" value="${esc(val)}">`;
+  }else if(f.type==='select'){
+    ctl=`<select class="input" id="f_${f.name}" name="${f.name}">${f.options.map(o=>`<option value="${esc(o.v)}" ${String(o.v)===String(val)?'selected':''}>${esc(o.l)}</option>`).join('')}</select>`;
+  }else if(f.type==='textarea'){
+    ctl=`<textarea class="input" id="f_${f.name}" name="${f.name}" rows="${f.rows||3}" placeholder="${esc(f.placeholder||'')}">${esc(val)}</textarea>`;
+  }else if(f.type==='file'){
+    ctl=`<input class="input" id="f_${f.name}" name="${f.name}" type="file" accept="${esc(f.accept||'')}">`;
+  }else{
+    ctl=`<input class="input${f.big?' big':''}" id="f_${f.name}" name="${f.name}" type="${f.type||'text'}" value="${esc(val)}" ${f.inputmode?`inputmode="${f.inputmode}"`:''} placeholder="${esc(f.placeholder||'')}" autocomplete="off">`;
+  }
+  return `<div class="field" data-f="${f.name}">${lab}${ctl}${f.hint?`<div class="hint">${esc(f.hint)}</div>`:''}</div>`;
+}
+function collect(root){
+  const v={};
+  $$('[name]',root).forEach(el=>{v[el.name]=el.type==='file'?(el.files[0]||null):String(el.value).trim()});
+  return v;
+}
+function bindForm(root,fields){
+  const upd=()=>{const v=collect(root);fields.forEach(f=>{if(f.showIf)$(`[data-f="${f.name}"]`,root)?.classList.toggle('hide',!f.showIf(v))})};
+  root.addEventListener('click',e=>{
+    const b=e.target.closest('[data-seg] button');if(!b)return;
+    const g=b.closest('[data-seg]');$$('button',g).forEach(x=>x.classList.toggle('on',x===b));
+    $(`input[name="${g.dataset.seg}"]`,root).value=b.dataset.v;upd();
+  });
+  root.addEventListener('input',upd);upd();
+}
+function form({title,sub,fields,submit='Сохранить',danger=false,onSubmit}){
+  return new Promise(resolve=>{
+    let ok=false;
+    const el=openSheet({title,sub,onClose:()=>resolve(ok),html:`<form id="sheetForm" novalidate>${fields.map(fieldHTML).join('')}<div class="form-err hide" role="alert"></div><button class="btn ${danger?'danger':'primary'} block" type="submit">${esc(submit)}</button></form>`});
+    const f=$('#sheetForm',el);bindForm(f,fields);
+    const af=fields.find(x=>x.autofocus);if(af)setTimeout(()=>$(`[name="${af.name}"]`,f)?.focus(),300);
+    f.addEventListener('submit',async ev=>{
+      ev.preventDefault();const btn=$('button[type=submit]',f),er=$('.form-err',f);
+      er.classList.add('hide');btn.disabled=true;
+      try{const msg=await onSubmit(collect(f));ok=true;closeSheet();if(msg)toast(msg);hap()}
+      catch(err){er.textContent=err.message;er.classList.remove('hide');btn.disabled=false}
+    });
+  });
+}
+const methodField=(value='cash')=>({type:'seg',name:'method',label:'Способ оплаты',value,options:[{v:'cash',l:'Наличные'},{v:'cashless',l:'Безнал'}]});
+
+/* ═════════ Каркас: верхняя панель, FAB, навигация ═════════ */
+function chrome(o){
+  $('#tbTitle').textContent=o.title;
+  const sb=$('#tbSub');sb.textContent=o.sub||'';sb.classList.toggle('hide',!o.sub);
+  $('#backBtn').classList.toggle('hide',!o.back);
+  try{o.back?tg?.BackButton?.show():tg?.BackButton?.hide()}catch{}
+  const fab=$('#fab');
+  if(o.fab){fab.innerHTML=ico('plus')+esc(o.fab.label);fab.dataset.a=o.fab.act;fab.classList.remove('hide')}else fab.classList.add('hide');
+  $('#bar').innerHTML=o.bar||'';
+  $$('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.tab));
+}
+const SKEL='<div class="sk h"></div><div class="sk"></div><div class="sk"></div>';
+let rid=0;
+async function render({skeleton=false,reset=false}={}){
+  const id=++rid,y=window.scrollY;
+  if(skeleton)$('#view').innerHTML=SKEL;
+  try{
+    const o=await screens[S.tab]();
+    if(id!==rid)return;
+    $('#view').innerHTML=o.html;chrome(o);o.after?.();
+    window.scrollTo(0,skeleton||reset?0:y);
+  }catch(e){
+    if(id!==rid)return;
+    $('#view').innerHTML=`<div class="empty"><div class="ei">⚠️</div><b>Не удалось загрузить</b>${esc(e.message)}<br><button class="btn" data-a="retry">Повторить</button></div>`;
+    chrome({title:TABS.find(t=>t[0]===S.tab)[1]});
+  }
+}
+const segHTML=(act,opts,val,cls='')=>`<div class="seg ${cls}">${opts.map(o=>`<button class="${o.v===val?'on':''}" data-a="${act}" data-v="${esc(o.v)}">${o.l}</button>`).join('')}</div>`;
+const chipsHTML=(act,opts,val)=>`<div class="chips">${opts.map(o=>`<button class="${o.v===val?'on':''}" data-a="${act}" data-v="${esc(o.v)}">${o.l}</button>`).join('')}</div>`;
+const sectionHead=(t,right='')=>`<div class="sec"><h2>${t}</h2>${right}</div>`;
+const emptyHTML=(icon,title,text,btn='')=>`<div class="empty"><div class="ei">${icon}</div><b>${title}</b>${text}${btn}</div>`;
+const heroHTML=(label,inc,exp,bal)=>`<section class="hero"><div class="lbl">${label}</div><div class="big ${bal<0?'neg':''}">${signed(bal)}</div><div class="duo"><div><span class="lbl">Доходы</span><b class="pos">${money(inc)}</b></div><div><span class="lbl">Расходы</span><b>${money(exp)}</b></div></div></section>`;
+const monthNav=()=>`<div class="monthnav"><button class="icon-btn sm" data-a="month" data-d="-1" aria-label="Предыдущий месяц">${ico('back')}</button><div class="mlabel">${monthLabel(S.month)}</div><button class="icon-btn sm" data-a="month" data-d="1" ${S.month>=curMonth()?'disabled':''} aria-label="Следующий месяц">${ico('chev')}</button></div>`;
+
+/* ═════════ Экраны ═════════ */
+const screens={home,finance,printer,shopping,settings};
+
+async function home(){
+  const x=await api('overview');
+  const d=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  return {title:S.me?.name?`Привет, ${S.me.name}`:'Главная',sub:cap(d),html:`
+    ${heroHTML('Баланс за месяц',x.income,x.expense,x.income-x.expense)}
+    <div class="qa">
+      <button data-a="qa-tx" data-kind="expense"><span class="qi">${ico('down')}</span>Расход</button>
+      <button data-a="qa-tx" data-kind="income"><span class="qi">${ico('up')}</span>Доход</button>
+      <button data-a="qa-work"><span class="qi">${ico('printer')}</span>Работа</button>
+      <button data-a="qa-item"><span class="qi">${ico('cart')}</span>Товар</button>
+    </div>
+    ${sectionHead('Принтер',`<button class="link" data-a="go" data-tab="printer">Открыть ›</button>`)}
+    <div class="tiles">
+      <button class="tile" data-a="go" data-tab="printer" data-sub="clients"><span class="lbl">Клиенты</span><b>${x.clients}</b></button>
+      <button class="tile" data-a="go" data-tab="printer" data-sub="clients"><span class="lbl">Долг клиентов</span><b class="${x.debt>0?'neg':''}">${money(x.debt)}</b></button>
+      <button class="tile" data-a="go" data-tab="printer" data-sub="works" data-filter="unpaid"><span class="lbl">Неоплаченные работы</span><b>${x.unpaid_works}</b></button>
+      <button class="tile" data-a="go" data-tab="printer" data-sub="works" data-filter="unpaid"><span class="lbl">К оплате</span><b>${money(x.unpaid)}</b></button>
+    </div>`};
+}
+
+/* ── Финансы ── */
+async function finance(){
+  const seg=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'}],S.sub.finance);
+  return S.sub.finance==='ops'?financeOps(seg):financeStats(seg);
+}
+async function financeOps(seg){
+  const [list,s]=await Promise.all([api(`transactions?month=${S.month}${S.txKind?'&kind='+S.txKind:''}`),api('finance/stats?month='+S.month)]);
+  C.tx={};list.forEach(t=>C.tx[t.id]=t);
+  const groups={};list.forEach(t=>(groups[dayKey(t.created_at)]??=[]).push(t));
+  const row=t=>{
+    const inc=t.kind==='income',name=t.custom_title||cats[t.category]||t.category;
+    const sub=[t.custom_title?cats[t.category]:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · ');
+    return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${catIcon[t.category]||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${inc?'+':'−'}${money(t.amount)}</span></button>`;
+  };
+  const body=Object.keys(groups).sort().reverse().map(k=>`<div class="day"><span>${esc(dayLabel(k))}</span></div><div class="card list">${groups[k].map(row).join('')}</div>`).join('');
+  return {title:'Финансы',sub:'Доходы и расходы',fab:{label:'Операция',act:'add-tx'},html:`${seg}${monthNav()}${heroHTML('Баланс за месяц',s.income,s.expense,s.balance)}
+    ${chipsHTML('tx-kind',[{v:'',l:'Все'},{v:'income',l:'Доходы'},{v:'expense',l:'Расходы'}],S.txKind)}
+    ${body||emptyHTML('🧾','Операций нет','В этом периоде пока ничего не записано.')}`};
+}
+async function financeStats(seg){
+  const month=S.statsMode==='month';
+  const ex=[...S.excl].join(',');
+  let s=null,q=null;
+  if(month)q=`month=${S.month}`;else if(S.range.start&&S.range.end)q=`start=${S.range.start}&end=${S.range.end}`;
+  if(q)s=await api(`finance/stats?${q}&excluded=${encodeURIComponent(ex)}`);
+  const block=(kind,label)=>{
+    const rows=s.rows.filter(r=>r.kind===kind);if(!rows.length)return '';
+    const tot=kind==='income'?s.income:s.expense;
+    return sectionHead(label,`<span class="muted">${money(tot)}</span>`)+`<div class="card list">${rows.map(r=>{
+      const pc=tot?Math.round(r.amount/tot*100):0;
+      return `<div class="stat"><div class="stat-top"><span class="nm">${catIcon[r.category]||''} ${esc(r.title||cats[r.category]||r.category)}</span><b class="amt">${money(r.amount)}</b></div><div class="bar ${kind==='expense'?'bad':''}"><i style="width:${Math.max(2,pc)}%"></i></div><div class="meta">${r.title?esc(cats[r.category]||r.category)+' · ':''}${r.n} опер. · ${pc}%</div></div>`}).join('')}</div>`;
+  };
+  const rangeHTML=month?monthNav():`<div class="btn-row" style="margin-bottom:14px"><div class="field" style="margin:0"><label>С</label><input class="input" type="date" data-change="range" data-k="start" value="${esc(S.range.start)}"></div><div class="field" style="margin:0"><label>По</label><input class="input" type="date" data-change="range" data-k="end" value="${esc(S.range.end)}"></div></div>`;
+  const catChips=`<div class="chip-label">Учитывать категории</div><div class="chips">${Object.entries(cats).map(([k,v])=>`<button class="${S.excl.has(k)?'':'on'}" data-a="excl" data-v="${k}">${catIcon[k]} ${v}</button>`).join('')}</div>`;
+  return {title:'Финансы',sub:'Статистика',html:`${seg}${chipsHTML('stats-mode',[{v:'month',l:'По месяцам'},{v:'range',l:'За период'}],S.statsMode)}${rangeHTML}${catChips}
+    ${s?heroHTML(month?monthLabel(S.month):'Выбранный период',s.income,s.expense,s.balance)+(block('expense','Расходы')+block('income','Доходы')||emptyHTML('📊','Нет данных','За выбранный период операций нет.')):emptyHTML('📅','Выберите даты','Укажите начало и конец периода.')}`};
+}
+
+/* ── Принтер ── */
+async function printer(){
+  const sub=S.sub.printer;
+  const seg=segHTML('p-sub',[{v:'works',l:'Работы'},{v:'clients',l:'Клиенты'},{v:'expenses',l:'Расходы'}],sub);
+  if(sub==='works'){
+    const w=await api('works?status='+S.workFilter);C.work={};w.forEach(x=>C.work[x.id]=x);
+    const card=x=>`<div class="card"><div class="work-top"><div><div class="nm">${esc(x.title)}</div><div class="meta">${esc(x.person)} · ${x.pages} стр. · ${esc(shortDate(x.created_at))}</div></div><div class="price">${money(x.price)}</div></div>
+      <div class="work-actions">
+        <button class="st ${x.is_printed?'ok':''}" data-a="w-print" data-id="${x.id}" data-v="${x.is_printed?'':'1'}">${ico(x.is_printed?'check':'printer')}${x.is_printed?'Распечатана':'Распечатать'}</button>
+        <button class="st ${x.is_paid?'ok':''}" data-a="${x.is_paid?'w-unpay':'w-pay'}" data-id="${x.id}">${ico(x.is_paid?'check':'cash')}${x.is_paid?'Оплачена':'Оплатить'}</button>
+        <button class="icon-btn" data-a="w-menu" data-id="${x.id}" aria-label="Ещё">${ico('dots')}</button>
+      </div></div>`;
+    return {title:'Принтер',sub:'Работы, клиенты и расходы',fab:{label:'Работа',act:'add-work'},html:`${seg}
+      ${chipsHTML('w-filter',[{v:'all',l:'Все'},{v:'unprinted',l:'Не распечатаны'},{v:'unpaid',l:'Не оплачены'}],S.workFilter)}
+      ${w.map(card).join('')||emptyHTML('🖨️','Работ нет','Загрузите PDF — страницы и цена посчитаются сами.')}
+      <button class="link" data-a="p-settings">⚙ Цена за страницу и режим ›</button>`};
+  }
+  if(sub==='clients'){
+    const p=await api('people');C.person={};p.forEach(x=>C.person[x.id]=x);
+    return {title:'Принтер',sub:'Клиенты',fab:{label:'Клиент',act:'add-client'},html:`${seg}${p.length?`<div class="card list">${p.map(x=>`<button class="item" data-a="c-menu" data-id="${x.id}"><span class="av">${esc((x.name||'?').trim().charAt(0).toUpperCase())}</span><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">Получено ${money(x.received)}</span></span><span class="amt ${x.debt>0?'neg':'muted'}">${x.debt>0?money(x.debt):'без долга'}</span></button>`).join('')}</div>`:emptyHTML('👤','Клиентов нет','Добавьте первого клиента, чтобы загружать работы.')}`};
+  }
+  const e=await api('printer/expenses');C.pexp={};e.forEach(x=>C.pexp[x.id]=x);
+  const total=e.reduce((a,x)=>a+Number(x.amount||0),0);
+  return {title:'Принтер',sub:'Расходы на принтер',fab:{label:'Расход',act:'add-pexp'},html:`${seg}${e.length?`<div class="card"><div class="lbl">Всего расходов</div><div class="price" style="font-size:26px;margin-top:4px">${money(total)}</div></div><div class="card list">${e.map(x=>`<button class="item" data-a="pexp-menu" data-id="${x.id}"><span class="av">🖨️</span><span class="grow"><span class="nm">${esc(x.description||'Без описания')}</span><span class="meta">${esc(shortDate(x.created_at))} · ${methods[x.method]||''}</span></span><span class="amt">${money(x.amount)}</span></button>`).join('')}</div>`:emptyHTML('🧾','Расходов нет','Картриджи, бумага, ремонт — всё записывайте здесь.')}`};
+}
+
+/* ── Покупки ── */
+async function shopping(){
+  if(S.view?.type==='receipt')return receiptView(S.view.day);
+  const sub=S.sub.shopping;
+  const chips=segHTML('s-sub',[{v:'list',l:'Список'},{v:'catalog',l:'База'},{v:'history',l:'Цены'},{v:'receipts',l:'Чеки'},{v:'cards',l:'Карты'}],sub,'s5');
+  const head={title:'Покупки',sub:'Список, цены, карты и чеки'};
+  if(sub==='list'){
+    const a=await api('shopping');C.item={};a.forEach(i=>C.item[i.id]=i);
+    const todo=a.filter(i=>!i.bought_at),done=a.filter(i=>i.bought_at);
+    const priceTxt=i=>i.min_price==null?'цены нет':money(i.min_price)+(i.max_price!==i.min_price?' — '+money(i.max_price):'');
+    const row=i=>`<div class="item ${i.bought_at?'done':''}"><button class="chk ${i.bought_at?'on':''}" data-a="s-toggle" data-id="${i.id}" data-v="${i.bought_at?'':'1'}" aria-label="Отметить">${ico('check')}</button><button class="tap grow" data-a="s-menu" data-id="${i.id}"><span class="nm">${esc(i.name)}</span><span class="meta">${i.quantity?esc(i.quantity)+' · ':''}${i.note?esc(i.note)+' · ':''}${priceTxt(i)}</span></button>${i.bought_at?`<button class="mini" data-a="s-price" data-id="${i.id}">Цена</button>`:''}</div>`;
+    return {...head,bar:done.length?`<div class="actionbar"><button class="btn primary block" data-a="s-finish">${ico('check')}Завершить покупку · ${done.length}</button></div>`:'',html:`${chips}
+      <div class="addbar"><textarea class="input" id="sname" rows="1" data-grow placeholder="Что купить?"></textarea><button class="btn primary" data-a="s-add" aria-label="Добавить">${ico('plus')}</button></div>
+      ${todo.length?sectionHead('К покупке',`<span class="muted">${todo.length}</span>`)+`<div class="card list">${todo.map(row).join('')}</div>`:''}
+      ${done.length?sectionHead('В корзине',`<span class="muted">${done.length}</span>`)+`<div class="card list">${done.map(row).join('')}</div>`:''}
+      ${!a.length?emptyHTML('🛒','Список пуст','Добавьте товары выше или выберите из базы.'):''}`,
+      after:()=>{$('#sname')?.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(hover:hover)').matches){e.preventDefault();A['s-add']()}})}};
+  }
+  if(sub==='catalog'){
+    const a=await api('shopping/catalog');
+    return {...head,html:`${chips}<input class="input" style="margin-bottom:14px" placeholder="Поиск по базе" data-input="filter" data-target="#catList">
+      ${a.length?`<div class="card list" id="catList">${a.map(x=>`<div class="item" data-n="${esc(x.name.toLowerCase())}"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.min_price==null?'нет цен':money(x.min_price)}</span></span><button class="mini" data-a="s-known" data-name="${esc(x.name)}">+ В список</button></div>`).join('')}</div>`:emptyHTML('📚','Всё уже в списке','Товары, которые вы покупали ранее, появятся здесь.')}`};
+  }
+  if(sub==='history'){
+    const a=await api('shopping/history');
+    return {...head,html:`${chips}<input class="input" style="margin-bottom:14px" placeholder="Поиск по товарам" data-input="filter" data-target="#hisList">
+      ${a.length?`<div class="card list" id="hisList">${a.map(x=>`<details class="stat" data-n="${esc(x.name.toLowerCase())}"><summary class="stat-top"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.count} цен</span></span><b class="amt">${x.min_price==null?'—':money(x.min_price)+(x.min_price!==x.max_price?' — '+money(x.max_price):'')}</b></summary><div class="meta" style="margin-top:8px;line-height:1.7">${x.history.map(p=>`${esc(dayKey(p.created_at))}: <b style="color:var(--text)">${money(p.price)}</b>`).join('<br>')||'Истории нет'}</div></details>`).join('')}</div>`:emptyHTML('📈','Истории нет','Цены появятся после первых покупок.')}`};
+  }
+  if(sub==='receipts'){
+    const a=await api('receipts');
+    return {...head,html:`${chips}${a.length?`<div class="card list">${a.map(d=>`<button class="item" data-a="receipt-open" data-day="${esc(d)}"><span class="av">🧾</span><span class="grow"><span class="nm">${esc(dayLabel(d))}</span><span class="meta">${esc(d)}</span></span>${ico('chev')}</button>`).join('')}</div>`:emptyHTML('🧾','Чеков пока нет','Завершите покупку — чек сохранится автоматически.')}`};
+  }
+  const a=await api('shopping/cards');C.card={};a.forEach(x=>C.card[x.id]=x);
+  return {...head,html:`${chips}<button class="item add-tile" data-a="card-add">${ico('plus')} Добавить карту</button>
+    ${a.length?`<div class="card list">${a.map(x=>`<button class="item" data-a="card-open" data-id="${x.id}"><span class="av">💳</span><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">Нажмите, чтобы показать</span></span>${ico('chev')}</button>`).join('')}</div>`:emptyHTML('💳','Карт нет','Сохраняйте карты магазинов, чтобы они были под рукой.')}`};
+}
+async function receiptView(day){
+  const r=await api('receipts/'+day);C.rcpt={};r.items.forEach(i=>C.rcpt[i.id]=i);
+  return {title:'Чек',sub:dayLabel(day),back:true,html:`<section class="hero"><div class="lbl">Итого</div><div class="big">${money(Number(r.total)*100)}</div><div class="meta">Позиций: ${r.items.length}</div></section>
+    ${r.items.length?`<div class="card list">${r.items.map(i=>`<button class="item" data-a="r-menu" data-id="${i.id}" data-day="${esc(day)}"><span class="grow"><span class="nm">${esc(i.name)}</span><span class="meta">× ${esc(i.quantity)}</span></span><span class="amt ${i.price==null?'muted':''}">${i.price==null?'без цены':money(Number(i.price)*100)}</span></button>`).join('')}</div>`:emptyHTML('🧾','Чек пуст','Все строки удалены.')}`};
+}
+
+/* ── Настройки ── */
+const printerSettingsFields=s=>[
+  {type:'text',name:'price_per_page',label:'Цена за страницу, ₽',value:s.price_per_page,inputmode:'decimal'},
+  {type:'choice',name:'mode',label:'Режим цены новых работ',value:s.mode,options:Object.entries(modes).map(([v,[l,d]])=>({v,l,d}))}
+];
+const savePrinterSettings=v=>send('printer/settings','PATCH',{price_per_page:v.price_per_page,mode:v.mode});
+async function settings(){
+  const s=await api('printer/settings');
+  const th=document.documentElement.dataset.theme;
+  const fields=printerSettingsFields(s);
+  return {title:'Настройки',sub:'Оформление и параметры разделов',html:`
+    ${sectionHead('Оформление')}
+    <div class="seg"><button class="${th==='dark'?'on':''}" data-a="set-theme" data-v="dark">${ico('moon')} Тёмная</button><button class="${th==='light'?'on':''}" data-a="set-theme" data-v="light">${ico('sun')} Светлая</button></div>
+    ${sectionHead('Принтер')}
+    <form class="card" id="setForm" novalidate>${fields.map(fieldHTML).join('')}<div class="form-err hide" role="alert"></div><button class="btn primary block" type="submit">Сохранить</button></form>
+    ${sectionHead('Данные')}
+    <div class="card"><div class="nm">Резервная копия</div><div class="meta" style="margin:2px 0 12px">Скачать копию текущей базы данных.</div><button class="btn block" data-a="backup">${ico('down')} Скачать копию</button></div>`,
+    after:()=>{const f=$('#setForm');bindForm(f,fields);f.addEventListener('submit',async e=>{e.preventDefault();try{await savePrinterSettings(collect(f));toast('Настройки сохранены');hap()}catch(err){toast(err.message,'err')}})}};
+}
+
+/* ═════════ Действия ═════════ */
+const A={};
+A.retry=()=>render({skeleton:true});
+A.back=()=>{if(sheetEl)return closeSheet();S.view=null;render({skeleton:true})};
+A.theme=()=>applyTheme(document.documentElement.dataset.theme==='dark'?'light':'dark');
+A['set-theme']=d=>applyTheme(d.v);
+A.tab=d=>{if(S.tab===d.v&&!S.view){window.scrollTo({top:0,behavior:'smooth'});return}S.tab=d.v;S.view=null;render({skeleton:true})};
+A.go=d=>{S.tab=d.tab;S.view=null;if(d.sub)S.sub[d.tab]=d.sub;if(d.filter)S.workFilter=d.filter;render({skeleton:true})};
+
+/* финансы */
+A['fin-sub']=d=>{S.sub.finance=d.v;render({skeleton:true})};
+A.month=d=>{S.month=shiftMonth(S.month,+d.d);render()};
+A['tx-kind']=d=>{S.txKind=d.v;render()};
+A['stats-mode']=d=>{S.statsMode=d.v;render()};
+A.excl=d=>{S.excl.has(d.v)?S.excl.delete(d.v):S.excl.add(d.v);render()};
+function txForm(t,kind='expense'){
+  const edit=!!t;
+  const fields=[
+    {type:'seg',name:'kind',label:'Тип',value:t?.kind||kind,options:[{v:'expense',l:'Расход'},{v:'income',l:'Доход'}]},
+    {type:'text',name:'amount',label:'Сумма, ₽',value:t?String(t.amount/100):'',inputmode:'decimal',placeholder:'0,00',big:true,autofocus:!edit},
+    {type:'chips',name:'category',label:'Категория',value:t?.category||'store',options:Object.entries(cats).map(([v,l])=>({v,l,icon:catIcon[v]}))},
+    {type:'text',name:'title',label:'Название',value:t?.custom_title||'',placeholder:'Например: подарок',showIf:v=>v.category==='other'},
+    methodField(t?.method||'cash')
+  ];
+  if(edit)fields.push({type:'date',name:'date',label:'Дата',value:dayKey(t.created_at)});
+  return form({title:edit?'Изменить операцию':'Новая операция',fields,submit:edit?'Сохранить':'Добавить',onSubmit:async v=>{
+    const title=v.category==='other'?v.title:'';
+    if(edit){await send('transactions/'+t.id,'PATCH',{amount:v.amount,title,category:v.category,method:v.method,date:v.date});return 'Операция обновлена'}
+    await send('transactions','POST',{kind:v.kind,method:v.method,category:v.category,title,amount:v.amount});
+    return v.kind==='income'?'Доход добавлен':'Расход добавлен';
+  }});
+}
+A['add-tx']=async()=>{if(await txForm(null,S.txKind||'expense'))render()};
+A['qa-tx']=async d=>{if(await txForm(null,d.kind))render()};
+A['tx-menu']=async d=>{
+  const t=C.tx[d.id];if(!t)return;
+  const k=await menu({title:money(t.amount),sub:(t.custom_title||cats[t.category]||'')+' · '+dayLabel(dayKey(t.created_at)),items:[{key:'edit',label:'Изменить',icon:'edit'},{key:'del',label:'Удалить',icon:'trash',danger:true}]});
+  if(k==='edit'){if(await txForm(t))render()}
+  if(k==='del'&&await confirmDlg({title:'Удалить операцию?',text:`${t.kind==='income'?'Доход':'Расход'} на ${money(t.amount)} будет удалён.`})){await send('transactions/'+t.id,'DELETE');toast('Операция удалена');render()}
+};
+
+/* принтер */
+A['p-sub']=d=>{S.sub.printer=d.v;render({skeleton:true})};
+A['w-filter']=d=>{S.workFilter=d.v;render()};
+A['add-client']=async()=>{
+  if(await form({title:'Новый клиент',fields:[{type:'text',name:'name',label:'Имя',placeholder:'Например: Анна',autofocus:true}],submit:'Добавить',onSubmit:async v=>{if(!v.name)throw Error('Введите имя клиента');await send('people','POST',{name:v.name});return 'Клиент добавлен'}}))render();
+};
+A['c-menu']=async d=>{
+  const p=C.person[d.id];if(!p)return;
+  const k=await menu({title:p.name,sub:p.debt>0?'Долг '+money(p.debt):'Долга нет',items:[
+    {key:'debt',label:'Принять оплату / аванс',icon:'cash'},
+    {key:'all',label:'Оплатить все работы',icon:'check'},
+    {key:'rename',label:'Переименовать',icon:'edit'},
+    {key:'clean',label:'Удалить завершённые работы',icon:'eraser',danger:true},
+    {key:'del',label:'Удалить клиента',icon:'trash',danger:true}]});
+  if(k==='debt'){if(await form({title:'Принять оплату',sub:p.name,fields:[{type:'text',name:'amount',label:'Сумма, ₽',inputmode:'decimal',placeholder:p.debt>0?money(p.debt):'0,00',hint:'Оставьте пустым — закрыть весь долг. Больше долга — будет аванс.',autofocus:true},methodField()],submit:'Принять',onSubmit:async v=>{await send(`people/${p.id}/pay-debt`,'POST',{amount:v.amount||null,method:v.method});return 'Оплата принята'}}))render()}
+  if(k==='all'){if(await form({title:'Оплатить все работы',sub:p.name,fields:[methodField()],submit:'Оплатить',onSubmit:async v=>{const r=await send(`people/${p.id}/pay-all`,'POST',{method:v.method});return `Оплачено работ: ${r.count}; принято ${r.received} ₽`}}))render()}
+  if(k==='rename'){if(await form({title:'Переименовать',fields:[{type:'text',name:'name',label:'Имя клиента',value:p.name,autofocus:true}],onSubmit:async v=>{if(!v.name)throw Error('Введите имя');await send('people/'+p.id,'PATCH',{name:v.name});return 'Сохранено'}}))render()}
+  if(k==='clean'&&await confirmDlg({title:'Удалить завершённые работы?',text:'Работы клиента будут удалены. Допускается, только когда все работы оплачены и распечатаны.'})){await send(`people/${p.id}/delete-finished-works`,'POST');toast('Работы удалены');render()}
+  if(k==='del'&&await confirmDlg({title:'Удалить клиента?',text:'Удаление невозможно, если у клиента есть работы.'})){await send('people/'+p.id,'DELETE');toast('Клиент удалён');render()}
+};
+async function addWork(){
+  const [people,s]=await Promise.all([api('people'),api('printer/settings')]);
+  if(!people.length){toast('Сначала добавьте клиента','err');S.tab='printer';S.sub.printer='clients';await render({skeleton:true});return A['add-client']()}
+  const auto=s.mode==='auto';
+  const fields=[
+    {type:'select',name:'person',label:'Клиент',options:people.map(p=>({v:p.id,l:p.name})),value:S.lastPerson},
+    {type:'file',name:'pdf',label:'PDF-файл',accept:'application/pdf'},
+    {type:'text',name:'title',label:'Название',placeholder:'Необязательно — возьмём имя файла'},
+    auto?{type:'note',text:`Цена рассчитается автоматически: страницы × ${s.price_per_page} ₽`}
+        :{type:'text',name:'price',label:s.mode==='sheet'?'Цена за лист, ₽':'Цена работы, ₽',inputmode:'decimal',placeholder:'0,00'}
+  ];
+  if(await form({title:'Новая работа',fields,submit:'Добавить работу',onSubmit:async v=>{
+    if(!v.pdf)throw Error('Выберите PDF-файл');
+    S.lastPerson=v.person;
+    const fd=new FormData();fd.set('person_id',v.person);fd.set('title',v.title||v.pdf.name);fd.set('price',v.price||'');fd.set('pdf',v.pdf);
+    const r=await api('works',{method:'POST',body:fd});return `Работа добавлена · ${r.pages} стр.`;
+  }}))render();
+}
+A['add-work']=addWork;A['qa-work']=addWork;
+A['w-print']=async d=>{await send(`works/${d.id}/printed`,'POST',{printed:!!d.v});hap();render()};
+A['w-pay']=async d=>{
+  const w=C.work[d.id];
+  if(await form({title:'Оплата работы',sub:`${w.title} · ${money(w.price)}`,fields:[{type:'text',name:'amount',label:'Принято от клиента, ₽',inputmode:'decimal',placeholder:money(w.price),hint:'Оставьте пустым — зачесть цену с учётом предоплаты.',autofocus:true},methodField()],submit:'Оплатить',onSubmit:async v=>{await send(`works/${w.id}/paid`,'POST',{amount:v.amount||null,method:v.amount?v.method:null});return 'Работа оплачена'}}))render();
+};
+A['w-unpay']=async d=>{if(await confirmDlg({title:'Отменить оплату?',ok:'Отменить оплату'})){await send(`works/${d.id}/paid`,'DELETE');toast('Оплата отменена');render()}};
+A['w-menu']=async d=>{
+  const w=C.work[d.id];
+  const k=await menu({title:w.title,sub:w.person,items:[{key:'pdf',label:'Скачать PDF',icon:'file'},{key:'del',label:'Удалить работу',icon:'trash',danger:true}]});
+  if(k==='pdf'){saveBlob(await blobOf(`works/${w.id}/pdf`),'work.pdf')}
+  if(k==='del'&&await confirmDlg({title:'Удалить работу?',text:'Долг клиента не изменится.'})){await send('works/'+w.id,'DELETE');toast('Работа удалена');render()}
+};
+A['p-settings']=async()=>{
+  const s=await api('printer/settings');
+  await form({title:'Цена и режим',fields:printerSettingsFields(s),onSubmit:async v=>{await savePrinterSettings(v);return 'Настройки сохранены'}});
+};
+A['add-pexp']=async()=>{
+  if(await form({title:'Расход на принтер',fields:[{type:'text',name:'description',label:'Описание',placeholder:'Например: картридж'},{type:'text',name:'amount',label:'Сумма, ₽',inputmode:'decimal',placeholder:'0,00'},methodField()],submit:'Добавить',onSubmit:async v=>{await send('printer/expenses','POST',{description:v.description,amount:v.amount,method:v.method});return 'Расход добавлен'}}))render();
+};
+A['pexp-menu']=async d=>{
+  const x=C.pexp[d.id];
+  const k=await menu({title:x.description||'Расход',sub:money(x.amount),items:[{key:'edit',label:'Изменить',icon:'edit'},{key:'del',label:'Удалить',icon:'trash',danger:true}]});
+  if(k==='edit'){if(await form({title:'Изменить расход',fields:[{type:'text',name:'description',label:'Описание',value:x.description},{type:'text',name:'amount',label:'Сумма, ₽',inputmode:'decimal',value:String(x.amount/100)}],onSubmit:async v=>{await send('printer/expenses/'+x.id,'PATCH',{description:v.description,amount:v.amount});return 'Сохранено'}}))render()}
+  if(k==='del'&&await confirmDlg({title:'Удалить расход?'})){await send('printer/expenses/'+x.id,'DELETE');toast('Расход удалён');render()}
+};
+
+/* покупки */
+A['s-sub']=d=>{S.sub.shopping=d.v;S.view=null;render({skeleton:true})};
+A['s-add']=async()=>{
+  const t=$('#sname');const text=t?.value.trim();if(!text)return t?.focus();
+  const r=await send('shopping','POST',{text});
+  if(r.too_long?.length)toast('Слишком длинные названия пропущены: '+r.too_long.join(', '),'err');else toast('Добавлено');
+  hap();render();
+};
+A['qa-item']=async()=>{
+  if(await form({title:'Добавить товар',fields:[{type:'textarea',name:'text',label:'Товары',placeholder:'Один товар на строку или через ; и запятую. Например: Молоко — 2 шт',rows:3,autofocus:true}],submit:'Добавить',onSubmit:async v=>{if(!v.text)throw Error('Введите название');const r=await send('shopping','POST',{text:v.text});return r.too_long?.length?'Часть названий слишком длинная и пропущена':'Добавлено в список'}}))render();
+};
+A['s-toggle']=async d=>{await send('shopping/'+d.id,'PATCH',{bought:!!d.v});hap();render()};
+A['s-known']=async(d,el)=>{await send('shopping','POST',{name:d.name,quantity:'1'});toast('Добавлено: '+d.name);el.closest('.item').remove()};
+A['s-price']=async d=>{
+  const i=C.item[d.id];
+  if(await form({title:'Цена покупки',sub:i.name,fields:[{type:'text',name:'price',label:'Цена всего, ₽',inputmode:'decimal',placeholder:'0,00',autofocus:true}],onSubmit:async v=>{await send(`shopping/${i.id}/price`,'POST',{price:v.price});return 'Цена сохранена'}}))render();
+};
+A['s-menu']=async d=>{
+  const i=C.item[d.id];
+  const items=[{key:'edit',label:'Количество и примечание',icon:'edit'}];
+  if(i.bought_at)items.push({key:'price',label:'Указать цену',icon:'cash'});
+  items.push({key:'del',label:'Удалить',icon:'trash',danger:true});
+  const k=await menu({title:i.name,items});
+  if(k==='edit'){if(await form({title:'Изменить товар',sub:i.name,fields:[{type:'text',name:'quantity',label:'Количество',value:i.quantity},{type:'text',name:'note',label:'Примечание',value:i.note||''}],onSubmit:async v=>{await send('shopping/'+i.id,'PATCH',{quantity:v.quantity,note:v.note});return 'Сохранено'}}))render()}
+  if(k==='price')A['s-price'](d);
+  if(k==='del'&&await confirmDlg({title:'Удалить товар?',text:i.name})){await send('shopping/'+i.id,'DELETE');render()}
+};
+A['s-finish']=async()=>{const x=await send('shopping/archive','POST');toast('Завершено позиций: '+x.archived);hap('medium');render()};
+A['receipt-open']=d=>{S.view={type:'receipt',day:d.day};render({skeleton:true})};
+A['r-menu']=async d=>{
+  const i=C.rcpt[d.id];
+  const k=await menu({title:i.name,sub:i.price==null?'Цена не указана':money(Number(i.price)*100),items:[{key:'price',label:'Изменить цену',icon:'edit'},{key:'del',label:'Удалить строку',icon:'trash',danger:true}]});
+  if(k==='price'){if(await form({title:'Цена позиции',sub:i.name,fields:[{type:'text',name:'price',label:'Цена за всю позицию, ₽',value:i.price??'',inputmode:'decimal',hint:'Пусто — убрать цену.',autofocus:true}],onSubmit:async v=>{await send(`receipts/${d.day}/items/${i.id}`,'PATCH',{price:v.price||null});return 'Сохранено'}}))render()}
+  if(k==='del'&&await confirmDlg({title:'Удалить строку чека?',text:i.name})){await send(`receipts/${d.day}/items/${i.id}`,'DELETE');render()}
+};
+A['card-add']=async()=>{
+  if(await form({title:'Новая карта',fields:[{type:'text',name:'name',label:'Название',placeholder:'Например: Пятёрочка'},{type:'file',name:'image',label:'Изображение карты',accept:'image/*'}],submit:'Добавить',onSubmit:async v=>{
+    if(!v.image)throw Error('Выберите изображение');
+    const fd=new FormData();fd.set('name',v.name);fd.set('image',v.image);await api('shopping/cards',{method:'POST',body:fd});return 'Карта добавлена';
+  }}))render();
+};
+A['card-open']=async d=>{
+  const c=C.card[d.id];
+  const el=openSheet({title:c.name,html:`<img class="card-img" alt=""><div class="btn-row"><button class="btn danger" data-del>${ico('trash')} Удалить</button><button class="btn" data-close>Закрыть</button></div>`});
+  $('[data-del]',el).onclick=async()=>{closeSheet();if(await confirmDlg({title:'Удалить карту?',text:c.name})){await send('shopping/cards/'+c.id,'DELETE');toast('Карта удалена');render()}};
+  try{const b=await blobOf(`shopping/cards/${c.id}/image`);$('img',el).src=URL.createObjectURL(b)}catch(e){toast(e.message,'err')}
+};
+
+/* настройки */
+A.backup=async()=>{saveBlob(await blobOf('backup'),'GhostAssistant-backup.db');toast('Резервная копия скачана')};
+
+/* ═════════ Глобальные обработчики ═════════ */
+document.addEventListener('click',async e=>{
+  const el=e.target.closest('[data-a]');if(!el)return;
+  const fn=A[el.dataset.a];if(!fn)return;
+  if(el.dataset.busy)return;el.dataset.busy='1';
+  try{await fn(el.dataset,el,e)}catch(err){toast(err.message,'err')}
+  finally{delete el.dataset.busy}
+});
+document.addEventListener('change',e=>{
+  const el=e.target.closest('[data-change="range"]');if(!el)return;
+  S.range[el.dataset.k]=el.value;if(S.range.start&&S.range.end)render();
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.matches('[data-grow]')){t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,140)+'px'}
+  if(t.dataset.input==='filter'){const q=t.value.trim().toLowerCase();$$('[data-n]',$(t.dataset.target)).forEach(r=>r.classList.toggle('hide',!!q&&!r.dataset.n.includes(q)))}
+});
+try{tg?.BackButton?.onClick(()=>A.back())}catch{}
+
+/* ═════════ Старт ═════════ */
+async function init(){
+  try{S.me=await api('me')}
+  catch(e){$('#loading').innerHTML=`<div class="si">🔒</div><b>Нет доступа</b>${esc(e.message)} — откройте Mini App из меню бота.`;return}
+  $('#loading').classList.add('hide');
+  $('#tabbar').innerHTML=TABS.map(([v,l,i])=>`<button data-a="tab" data-v="${v}"><span class="ti">${ico(i)}</span>${l}</button>`).join('');
+  $('#backBtn').innerHTML=ico('back');$('#themeBtn').innerHTML=ico(document.documentElement.dataset.theme==='dark'?'sun':'moon');
+  $('#topbar').classList.remove('hide');$('#tabbar').classList.remove('hide');
+  await render({skeleton:true});
+}
 init();
-</script></body></html>
+</script>
+</body>
+</html>
