@@ -608,7 +608,7 @@ async function home(){
       <button data-a="qa-item"><span class="qi">${ico('cart')}</span>Товар</button>
       <button data-a="qa-work"><span class="qi">${ico('printer')}</span>Работа</button>
     </div>
-    ${HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="lbl">План и прогресс</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="today"><span class="lbl">На сегодня</span><b>${x.tasks_today||0}</b></button><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${Math.max(0,(x.tasks_active||0)-(x.tasks_today||0)-(x.tasks_tomorrow||0)-(x.tasks_study||0))}</b></button></div></section>`:''}
+    ${HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="big">Актуальных задач: ${x.tasks_active||0}</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks" data-filter="week"><span class="lbl">На неделю</span><b>${x.tasks_week||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${x.tasks_other||0}</b></button></div></section>`:''}
     ${HOME_CARDS.finance?heroHTML('Баланс за месяц',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true}):''}
     ${HOME_CARDS.printer?printerHeroHTML(x):''}`};
 }
@@ -930,7 +930,7 @@ A['pexp-menu']=async d=>{
 };
 
 /* задачи */
-A['task-filter']=d=>{S.taskFilter=d.v;S.taskDate='';render()};
+A['task-filter']=d=>{S.taskFilter=d.v;render()};
 A['task-date']=d=>{S.taskDate=S.taskDate===d.v?'':d.v;render()};
 A['task-add']=async()=>{const fields=[{type:'text',name:'title',label:'Название',placeholder:'Например: Подготовить презентацию',autofocus:true},{type:'textarea',name:'description',label:'Описание',placeholder:'Подробности задачи (необязательно)'},{type:'date',name:'due_date',label:'Срок'},{type:'select',name:'category',label:'Категория',value:'Личное',options:[{v:'personal',l:'Личное'},{v:'study',l:'Учёба'}]},{type:'select',name:'priority',label:'Приоритет',value:'normal',options:[{v:'low',l:'Низкий'},{v:'normal',l:'Средний'},{v:'high',l:'Высокий'}]}];if(await form({title:'Новая задача',fields,submit:'Добавить задачу',onSubmit:async v=>{if(!v.title)throw Error('Введите название задачи');await send('tasks','POST',v);return 'Задача добавлена'}}))render()};
 A['task-toggle']=async d=>{await send('tasks/'+d.id,'PATCH',{is_done:!!Number(d.v)});hap();render()};
