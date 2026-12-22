@@ -274,17 +274,19 @@ def create_app(db, settings: Settings) -> FastAPI:
             if text: clean_s.append([text,max(0,min(timer,1440))])
         if not clean_i: raise HTTPException(422,"Добавьте хотя бы один ингредиент")
         if not clean_s: raise HTTPException(422,"Добавьте хотя бы один шаг")
-        return name,category,minutes,servings,description,clean_i,clean_s
+        photo=str(body.get("photo_data") or "") or None
+        if photo and (not photo.startswith("data:image/") or len(photo)>4_300_000): raise HTTPException(422,"Фото должно быть изображением не больше 3 МБ")
+        return name,category,minutes,servings,description,clean_i,clean_s,photo
 
     @app.get("/api/recipes")
     async def list_recipes():
-        async with db.conn.execute("SELECT * FROM recipes ORDER BY name COLLATE NOCASE,id DESC") as c: return [recipe_payload(r) for r in await c.fetchall()]
+        async with db.conn.execute("SELECT id,name,category,minutes,servings,description,ingredients_json,steps_json,created_at,updated_at FROM recipes ORDER BY name COLLATE NOCASE,id DESC") as c: return [recipe_payload(r) for r in await c.fetchall()]
 
     @app.post("/api/recipes")
     async def create_recipe(request:Request):
-        body=await request.json();name,category,minutes,servings,description,ingredients,steps=validate_recipe(body);now=datetime.now().isoformat(timespec="seconds")
+        body=await request.json();name,category,minutes,servings,description,ingredients,steps,photo=validate_recipe(body);now=datetime.now().isoformat(timespec="seconds")
         async with db.transaction() as c:
-            cur=await c.execute("INSERT INTO recipes(name,category,minutes,servings,description,ingredients_json,steps_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",(name,category,minutes,servings,description,json.dumps(ingredients,ensure_ascii=False),json.dumps(steps,ensure_ascii=False),now,now));rid=cur.lastrowid
+            cur=await c.execute("INSERT INTO recipes(name,category,minutes,servings,description,ingredients_json,steps_json,photo_data,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(name,category,minutes,servings,description,json.dumps(ingredients,ensure_ascii=False),json.dumps(steps,ensure_ascii=False),photo,now,now));rid=cur.lastrowid
         async with db.conn.execute("SELECT * FROM recipes WHERE id=?",(rid,)) as c: return recipe_payload(await c.fetchone())
 
     @app.get("/api/recipes/{recipe_id}")
@@ -295,8 +297,8 @@ def create_app(db, settings: Settings) -> FastAPI:
 
     @app.patch("/api/recipes/{recipe_id}")
     async def update_recipe(recipe_id:int,request:Request):
-        body=await request.json();name,category,minutes,servings,description,ingredients,steps=validate_recipe(body);now=datetime.now().isoformat(timespec="seconds")
-        async with db.transaction() as c: cur=await c.execute("UPDATE recipes SET name=?,category=?,minutes=?,servings=?,description=?,ingredients_json=?,steps_json=?,updated_at=? WHERE id=?",(name,category,minutes,servings,description,json.dumps(ingredients,ensure_ascii=False),json.dumps(steps,ensure_ascii=False),now,recipe_id))
+        body=await request.json();name,category,minutes,servings,description,ingredients,steps,photo=validate_recipe(body);now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c: cur=await c.execute("UPDATE recipes SET name=?,category=?,minutes=?,servings=?,description=?,ingredients_json=?,steps_json=?,photo_data=?,updated_at=? WHERE id=?",(name,category,minutes,servings,description,json.dumps(ingredients,ensure_ascii=False),json.dumps(steps,ensure_ascii=False),photo,now,recipe_id))
         if not cur.rowcount: raise HTTPException(404,"Рецепт не найден")
         return {"ok":True}
 

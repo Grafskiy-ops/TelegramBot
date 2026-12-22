@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -45,6 +45,8 @@ MIGRATIONS: dict[int, str] = {
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )""",
+    # v5: опциональное фото рецепта из формы редактирования.
+    4: "ALTER TABLE recipes ADD COLUMN photo_data TEXT",
 }
 
 # ----------------------------------------------------------------------------------
@@ -250,6 +252,7 @@ CREATE TABLE IF NOT EXISTS recipes (
     description TEXT NOT NULL DEFAULT '',
     ingredients_json TEXT NOT NULL DEFAULT '[]',
     steps_json TEXT NOT NULL DEFAULT '[]',
+    photo_data TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
