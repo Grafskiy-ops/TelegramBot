@@ -308,6 +308,92 @@ def create_app(db, settings: Settings) -> FastAPI:
         if not cur.rowcount: raise HTTPException(404,"Рецепт не найден")
         return {"ok":True}
 
+    def guitar_song_payload(row):
+        item = dict(row)
+        item["chords"] = json.loads(item.pop("chords_json") or "[]")
+        return item
+
+    def validate_guitar_song(body, old=None):
+        old = old or {}
+        title = " ".join(str(body.get("title", old.get("title", ""))).split())
+        artist = " ".join(str(body.get("artist", old.get("artist", ""))).split())
+        lyrics = str(body.get("lyrics", old.get("lyrics", ""))).strip()
+        notes = str(body.get("notes", old.get("notes", ""))).strip()
+        raw_chords = body.get("chords", old.get("chords", []))
+        if isinstance(raw_chords, str):
+            raw_chords = [part.strip() for part in raw_chords.split(",")]
+        if not isinstance(raw_chords, list) or len(raw_chords) > 80:
+            raise HTTPException(422, "Добавьте не больше 80 аккордов")
+        chords = []
+        for chord in raw_chords:
+            name = " ".join(str(chord).split())
+            if name and len(name) > 16:
+                raise HTTPException(422, "Название аккорда слишком длинное")
+            if name:
+                chords.append(name)
+        try:
+            capo = int(body.get("capo", old.get("capo", 0)))
+            transpose = int(body.get("transpose", old.get("transpose", 0)))
+        except (TypeError, ValueError):
+            raise HTTPException(422, "Capo и транспонирование должны быть числами")
+        if not title or len(title) > 160:
+            raise HTTPException(422, "Введите название песни (до 160 символов)")
+        if len(artist) > 160:
+            raise HTTPException(422, "Имя исполнителя не должно превышать 160 символов")
+        if len(lyrics) > 30000:
+            raise HTTPException(422, "Текст песни слишком длинный (максимум 30000 символов)")
+        if len(notes) > 3000:
+            raise HTTPException(422, "Примечание слишком длинное (максимум 3000 символов)")
+        if not 0 <= capo <= 12 or not -24 <= transpose <= 24:
+            raise HTTPException(422, "Capo должен быть от 0 до 12, транспонирование от −24 до +24")
+        return title, artist, chords, lyrics, notes, capo, transpose
+
+    @app.get("/api/guitar/songs")
+    async def list_guitar_songs():
+        async with db.conn.execute(
+            "SELECT * FROM guitar_songs ORDER BY title COLLATE NOCASE, id DESC"
+        ) as c:
+            return [guitar_song_payload(row) for row in await c.fetchall()]
+
+    @app.post("/api/guitar/songs")
+    async def create_guitar_song(request: Request):
+        body = await request.json()
+        title, artist, chords, lyrics, notes, capo, transpose = validate_guitar_song(body)
+        now = datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            cur = await c.execute(
+                "INSERT INTO guitar_songs(title,artist,chords_json,lyrics,notes,capo,transpose,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                (title, artist, json.dumps(chords, ensure_ascii=False), lyrics, notes, capo, transpose, now, now),
+            )
+            song_id = cur.lastrowid
+        async with db.conn.execute("SELECT * FROM guitar_songs WHERE id=?", (song_id,)) as c:
+            return guitar_song_payload(await c.fetchone())
+
+    @app.patch("/api/guitar/songs/{song_id}")
+    async def update_guitar_song(song_id: int, request: Request):
+        async with db.conn.execute("SELECT * FROM guitar_songs WHERE id=?", (song_id,)) as c:
+            row = await c.fetchone()
+        if not row:
+            raise HTTPException(404, "Песня не найдена")
+        old = guitar_song_payload(row)
+        body = await request.json()
+        title, artist, chords, lyrics, notes, capo, transpose = validate_guitar_song(body, old)
+        now = datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            await c.execute(
+                "UPDATE guitar_songs SET title=?,artist=?,chords_json=?,lyrics=?,notes=?,capo=?,transpose=?,updated_at=? WHERE id=?",
+                (title, artist, json.dumps(chords, ensure_ascii=False), lyrics, notes, capo, transpose, now, song_id),
+            )
+        return {"ok": True}
+
+    @app.delete("/api/guitar/songs/{song_id}")
+    async def delete_guitar_song(song_id: int):
+        async with db.transaction() as c:
+            cur = await c.execute("DELETE FROM guitar_songs WHERE id=?", (song_id,))
+        if not cur.rowcount:
+            raise HTTPException(404, "Песня не найдена")
+        return {"ok": True}
+
     @app.get("/api/people")
     async def get_people():
         async with db.conn.execute("SELECT id,name,received,debt FROM people ORDER BY name COLLATE NOCASE") as c: return [dict(r) for r in await c.fetchall()]

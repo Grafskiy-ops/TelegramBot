@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -47,6 +47,19 @@ MIGRATIONS: dict[int, str] = {
     )""",
     # v5: опциональное фото рецепта из формы редактирования.
     4: "ALTER TABLE recipes ADD COLUMN photo_data TEXT",
+    # v6: songs for the guitar section.
+    5: """CREATE TABLE IF NOT EXISTS guitar_songs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+        artist TEXT NOT NULL DEFAULT '',
+        chords_json TEXT NOT NULL DEFAULT '[]',
+        lyrics TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        capo INTEGER NOT NULL DEFAULT 0 CHECK(capo BETWEEN 0 AND 12),
+        transpose INTEGER NOT NULL DEFAULT 0 CHECK(transpose BETWEEN -24 AND 24),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""",
 }
 
 # ----------------------------------------------------------------------------------
@@ -259,7 +272,23 @@ CREATE TABLE IF NOT EXISTS recipes (
 CREATE INDEX IF NOT EXISTS idx_recipes_category ON recipes(category, name COLLATE NOCASE);
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES
+GUITAR_TABLES = """
+CREATE TABLE IF NOT EXISTS guitar_songs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL CHECK(length(trim(title)) > 0),
+    artist TEXT NOT NULL DEFAULT '',
+    chords_json TEXT NOT NULL DEFAULT '[]',
+    lyrics TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    capo INTEGER NOT NULL DEFAULT 0 CHECK(capo BETWEEN 0 AND 12),
+    transpose INTEGER NOT NULL DEFAULT 0 CHECK(transpose BETWEEN -24 AND 24),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_guitar_songs_title ON guitar_songs(title COLLATE NOCASE);
+"""
+
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES
 
 
 class Database:
