@@ -13,13 +13,25 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
 MIGRATIONS: dict[int, str] = {
     # v2: примечание к цене покупки («от 3-х штук») в истории цен.
     1: "ALTER TABLE shopping_prices ADD COLUMN note TEXT",
+    # v3: раздел задач.
+    2: """CREATE TABLE IF NOT EXISTS tasks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL CHECK (length(trim(title)) > 0),
+        description TEXT NOT NULL DEFAULT '',
+        due_date TEXT,
+        priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high')),
+        category TEXT NOT NULL DEFAULT 'personal' CHECK (category IN ('study','personal')),
+        is_done INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0,1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""",
 }
 
 # ----------------------------------------------------------------------------------
@@ -198,7 +210,24 @@ SELECT p.id, p.name, p.name_key, p.created_at,
 FROM shopping_products AS p;
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES
+TASKS_TABLES = """
+-- Список задач для Mini App. Задачи принадлежат единственному администратору бота.
+CREATE TABLE IF NOT EXISTS tasks (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    title       TEXT    NOT NULL CHECK (length(trim(title)) > 0),
+    description TEXT    NOT NULL DEFAULT '',
+    due_date    TEXT,
+    priority    TEXT    NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high')),
+    category    TEXT    NOT NULL DEFAULT 'personal' CHECK (category IN ('study','personal')),
+    is_done     INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0,1)),
+    created_at  TEXT    NOT NULL,
+    updated_at  TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date, is_done);
+CREATE INDEX IF NOT EXISTS idx_tasks_done ON tasks(is_done, updated_at);
+"""
+
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES
 
 
 class Database:

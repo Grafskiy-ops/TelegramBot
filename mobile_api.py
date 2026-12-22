@@ -180,8 +180,68 @@ def create_app(db, settings: Settings) -> FastAPI:
         # Принтер за всё время: доход = сумма received у всех клиентов, расходы = журнал (категория «Принтер», расход).
         async with db.conn.execute("SELECT COALESCE(SUM(received),0) amount FROM people") as c: p_income=_row(await c.fetchone())["amount"]
         async with db.conn.execute("SELECT COALESCE(SUM(amount),0) amount FROM transactions WHERE category='printer' AND kind='expense'") as c: p_expense=_row(await c.fetchone())["amount"]
+        async with db.conn.execute("SELECT COUNT(*) total,COALESCE(SUM(is_done),0) done,SUM(CASE WHEN is_done=0 THEN 1 ELSE 0 END) active,SUM(CASE WHEN is_done=0 AND due_date=? THEN 1 ELSE 0 END) today,SUM(CASE WHEN is_done=0 AND due_date IS NOT NULL AND due_date<? THEN 1 ELSE 0 END) overdue FROM tasks",(date.today().isoformat(),date.today().isoformat())) as c: task_stats=_row(await c.fetchone())
         return {"clients":p["n"],"debt":p["debt"],"unpaid_works":w["n"],"unpaid":w["amount"],"income":sums.get("income",0),"expense":sums.get("expense",0),
-                "unprinted_works":up["n"],"printer_income":p_income,"printer_expense":p_expense,"printer_profit":p_income-p_expense}
+                "unprinted_works":up["n"],"printer_income":p_income,"printer_expense":p_expense,"printer_profit":p_income-p_expense,
+                "tasks_total":task_stats["total"] or 0,"tasks_done":task_stats["done"] or 0,"tasks_active":task_stats["active"] or 0,"tasks_today":task_stats["today"] or 0,"tasks_overdue":task_stats["overdue"] or 0}
+
+    @app.get("/api/tasks")
+    async def list_tasks(status:str="all", due_date:str|None=None, q:str|None=None):
+        if status not in {"all","today","active","overdue","done"}: raise HTTPException(422,"Неизвестный фильтр задач")
+        where=[];args=[];today=date.today().isoformat()
+        if status=="today": where.append("is_done=0 AND due_date=?");args.append(today)
+        elif status=="active": where.append("is_done=0")
+        elif status=="overdue": where.append("is_done=0 AND due_date IS NOT NULL AND due_date<?");args.append(today)
+        elif status=="done": where.append("is_done=1")
+        if due_date:
+            try: date.fromisoformat(due_date)
+            except ValueError: raise HTTPException(422,"Неверная дата")
+            where.append("due_date=?");args.append(due_date)
+        if q:
+            where.append("(lower(title) LIKE ? OR lower(description) LIKE ?)");needle=f"%{q.strip().lower()}%";args.extend([needle,needle])
+        sql="SELECT id,title,description,due_date,priority,category,is_done,created_at,updated_at FROM tasks"
+        if where: sql+=" WHERE "+" AND ".join(where)
+        sql+=" ORDER BY is_done ASC, CASE WHEN due_date IS NULL THEN 1 ELSE 0 END, due_date ASC, CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, id DESC LIMIT 1000"
+        async with db.conn.execute(sql,args) as c: return [dict(r) for r in await c.fetchall()]
+
+    @app.post("/api/tasks")
+    async def create_task(request:Request):
+        b=await request.json(); title=" ".join(str(b.get("title","")).split()); description=str(b.get("description","")).strip(); due=b.get("due_date") or None
+        if not title or len(title)>160: raise HTTPException(422,"Введите название (до 160 символов)")
+        if len(description)>2000: raise HTTPException(422,"Описание не должно превышать 2000 символов")
+        if due:
+            try: date.fromisoformat(str(due))
+            except ValueError: raise HTTPException(422,"Неверная дата")
+        priority=str(b.get("priority","normal"));category=str(b.get("category","personal"))
+        if priority not in {"low","normal","high"}: raise HTTPException(422,"Неверный приоритет")
+        if category not in {"study","personal"}: raise HTTPException(422,"Категория: study или personal")
+        now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            cur=await c.execute("INSERT INTO tasks(title,description,due_date,priority,category,is_done,created_at,updated_at) VALUES(?,?,?,?,?,0,?,?)",(title,description,due,priority,category,now,now))
+            tid=cur.lastrowid
+        async with db.conn.execute("SELECT id,title,description,due_date,priority,category,is_done,created_at,updated_at FROM tasks WHERE id=?",(tid,)) as c: return dict(await c.fetchone())
+
+    @app.patch("/api/tasks/{task_id}")
+    async def update_task(task_id:int,request:Request):
+        b=await request.json()
+        async with db.conn.execute("SELECT id,title,description,due_date,priority,category,is_done FROM tasks WHERE id=?",(task_id,)) as c: old=_row(await c.fetchone())
+        if not old: raise HTTPException(404,"Задача не найдена")
+        title=" ".join(str(b.get("title",old["title"])).split());description=str(b.get("description",old["description"])).strip();due=b.get("due_date",old["due_date"]) or None
+        priority=str(b.get("priority",old["priority"]));category=str(b.get("category",old["category"]));done=int(bool(b.get("is_done",old["is_done"])))
+        if not title or len(title)>160: raise HTTPException(422,"Введите название (до 160 символов)")
+        if len(description)>2000: raise HTTPException(422,"Описание не должно превышать 2000 символов")
+        if due:
+            try: date.fromisoformat(str(due))
+            except ValueError: raise HTTPException(422,"Неверная дата")
+        if priority not in {"low","normal","high"} or category not in {"study","personal"}: raise HTTPException(422,"Проверьте приоритет и категорию")
+        async with db.transaction() as c: await c.execute("UPDATE tasks SET title=?,description=?,due_date=?,priority=?,category=?,is_done=?,updated_at=? WHERE id=?",(title,description,due,priority,category,done,datetime.now().isoformat(timespec="seconds"),task_id))
+        return {"ok":True}
+
+    @app.delete("/api/tasks/{task_id}")
+    async def delete_task(task_id:int):
+        async with db.transaction() as c: cur=await c.execute("DELETE FROM tasks WHERE id=?",(task_id,))
+        if not cur.rowcount: raise HTTPException(404,"Задача не найдена")
+        return {"ok":True}
 
     @app.get("/api/people")
     async def get_people():

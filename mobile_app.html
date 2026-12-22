@@ -45,7 +45,7 @@ main{padding:6px 16px calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
 @keyframes shimmer{to{background-position:-200% 0}}
 
 /* ───────── Нижняя навигация ───────── */
-.tabbar{position:fixed;z-index:50;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,var(--col));display:grid;grid-template-columns:repeat(5,1fr);padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border-top:1px solid var(--line)}
+.tabbar{position:fixed;z-index:50;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,var(--col));display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border-top:1px solid var(--line)}
 .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;color:var(--muted);font-size:11px;font-weight:600}
 .tabbar .ti{width:54px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .25s,color .25s,transform .15s}
 .tabbar button:active .ti{transform:scale(.92)}
@@ -256,6 +256,8 @@ input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:
 
 @media(max-width:360px){.hero .big{font-size:30px}.qa button{font-size:11.5px}.tb-title h1{font-size:20px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ───────── Задачи ───────── */
+.task-home{margin-top:14px}.task-home-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.task-home-head b{font-size:16px}.task-home-head .btn{min-height:38px;padding:0 12px}.task-home-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.task-home-grid button{min-width:0;text-align:left;padding:11px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}.task-home-grid b{display:block;font-size:20px;font-weight:800}.task-home-grid span{display:block;font-size:11px;color:var(--muted);overflow-wrap:anywhere}.task-progress{height:6px;background:var(--soft);border-radius:8px;overflow:hidden;margin-top:12px}.task-progress i{display:block;height:100%;background:var(--accent);border-radius:8px}.task-dates{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 13px;padding:3px 16px 8px;scrollbar-width:none}.task-dates::-webkit-scrollbar{display:none}.task-date{flex:none;min-width:61px;padding:9px 8px;border-radius:15px;border:1px solid var(--line);background:var(--panel);display:grid;justify-items:center;gap:4px;color:var(--muted);font-size:11px}.task-date strong{color:var(--text);font-size:15px}.task-date small{font-size:10px}.task-date.on{background:var(--glow);border-color:var(--accent);color:var(--ac-text)}.task-date.on strong{color:var(--ac-text)}.task-search{margin:10px 0 12px}.task-list{display:grid;gap:8px}.task-row{display:flex;align-items:flex-start;gap:11px;padding:13px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}.task-check{width:24px;height:24px;flex:none;border:1.5px solid var(--muted);border-radius:8px;display:grid;place-items:center;color:var(--bg);margin-top:1px}.task-check.done{background:var(--accent);border-color:var(--accent)}.task-check .i{width:16px;height:16px;stroke-width:2.5}.task-copy{flex:1;min-width:0}.task-name{font-size:14px;font-weight:700;line-height:1.3;overflow-wrap:anywhere}.task-name.done{text-decoration:line-through;color:var(--muted)}.task-desc{font-size:12px;color:var(--muted);margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere}.task-meta{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.task-tag{font-size:10px;font-weight:700;padding:3px 8px;border-radius:20px;background:var(--glow);color:var(--ac-text)}.task-due{font-size:11px;color:var(--muted)}.task-due.late{color:var(--bad)}.task-pri{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block;margin-right:4px}.task-pri.high{background:var(--bad)}.task-pri.normal{background:var(--warm)}.task-menu{width:32px;height:32px;display:grid;place-items:center;color:var(--muted);border-radius:10px;flex:none}.task-menu:active{background:var(--soft)}.task-empty{padding:24px 14px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:16px;font-size:13px}.task-summary{margin:4px 0 12px}.task-summary .hero{margin-top:0}.task-filters{margin-bottom:4px}.task-title-head{display:flex;justify-content:space-between;align-items:center;margin:20px 2px 8px}.task-title-head b{font-size:14px}
 </style>
 </head>
 <body>
@@ -327,6 +329,7 @@ const P={
   wallet:'<path d="M3 7a2 2 0 0 1 2-2h12v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2Z"/><circle cx="16.5" cy="14.5" r=".8"/>',
   printer:'<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   cart:'<circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2.5 3.5h3l2.4 11.2a1 1 0 0 0 1 .8h8.7a1 1 0 0 0 1-.8L20.5 8H6.2"/>',
+  tasks:'<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3 6 1 1 2-2M3 12l1 1 2-2M3 18l1 1 2-2"/>',
   settings:'<path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h9M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="16" cy="18" r="2"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/>',
@@ -352,7 +355,8 @@ const S={tab:'home',view:null,me:null,sub:{finance:'ops',printer:'works',shoppin
   per:{ops:{mode:'month',start:'',end:''},stats:{mode:'month',start:'',end:''},pstats:{mode:'month',start:'',end:''}},ex:{ops:new Set(),stats:new Set()},dd:{ops:false,stats:false,ppl:false},
   people:[],exPeople:new Set()}; // people — клиенты для фильтра «Принтер → Статистика»; exPeople — id отключённых клиентов
 const C={tx:{},work:{},person:{},pexp:{},item:{},rcpt:{},card:{}};
-const TABS=[['home','Главная','home'],['finance','Финансы','wallet'],['printer','Принтер','printer'],['shopping','Покупки','cart'],['settings','Настройки','settings']];
+const TABS=[['home','Главная','home'],['finance','Финансы','wallet'],['printer','Принтер','printer'],['shopping','Покупки','cart'],['tasks','Задачи','tasks'],['settings','Настройки','settings']];
+S.taskFilter='all';S.taskDate='';S.taskQuery='';
 
 /* ═════════ Сеть ═════════ */
 async function api(path,opt={}){
@@ -578,7 +582,16 @@ const printerHeroHTML=x=>{
 const monthNav=()=>`<div class="monthnav"><button class="icon-btn sm" data-a="month" data-d="-1" aria-label="Предыдущий месяц">${ico('back')}</button><div class="mlabel">${monthLabel(S.month)}</div><button class="icon-btn sm" data-a="month" data-d="1" ${S.month>=curMonth()?'disabled':''} aria-label="Следующий месяц">${ico('chev')}</button></div>`;
 
 /* ═════════ Экраны ═════════ */
-const screens={home,finance,printer,shopping,settings};
+const screens={home,finance,printer,shopping,tasks,settings};
+const taskDateKey=d=>{const x=new Date();x.setDate(x.getDate()+d);return x.toISOString().slice(0,10)};
+async function tasks(){
+ const params=new URLSearchParams({status:S.taskFilter});if(S.taskDate)params.set('due_date',S.taskDate);if(S.taskQuery)params.set('q',S.taskQuery);
+ const rows=await api('tasks?'+params);const today=new Date();today.setHours(0,0,0,0);
+ const dates=Array.from({length:9},(_,i)=>i-3).map(n=>{const dt=new Date();dt.setDate(dt.getDate()+n);const k=dt.toISOString().slice(0,10);return `<button class="task-date ${S.taskDate===k?'on':''}" data-a="task-date" data-v="${k}"><small>${n===0?'Сегодня':n===1?'Завтра':dt.toLocaleDateString('ru-RU',{weekday:'short'})}</small><strong>${dt.getDate()}</strong><small>${dt.toLocaleDateString('ru-RU',{month:'short'})}</small></button>`}).join('');
+ const filters=[['all','Все'],['today','Сегодня'],['active','Активные'],['overdue','Просрочены'],['done','Готово']];
+ const list=rows.length?rows.map(t=>{const late=!t.is_done&&t.due_date&&t.due_date<new Date().toISOString().slice(0,10);return `<article class="task-row"><button class="task-check ${t.is_done?'done':''}" data-a="task-toggle" data-id="${t.id}" data-v="${t.is_done?0:1}">${t.is_done?ico('check'):''}</button><div class="task-copy"><div class="task-name ${t.is_done?'done':''}">${esc(t.title)}</div>${t.description?`<div class="task-desc">${esc(t.description)}</div>`:''}<div class="task-meta"><span class="task-tag">${t.category==='study'?'Учёба':'Личное'}</span>${t.due_date?`<span class="task-due ${late?'late':''}">${late?'Просрочено · ':''}${shortDate(t.due_date)}</span>`:''}<span class="task-due"><i class="task-pri ${t.priority==='high'?'high':t.priority==='normal'?'normal':''}"></i>${t.priority==='high'?'Высокий':t.priority==='normal'?'Средний':'Низкий'}</span></div></div><button class="task-menu" data-a="task-menu" data-id="${t.id}">${ico('dots')}</button></article>`}).join(''):'<div class="task-empty">Задач не найдено. Добавьте первую задачу.</div>';
+ return {title:'Задачи',sub:'Планируйте важное и отмечайте выполненное',fab:{label:'Добавить задачу',act:'task-add'},html:`<div class="task-dates">${dates}</div>${chipsHTML('task-filter',filters,S.taskFilter,'task-filters')}<input class="input task-search" placeholder="Поиск задач" value="${esc(S.taskQuery)}" data-task-search><div class="task-list">${list}</div>`};
+}
 
 async function home(){
   const x=await api('overview');
@@ -591,7 +604,8 @@ async function home(){
       <button data-a="qa-item"><span class="qi">${ico('cart')}</span>Товар</button>
     </div>
     ${heroHTML('Баланс за месяц',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true})}
-    ${printerHeroHTML(x)}`};
+    ${printerHeroHTML(x)}
+    <section class="card task-home"><div class="task-home-head"><b>Задачи</b><button class="btn primary" data-a="task-add">${ico('plus')} Добавить задачу</button></div><div class="task-home-grid"><button data-a="tab" data-v="tasks"><b>${x.tasks_active||0}</b><span>Активные</span></button><button data-a="tab" data-v="tasks" data-filter="today"><b>${x.tasks_today||0}</b><span>На сегодня</span></button><button data-a="tab" data-v="tasks" data-filter="overdue"><b>${x.tasks_overdue||0}</b><span>Просрочено</span></button></div><div class="task-progress"><i style="width:${x.tasks_total?Math.min(100,Math.round(100*(x.tasks_done||0)/x.tasks_total)):0}%"></i></div><div class="task-due">Выполнено ${x.tasks_done||0} из ${x.tasks_total||0}</div></section>`};
 }
 
 /* ── Финансы ── */
@@ -907,6 +921,13 @@ A['pexp-menu']=async d=>{
   if(k==='del'&&await confirmDlg({title:'Удалить расход?'})){await send('printer/expenses/'+x.id,'DELETE');toast('Расход удалён');render()}
 };
 
+/* задачи */
+A['task-filter']=d=>{S.taskFilter=d.v;S.taskDate='';render()};
+A['task-date']=d=>{S.taskDate=S.taskDate===d.v?'':d.v;render()};
+A['task-add']=async()=>{const fields=[{type:'text',name:'title',label:'Название',placeholder:'Например: Подготовить презентацию',autofocus:true},{type:'textarea',name:'description',label:'Описание',placeholder:'Подробности задачи (необязательно)'},{type:'date',name:'due_date',label:'Срок'},{type:'select',name:'category',label:'Категория',value:'Личное',options:[{v:'personal',l:'Личное'},{v:'study',l:'Учёба'}]},{type:'select',name:'priority',label:'Приоритет',value:'normal',options:[{v:'low',l:'Низкий'},{v:'normal',l:'Средний'},{v:'high',l:'Высокий'}]}];if(await form({title:'Новая задача',fields,submit:'Добавить задачу',onSubmit:async v=>{if(!v.title)throw Error('Введите название задачи');await send('tasks','POST',v);return 'Задача добавлена'}}))render()};
+A['task-toggle']=async d=>{await send('tasks/'+d.id,'PATCH',{is_done:!!Number(d.v)});hap();render()};
+A['task-menu']=async d=>{const t=await api('tasks');const x=t.find(v=>String(v.id)===String(d.id));if(!x)return;const k=await menu({title:x.title,items:[{key:'edit',label:'Изменить',icon:'edit'},{key:'del',label:'Удалить',icon:'trash',danger:true}]});if(k==='del'&&await confirmDlg({title:'Удалить задачу?',text:x.title})){await send('tasks/'+x.id,'DELETE');toast('Задача удалена');render()}if(k==='edit'){const fields=[{type:'text',name:'title',label:'Название',value:x.title},{type:'textarea',name:'description',label:'Описание',value:x.description||''},{type:'date',name:'due_date',label:'Срок',value:x.due_date||''},{type:'select',name:'category',label:'Категория',value:x.category,options:[{v:'personal',l:'Личное'},{v:'study',l:'Учёба'}]},{type:'select',name:'priority',label:'Приоритет',value:x.priority,options:[{v:'low',l:'Низкий'},{v:'normal',l:'Средний'},{v:'high',l:'Высокий'}]}];if(await form({title:'Изменить задачу',fields,onSubmit:async v=>{await send('tasks/'+x.id,'PATCH',v);return 'Сохранено'}}))render()}};
+
 /* покупки */
 A['s-sub']=d=>{S.sub.shopping=d.v;S.view=null;render({skeleton:true})};
 A['s-add']=async()=>{
@@ -915,6 +936,7 @@ A['s-add']=async()=>{
   if(r.too_long?.length)toast('Слишком длинные названия пропущены: '+r.too_long.join(', '),'err');else toast('Добавлено');
   hap();render();
 };
+A['tab']=d=>{S.tab=d.v;S.view=null;if(d.filter)S.taskFilter=d.filter;render({skeleton:true,reset:true})};
 A['qa-item']=async()=>{
   if(await form({title:'Добавить товар',fields:[{type:'textarea',name:'text',label:'Товары',placeholder:'Один товар на строку или через ; и запятую. Например: Молоко — 2 шт',rows:3,autofocus:true}],submit:'Добавить',onSubmit:async v=>{if(!v.text)throw Error('Введите название');const r=await send('shopping','POST',{text:v.text});return r.too_long?.length?'Часть названий слишком длинная и пропущена':'Добавлено в список'}}))render();
 };
@@ -982,6 +1004,7 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('input',e=>{
   const t=e.target;
+  if(t.matches('[data-task-search]')){S.taskQuery=t.value;clearTimeout(window.taskSearchTimer);window.taskSearchTimer=setTimeout(()=>{if(S.tab==='tasks')render()},250)}
   if(t.id==='accHex'){const h=hexNorm(t.value);if(h){applyAccent(h);syncAccentUI(h,false)}else syncAccentUI(null,false)}
   if(t.id==='accPick'){applyAccent(t.value);syncAccentUI(hexNorm(t.value),true)}
   if(t.matches('[data-grow]')){t.style.height='auto';t.style.height=Math.min(t.scrollHeight+2,140)+'px'}
