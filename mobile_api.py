@@ -180,16 +180,18 @@ def create_app(db, settings: Settings) -> FastAPI:
         # Принтер за всё время: доход = сумма received у всех клиентов, расходы = журнал (категория «Принтер», расход).
         async with db.conn.execute("SELECT COALESCE(SUM(received),0) amount FROM people") as c: p_income=_row(await c.fetchone())["amount"]
         async with db.conn.execute("SELECT COALESCE(SUM(amount),0) amount FROM transactions WHERE category='printer' AND kind='expense'") as c: p_expense=_row(await c.fetchone())["amount"]
-        async with db.conn.execute("SELECT COUNT(*) total,COALESCE(SUM(is_done),0) done,SUM(CASE WHEN is_done=0 THEN 1 ELSE 0 END) active,SUM(CASE WHEN is_done=0 AND due_date=? THEN 1 ELSE 0 END) today,SUM(CASE WHEN is_done=0 AND due_date IS NOT NULL AND due_date<? THEN 1 ELSE 0 END) overdue FROM tasks",(date.today().isoformat(),date.today().isoformat())) as c: task_stats=_row(await c.fetchone())
+        tomorrow=(date.today()+timedelta(days=1)).isoformat()
+        async with db.conn.execute("SELECT COUNT(*) total,COALESCE(SUM(is_done),0) done,SUM(CASE WHEN is_done=0 THEN 1 ELSE 0 END) active,SUM(CASE WHEN is_done=0 AND due_date=? THEN 1 ELSE 0 END) today,SUM(CASE WHEN is_done=0 AND due_date=? THEN 1 ELSE 0 END) tomorrow,SUM(CASE WHEN is_done=0 AND category='study' THEN 1 ELSE 0 END) study,SUM(CASE WHEN is_done=0 AND due_date IS NOT NULL AND due_date<? THEN 1 ELSE 0 END) overdue FROM tasks",(date.today().isoformat(),tomorrow,date.today().isoformat())) as c: task_stats=_row(await c.fetchone())
         return {"clients":p["n"],"debt":p["debt"],"unpaid_works":w["n"],"unpaid":w["amount"],"income":sums.get("income",0),"expense":sums.get("expense",0),
                 "unprinted_works":up["n"],"printer_income":p_income,"printer_expense":p_expense,"printer_profit":p_income-p_expense,
-                "tasks_total":task_stats["total"] or 0,"tasks_done":task_stats["done"] or 0,"tasks_active":task_stats["active"] or 0,"tasks_today":task_stats["today"] or 0,"tasks_overdue":task_stats["overdue"] or 0}
+                "tasks_total":task_stats["total"] or 0,"tasks_done":task_stats["done"] or 0,"tasks_active":task_stats["active"] or 0,"tasks_today":task_stats["today"] or 0,"tasks_tomorrow":task_stats["tomorrow"] or 0,"tasks_study":task_stats["study"] or 0,"tasks_overdue":task_stats["overdue"] or 0}
 
     @app.get("/api/tasks")
     async def list_tasks(status:str="all", due_date:str|None=None, q:str|None=None):
-        if status not in {"all","today","active","overdue","done"}: raise HTTPException(422,"Неизвестный фильтр задач")
+        if status not in {"all","today","tomorrow","active","overdue","done"}: raise HTTPException(422,"Неизвестный фильтр задач")
         where=[];args=[];today=date.today().isoformat()
         if status=="today": where.append("is_done=0 AND due_date=?");args.append(today)
+        elif status=="tomorrow": where.append("is_done=0 AND due_date=?");args.append((date.today()+timedelta(days=1)).isoformat())
         elif status=="active": where.append("is_done=0")
         elif status=="overdue": where.append("is_done=0 AND due_date IS NOT NULL AND due_date<?");args.append(today)
         elif status=="done": where.append("is_done=1")
