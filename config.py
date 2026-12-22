@@ -23,6 +23,7 @@ else:
 class Settings:
     bot_token: str
     admin_id: int
+    developer_id: int | None
     developer_name: str
     miniapp_url: str
     price_per_page: Decimal
@@ -56,6 +57,19 @@ def load_settings() -> Settings:
             "ADMIN_ID=ваш_telegram_id (узнать id можно у бота @userinfobot)"
         ) from None
 
+    # DEVELOPER_ID необязателен: если задан, туда уходят сообщения об ошибках
+    # и о завершении работы бота. Пусто - уведомления отключены.
+    raw_developer_id = os.getenv("DEVELOPER_ID", "").strip()
+    developer_id: int | None = None
+    if raw_developer_id:
+        try:
+            developer_id = int(raw_developer_id)
+        except ValueError:
+            raise ValueError(
+                "DEVELOPER_ID должен быть числом (Telegram id получателя "
+                "уведомлений об ошибках) или быть пустым"
+            ) from None
+
     try:
         # Цена за лист: можно с запятой, до двух знаков («4,50»).
         price_per_page = parse_money(os.getenv("PRICE_PER_PAGE", "4"))
@@ -70,6 +84,7 @@ def load_settings() -> Settings:
     return Settings(
         bot_token=bot_token,
         admin_id=admin_id,
+        developer_id=developer_id,
         developer_name=os.getenv("DEVELOPER_NAME", "").strip(),
         miniapp_url=os.getenv("MINIAPP_URL", "").strip(),
         price_per_page=price_per_page,

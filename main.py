@@ -10,12 +10,13 @@ from logging.handlers import RotatingFileHandler
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import MenuButtonWebApp, WebAppInfo
+from aiogram.types import ErrorEvent, MenuButtonWebApp, WebAppInfo
 
-from config import BASE_DIR, load_settings
+from config import BASE_DIR, Settings, load_settings
 from database import Database
 from middlewares.access import AdminOnlyMiddleware
 from services.backup import create_daily_backup
+from services.notify import notify_error, notify_shutdown
 from utils.memory import release_memory
 from mobile_api import create_app
 import uvicorn
@@ -48,11 +49,40 @@ def setup_logging() -> None:
     )
 
 
-async def main() -> None:
-    setup_logging()
+async def on_handler_error(event: ErrorEvent, bot: Bot, settings: Settings) -> bool:
+    """Ошибка внутри обработчика сообщения: пишем в лог и сообщаем разработчику.
+
+    Возвращаем True - ошибка считается обработанной, polling продолжает работать.
+    """
+    logger.error(
+        "Ошибка при обработке обновления", exc_info=(
+            type(event.exception), event.exception, event.exception.__traceback__
+        )
+    )
+    await notify_error(bot, settings, "Ошибка при обработке сообщения", event.exception)
+    return True
+
+
+def _watch_api_task(task: asyncio.Task, bot: Bot, settings: Settings) -> None:
+    """Если веб-сервер Mini App упал, пока бот работает, сообщаем разработчику."""
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is None:
+        return
+    logger.error(
+        "Веб-сервер Mini App остановился с ошибкой",
+        exc_info=(type(exc), exc, exc.__traceback__),
+    )
+    asyncio.get_running_loop().create_task(
+        notify_error(bot, settings, "Mini App (веб-сервер) упал", exc)
+    )
+
+
+async def run(bot: Bot, settings: Settings) -> None:
+    """Основная работа бота: база, резервная копия, Mini App и polling."""
     logger.info("Экономия памяти aiogram: %s", lean_aiogram.STATUS)
 
-    settings = load_settings()
     settings.storage_dir.mkdir(parents=True, exist_ok=True)
 
     db = await Database.connect(
@@ -60,22 +90,20 @@ async def main() -> None:
     )
 
     # Резервная копия базы при каждом запуске (одна на день, хранится несколько дней).
-    # Сбой копирования не должен мешать работе бота: только пишем в лог.
+    # Сбой копирования не должен мешать работе бота: только пишем в лог
+    # и сообщаем разработчику.
     try:
         backup = await create_daily_backup(db, settings.backups_dir, settings.backups_keep)
         logger.info("Резервная копия базы: %s", backup)
-    except Exception:
+    except Exception as exc:
         logger.exception("Не удалось создать резервную копию базы")
-
-    bot = Bot(
-        token=settings.bot_token,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
-    )
+        await notify_error(bot, settings, "Не удалось создать резервную копию базы", exc)
 
     # Всё, что передано в Dispatcher(...), становится доступно хендлерам
     # как аргумент с тем же именем: async def handler(message, settings: Settings)
     dp = Dispatcher(db=db, settings=settings)
     dp.update.outer_middleware(AdminOnlyMiddleware(settings.admin_id))
+    dp.errors.register(on_handler_error)
     # В чате у бота нет ни кнопок, ни меню: только приветствие. Всё остальное - Mini App.
     dp.include_router(welcome.router)
 
@@ -87,13 +115,23 @@ async def main() -> None:
                     text="Открыть", web_app=WebAppInfo(url=settings.miniapp_url)
                 )
             )
-        except Exception:
+        except Exception as exc:
             logger.exception("Не удалось установить кнопку Mini App")
+            await notify_error(bot, settings, "Не удалось установить кнопку Mini App", exc)
     else:
         logger.warning(
             "MINIAPP_URL не задан: кнопку Mini App нужно настроить в @BotFather "
             "(Bot Settings -> Menu Button)."
         )
+
+    if settings.developer_id is None:
+        logger.warning(
+            "DEVELOPER_ID не задан: сообщения об ошибках и завершении работы "
+            "в Telegram отправляться не будут."
+        )
+
+    # Приветствие - только при самом первом запуске (дальше - по команде /start).
+    await welcome.send_first_launch_welcome(bot, settings)
 
     release_memory()  # отдать ОС память, занятую при запуске
     logger.info("Бот запущен.")
@@ -105,13 +143,45 @@ async def main() -> None:
     )
     api_server = uvicorn.Server(api_config)
     api_task = asyncio.create_task(api_server.serve(), name="mobile-api")
+    api_task.add_done_callback(lambda t: _watch_api_task(t, bot, settings))
     try:
         await dp.start_polling(bot)
     finally:
         api_server.should_exit = True
-        await api_task
+        try:
+            await api_task
+        except Exception:
+            pass  # причина уже записана и отправлена в _watch_api_task
         await db.close()
-        await bot.session.close()
+
+
+async def main() -> None:
+    setup_logging()
+
+    settings = load_settings()
+    bot = Bot(
+        token=settings.bot_token,
+        default=DefaultBotProperties(parse_mode=ParseMode.HTML),
+    )
+
+    # Сообщение о завершении уходит разработчику в любом случае: и при
+    # нормальной остановке (Ctrl+C, SIGTERM), и при аварии (тогда с traceback).
+    reason = "бот остановлен"
+    crash: Exception | None = None
+    try:
+        await run(bot, settings)
+    except asyncio.CancelledError:
+        reason = "остановка по сигналу или Ctrl+C"
+        raise
+    except Exception as exc:
+        reason = "аварийное завершение"
+        crash = exc
+        raise
+    finally:
+        try:
+            await notify_shutdown(bot, settings, reason, crash)
+        finally:
+            await bot.session.close()
 
 
 if __name__ == "__main__":

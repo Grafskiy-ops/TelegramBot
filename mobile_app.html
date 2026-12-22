@@ -107,7 +107,10 @@ button.item:active,.item .tap:active{background:var(--soft)}
 .duo>button:active{transform:scale(.97)}
 .duo b{display:block;font-size:16.5px;font-weight:750;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 
-.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.ctag{position:absolute;top:16px;right:18px;font-size:13px;font-weight:800;letter-spacing:.03em;line-height:1.2;background:linear-gradient(100deg,var(--accent),var(--ac-text));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;pointer-events:none}
+.hero>.lbl{padding-right:90px}
+/* верхний ряд быстрых действий: не больше 4 кнопок в ширину, дальше перенос на новую строку */
+.qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 14px}
 .qa button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 2px 11px;border-radius:18px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;font-weight:650;transition:transform .12s}
 .qa button:active{transform:scale(.95)}
 .qa .qi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glow);color:var(--ac-text)}
@@ -344,8 +347,8 @@ const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}<
 
 /* ═════════ Состояние ═════════ */
 const S={tab:'home',view:null,me:null,sub:{finance:'ops',printer:'works',shopping:'list'},
-  month:curMonth(),txKind:'',workFilter:'all',
-  per:{ops:{mode:'month',start:'',end:''},stats:{mode:'month',start:'',end:''}},ex:{ops:new Set(),stats:new Set()},dd:{ops:false,stats:false}};
+  month:curMonth(),txKind:'',ptxKind:'',workFilter:'all',
+  per:{ops:{mode:'month',start:'',end:''},stats:{mode:'month',start:'',end:''},pstats:{mode:'month',start:'',end:''}},ex:{ops:new Set(),stats:new Set()},dd:{ops:false,stats:false}};
 const C={tx:{},work:{},person:{},pexp:{},item:{},rcpt:{},card:{}};
 const TABS=[['home','Главная','home'],['finance','Финансы','wallet'],['printer','Принтер','printer'],['shopping','Покупки','cart'],['settings','Настройки','settings']];
 
@@ -555,11 +558,15 @@ const segHTML=(act,opts,val,cls='')=>`<div class="seg ${cls}">${opts.map(o=>`<bu
 const chipsHTML=(act,opts,val,extra='')=>`<div class="chips">${opts.map(o=>`<button class="${o.v===val?'on':''}" data-a="${act}" data-v="${esc(o.v)}" ${extra}>${o.l}</button>`).join('')}</div>`;
 const sectionHead=(t,right='')=>`<div class="sec"><h2>${t}</h2>${right}</div>`;
 const emptyHTML=(icon,title,text,btn='')=>`<div class="empty"><div class="ei">${icon}</div><b>${title}</b>${text}${btn}</div>`;
-const heroHTML=(label,inc,exp,bal)=>`<section class="hero"><div class="lbl">${label}</div><div class="big ${bal<0?'neg':''}">${signed(bal)}</div><div class="duo"><div><span class="lbl">Доходы</span><b class="pos">${money(inc)}</b></div><div><span class="lbl">Расходы</span><b>${money(exp)}</b></div></div></section>`;
+const heroHTML=(label,inc,exp,bal,o={})=>{
+  /* o.tag — подпись-градиент в правом верхнем углу; o.nav — «Доходы»/«Расходы» нажимаются и ведут в Финансы → Операции */
+  const box=(kind,lbl,val,cls)=>o.nav?`<button data-a="go-fin" data-kind="${kind}"><span class="lbl">${lbl}</span><b${cls?` class="${cls}"`:''}>${val}</b></button>`:`<div><span class="lbl">${lbl}</span><b${cls?` class="${cls}"`:''}>${val}</b></div>`;
+  return `<section class="hero">${o.tag?`<span class="ctag">${o.tag}</span>`:''}<div class="lbl">${label}</div><div class="big ${bal<0?'neg':''}">${signed(bal)}</div><div class="duo">${box('income','Доходы',money(inc),'pos')+box('expense','Расходы',money(exp),'')}</div></section>`;
+};
 const printerHeroHTML=x=>{
   const profit=Number(x.printer_profit||0);
   const box=(lbl,val,cls,sub,filter)=>`<button data-a="go" data-tab="printer" data-sub="${sub}"${filter?` data-filter="${filter}"`:''}><span class="lbl">${lbl}</span><b${cls?` class="${cls}"`:''}>${val}</b></button>`;
-  return `<section class="hero hero-p"><div class="lbl">Чистая прибыль</div><div class="big ${profit<0?'neg':''}">${signed(profit)}</div><div class="duo">${
+  return `<section class="hero hero-p"><span class="ctag">Принтер</span><div class="lbl">Чистая прибыль</div><div class="big ${profit<0?'neg':''}">${signed(profit)}</div><div class="duo">${
     box('Расходы',money(x.printer_expense),'','expenses')+
     box('К оплате',money(x.unpaid),x.unpaid>0?'neg':'','works','unpaid')+
     box('Неоплаченные работы',x.unpaid_works,'','works','unpaid')+
@@ -575,14 +582,13 @@ async function home(){
   const x=await api('overview');
   const d=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
   return {title:S.me?.name?`Привет, ${S.me.name}`:'Главная',sub:cap(d),html:`
-    ${heroHTML('Баланс за месяц',x.income,x.expense,x.income-x.expense)}
     <div class="qa">
       <button data-a="qa-tx" data-kind="expense"><span class="qi">${ico('down')}</span>Расход</button>
       <button data-a="qa-tx" data-kind="income"><span class="qi">${ico('up')}</span>Доход</button>
       <button data-a="qa-work"><span class="qi">${ico('printer')}</span>Работа</button>
       <button data-a="qa-item"><span class="qi">${ico('cart')}</span>Товар</button>
     </div>
-    ${sectionHead('Принтер',`<button class="link" data-a="go" data-tab="printer">Открыть ›</button>`)}
+    ${heroHTML('Баланс за месяц',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true})}
     ${printerHeroHTML(x)}`};
 }
 
@@ -604,7 +610,7 @@ const exQuery=sc=>encodeURIComponent([...S.ex[sc]].join(','));
 const perModeHTML=sc=>chipsHTML('per-mode',[{v:'month',l:'По месяцам'},{v:'range',l:'За период'}],S.per[sc].mode,`data-scope="${sc}"`);
 const periodHTML=sc=>{
   const p=S.per[sc];if(p.mode==='month')return monthNav();
-  return `<div class="btn-row" style="margin-bottom:14px"><div class="field" style="margin:0"><label>С</label><input class="input" type="date" data-change="range" data-scope="${sc}" data-k="start" value="${esc(p.start)}" ${p.end?`max="${esc(p.end)}"`:''}></div><div class="field" style="margin:0"><label>По</label><input class="input" type="date" data-change="range" data-scope="${sc}" data-k="end" value="${esc(p.end)}" ${p.start?`min="${esc(p.start)}"`:''}></div></div>${sc==='ops'?'<div class="per-hint">Чтобы увидеть один день, выберите одну и ту же дату в обоих полях. Пустое поле — без ограничения.</div>':''}`;
+  return `<div class="btn-row" style="margin-bottom:14px"><div class="field" style="margin:0"><label>С</label><input class="input" type="date" data-change="range" data-scope="${sc}" data-k="start" value="${esc(p.start)}" ${p.end?`max="${esc(p.end)}"`:''}></div><div class="field" style="margin:0"><label>По</label><input class="input" type="date" data-change="range" data-scope="${sc}" data-k="end" value="${esc(p.end)}" ${p.start?`min="${esc(p.start)}"`:''}></div></div>${sc==='ops'||sc==='pstats'?'<div class="per-hint">Чтобы увидеть один день, выберите одну и ту же дату в обоих полях. Пустое поле — без ограничения.</div>':''}`;
 };
 const catDropdown=sc=>{
   const ex=S.ex[sc],keys=Object.keys(cats),on=keys.length-ex.size,open=S.dd[sc];
@@ -612,19 +618,23 @@ const catDropdown=sc=>{
 };
 const redrawDD=sc=>{const el=$('#dd-'+sc);if(el)el.outerHTML=catDropdown(sc)};
 
-async function financeOps(seg){
-  const p=S.per.ops,q=perQuery('ops'),ex=exQuery('ops');
-  const [list,s]=await Promise.all([
-    api(`transactions?${q}${q?'&':''}${S.txKind?'kind='+S.txKind+'&':''}excluded=${ex}`),
-    api(`finance/stats?${q||'start=1970-01-01'}&excluded=${ex}`)]);
-  C.tx={};list.forEach(t=>C.tx[t.id]=t);
+/* список операций, сгруппированный по дням (общий для «Финансы → Операции» и «Принтер → Статистика») */
+function txGroupsHTML(list){
   const groups={};list.forEach(t=>{const k=dayKey(t.created_at);(groups[k]||(groups[k]=[])).push(t)});
   const row=t=>{
     const inc=t.kind==='income',name=t.custom_title||cats[t.category]||t.category;
     const sub=[t.custom_title?cats[t.category]:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · ');
     return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${catIcon[t.category]||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${inc?'+':'−'}${money(t.amount)}</span></button>`;
   };
-  const body=Object.keys(groups).sort().reverse().map(k=>`<div class="day"><span>${esc(dayLabel(k))}</span></div><div class="card list">${groups[k].map(row).join('')}</div>`).join('');
+  return Object.keys(groups).sort().reverse().map(k=>`<div class="day"><span>${esc(dayLabel(k))}</span></div><div class="card list">${groups[k].map(row).join('')}</div>`).join('');
+}
+async function financeOps(seg){
+  const p=S.per.ops,q=perQuery('ops'),ex=exQuery('ops');
+  const [list,s]=await Promise.all([
+    api(`transactions?${q}${q?'&':''}${S.txKind?'kind='+S.txKind+'&':''}excluded=${ex}`),
+    api(`finance/stats?${q||'start=1970-01-01'}&excluded=${ex}`)]);
+  C.tx={};list.forEach(t=>C.tx[t.id]=t);
+  const body=txGroupsHTML(list);
   const filtered=S.ex.ops.size>0;
   return {title:'Финансы',sub:'Доходы и расходы',fab:{label:'Операция',act:'add-tx'},html:`${seg}${perModeHTML('ops')}${periodHTML('ops')}${heroHTML(p.mode==='month'?'Баланс за месяц':'Баланс · '+perTitle('ops'),s.income,s.expense,s.balance)}
     ${catDropdown('ops')}
@@ -648,7 +658,7 @@ async function financeStats(seg){
 /* ── Принтер ── */
 async function printer(){
   const sub=S.sub.printer;
-  const seg=segHTML('p-sub',[{v:'works',l:'Работы'},{v:'clients',l:'Клиенты'},{v:'expenses',l:'Расходы'}],sub);
+  const seg=segHTML('p-sub',[{v:'works',l:'Работы'},{v:'clients',l:'Клиенты'},{v:'stats',l:'Статистика'},{v:'expenses',l:'Расходы'}],sub,'s5');
   if(sub==='works'){
     const w=await api('works?status='+S.workFilter);C.work={};w.forEach(x=>C.work[x.id]=x);
     const card=x=>`<div class="card"><div class="work-top"><div><div class="nm">${esc(x.title)}</div><div class="meta">${esc(x.person)} · ${x.pages} стр. · ${esc(shortDate(x.created_at))}</div></div><div class="price">${money(x.price)}</div></div>
@@ -657,7 +667,7 @@ async function printer(){
         <button class="st ${x.is_paid?'ok':''}" data-a="${x.is_paid?'w-unpay':'w-pay'}" data-id="${x.id}">${ico(x.is_paid?'check':'cash')}${x.is_paid?'Оплачена':'Оплатить'}</button>
         <button class="icon-btn" data-a="w-menu" data-id="${x.id}" aria-label="Ещё">${ico('dots')}</button>
       </div></div>`;
-    return {title:'Принтер',sub:'Работы, клиенты и расходы',fab:{label:'Работа',act:'add-work'},html:`${seg}
+    return {title:'Принтер',sub:'Работы, клиенты, статистика и расходы',fab:{label:'Работа',act:'add-work'},html:`${seg}
       ${chipsHTML('w-filter',[{v:'all',l:'Все'},{v:'unprinted',l:'Не распечатаны'},{v:'unpaid',l:'Не оплачены'}],S.workFilter)}
       ${w.map(card).join('')||emptyHTML('🖨️','Работ нет','Загрузите PDF — страницы и цена посчитаются сами.')}
       <button class="link" data-a="p-settings">⚙ Цена за страницу и режим ›</button>`};
@@ -666,9 +676,23 @@ async function printer(){
     const p=await api('people');C.person={};p.forEach(x=>C.person[x.id]=x);
     return {title:'Принтер',sub:'Клиенты',fab:{label:'Клиент',act:'add-client'},html:`${seg}${p.length?`<div class="card list">${p.map(x=>`<button class="item" data-a="c-menu" data-id="${x.id}"><span class="av">${esc((x.name||'?').trim().charAt(0).toUpperCase())}</span><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">Получено ${money(x.received)}</span></span><span class="amt ${x.debt>0?'neg':'muted'}">${x.debt>0?money(x.debt):'без долга'}</span></button>`).join('')}</div>`:emptyHTML('👤','Клиентов нет','Добавьте первого клиента, чтобы загружать работы.')}`};
   }
+  if(sub==='stats')return printerStats(seg);
   const e=await api('printer/expenses');C.pexp={};e.forEach(x=>C.pexp[x.id]=x);
   const total=e.reduce((a,x)=>a+Number(x.amount||0),0);
   return {title:'Принтер',sub:'Расходы на принтер',fab:{label:'Расход',act:'add-pexp'},html:`${seg}${e.length?`<div class="card"><div class="lbl">Всего расходов</div><div class="price" style="font-size:26px;margin-top:4px">${money(total)}</div></div><div class="card list">${e.map(x=>`<button class="item" data-a="pexp-menu" data-id="${x.id}"><span class="av">🖨️</span><span class="grow"><span class="nm">${esc(x.description||'Без описания')}</span><span class="meta">${esc(shortDate(x.created_at))} · ${methods[x.method]||''}</span></span><span class="amt">${money(x.amount)}</span></button>`).join('')}</div>`:emptyHTML('🧾','Расходов нет','Картриджи, бумага, ремонт — всё записывайте здесь.')}`};
+}
+
+/* Принтер → Статистика: то же, что «Финансы → Операции», но только по принтеру (категория «Принтер») */
+async function printerStats(seg){
+  const p=S.per.pstats,q=perQuery('pstats');
+  const [list,s]=await Promise.all([
+    api(`transactions?${q}${q?'&':''}${S.ptxKind?'kind='+S.ptxKind+'&':''}category=printer`),
+    api(`finance/stats?${q||'start=1970-01-01'}&category=printer`)]);
+  C.tx={};list.forEach(t=>C.tx[t.id]=t);
+  const body=txGroupsHTML(list);
+  return {title:'Принтер',sub:'Статистика',html:`${seg}${perModeHTML('pstats')}${periodHTML('pstats')}${heroHTML(p.mode==='month'?'Баланс принтера за месяц':'Принтер · '+perTitle('pstats'),s.income,s.expense,s.balance)}
+    ${chipsHTML('ptx-kind',[{v:'',l:'Все'},{v:'income',l:'Доходы'},{v:'expense',l:'Расходы'}],S.ptxKind)}
+    ${body||emptyHTML('🧾','Операций нет','В этом периоде по принтеру ничего не записано.')}`};
 }
 
 /* ── Покупки ── */
@@ -760,6 +784,9 @@ A.go=d=>{S.tab=d.tab;S.view=null;if(d.sub)S.sub[d.tab]=d.sub;if(d.filter)S.workF
 A['fin-sub']=d=>{S.sub.finance=d.v;render({skeleton:true})};
 A.month=d=>{S.month=shiftMonth(S.month,+d.d);render()};
 A['tx-kind']=d=>{S.txKind=d.v;render()};
+A['ptx-kind']=d=>{S.ptxKind=d.v;render()};
+/* с главной: карточки «Доходы»/«Расходы» → Финансы → Операции за текущий месяц с нужным типом */
+A['go-fin']=d=>{S.tab='finance';S.view=null;S.sub.finance='ops';S.txKind=d.kind;S.month=curMonth();S.per.ops={mode:'month',start:'',end:''};S.ex.ops.clear();S.dd.ops=false;render({skeleton:true})};
 A['per-mode']=d=>{S.per[d.scope].mode=d.v;render()};
 A.dd=d=>{S.dd[d.scope]=!S.dd[d.scope];redrawDD(d.scope)};
 A.excl=d=>{const e=S.ex[d.scope];e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD(d.scope);render()};

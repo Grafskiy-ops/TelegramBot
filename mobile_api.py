@@ -412,7 +412,8 @@ def create_app(db, settings: Settings) -> FastAPI:
         return {"ok":True}
 
     @app.get("/api/finance/stats")
-    async def finance_stats(month:str|None=None, start:str|None=None, end:str|None=None, excluded:str=""):
+    async def finance_stats(month:str|None=None, start:str|None=None, end:str|None=None, excluded:str="", category:str|None=None):
+        """category — считать только одну категорию (например, printer для «Принтер → Статистика»)."""
         month=month or datetime.now().strftime("%Y-%m")
         custom=bool(start or end)
         if not custom:
@@ -422,7 +423,11 @@ def create_app(db, settings: Settings) -> FastAPI:
             date.fromisoformat(start); end_date=date.fromisoformat(end)
             if custom and end_date<date.max: end=(end_date+timedelta(days=1)).isoformat()
         except ValueError: raise HTTPException(422,"Неверный формат периода")
-        async with db.conn.execute("SELECT kind,category,CASE WHEN category='printer' THEN '' ELSE COALESCE(custom_title,'') END title,SUM(amount) amount,COUNT(*) n FROM transactions WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<? GROUP BY kind,category,title ORDER BY kind,amount DESC",(start,end)) as c: raw=[dict(r) for r in await c.fetchall()]
+        sql="SELECT kind,category,CASE WHEN category='printer' THEN '' ELSE COALESCE(custom_title,'') END title,SUM(amount) amount,COUNT(*) n FROM transactions WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<?"
+        args=[start,end]
+        if category: sql+=" AND category=?"; args.append(category)
+        sql+=" GROUP BY kind,category,title ORDER BY kind,amount DESC"
+        async with db.conn.execute(sql,args) as c: raw=[dict(r) for r in await c.fetchall()]
         excluded_set={x for x in excluded.split(",") if x}
         rows=[r for r in raw if f"{r['kind']}:{r['category']}:{r['title']}" not in excluded_set and r['category'] not in excluded_set]
         totals={k:sum(r['amount'] for r in rows if r['kind']==k) for k in ('income','expense')}
