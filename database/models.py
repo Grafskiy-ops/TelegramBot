@@ -256,12 +256,14 @@ class ShoppingPrice:
 
     price: Decimal
     created_at: datetime
+    note: str | None = None  # примечание к цене («от 3-х штук»)
 
     @classmethod
     def from_row(cls, row: sqlite3.Row) -> Self:
         return cls(
             price=from_cents(row["price"]),
             created_at=datetime.fromisoformat(row["created_at"]),
+            note=row["note"],
         )
 
 

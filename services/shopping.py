@@ -246,9 +246,12 @@ async def delete_receipt_item(db: Database, item_id: int) -> bool:
         return await repo.delete_receipt_item(conn, item_id)
 
 
-async def set_price(db: Database, item_id: int, price: Decimal) -> None:
+async def set_price(
+    db: Database, item_id: int, price: Decimal, note: str | None = None
+) -> None:
+    """Записывает цену покупки; note - примечание к цене («от 3-х штук»)."""
     async with db.transaction() as conn:
-        await repo.set_price(conn, item_id, price, datetime.now())
+        await repo.set_price(conn, item_id, price, datetime.now(), note=note)
 
 
 async def skip_price(db: Database, item: ShoppingItem) -> Decimal | None:

@@ -10,10 +10,17 @@ import aiosqlite
 
 from database.money import to_cents
 
-# Версия схемы лежит в самой базе (PRAGMA user_version). Схема одна, миграций нет:
-# базу создаёт бот при первом запуске. Меняете схему - поднимите номер и пересоздайте
-# файл storage/database.db (или напишите миграцию под свои данные).
-SCHEMA_VERSION = 1
+# Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
+# запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
+# либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
+SCHEMA_VERSION = 2
+
+# Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
+# дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
+MIGRATIONS: dict[int, str] = {
+    # v2: примечание к цене покупки («от 3-х штук») в истории цен.
+    1: "ALTER TABLE shopping_prices ADD COLUMN note TEXT",
+}
 
 # ----------------------------------------------------------------------------------
 # Правила хранения данных (общие для всех таблиц)
@@ -158,12 +165,14 @@ CREATE TABLE IF NOT EXISTS shopping_items (
 
 -- price здесь - цена за ОДНУ единицу (цена в чеке / количество), копейки.
 -- item_id - из какой позиции пришла цена (NULL, если позицию удалили).
+-- note - примечание к цене («от 3-х штук»), показывается в истории цен; NULL - нет.
 CREATE TABLE IF NOT EXISTS shopping_prices (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     product_id INTEGER NOT NULL REFERENCES shopping_products(id) ON DELETE CASCADE,
     item_id    INTEGER REFERENCES shopping_items(id) ON DELETE SET NULL,
     price      INTEGER NOT NULL CHECK (price >= 0),
-    created_at TEXT    NOT NULL CHECK (created_at GLOB {_DT})
+    created_at TEXT    NOT NULL CHECK (created_at GLOB {_DT}),
+    note       TEXT
 );
 
 -- Карта магазина: file_id картинки со штрихкодом в Telegram.
@@ -265,11 +274,17 @@ class Database:
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'people'"
         )
         has_tables = await cursor.fetchone() is not None
+        if has_tables:
+            while version in MIGRATIONS and version < SCHEMA_VERSION:
+                await self._conn.execute(MIGRATIONS[version])
+                version += 1
+                await self._conn.execute(f"PRAGMA user_version = {version}")
+            await self._conn.commit()
         if has_tables and version != SCHEMA_VERSION:
             raise RuntimeError(
                 f"База данных создана по другой схеме (версия {version}, "
-                f"нужна {SCHEMA_VERSION}). Миграций нет: удалите файл базы, "
-                "бот создаст новую."
+                f"нужна {SCHEMA_VERSION}). Автоматической миграции нет: "
+                "удалите файл базы, бот создаст новую."
             )
 
         await self._conn.executescript(SCHEMA)

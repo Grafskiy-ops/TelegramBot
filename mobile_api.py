@@ -198,7 +198,11 @@ def create_app(db, settings: Settings) -> FastAPI:
     async def rename_person(pid:int, request:Request):
         b=await request.json(); name=" ".join(str(b.get("name","")).split())
         if not name or len(name)>120: raise HTTPException(422,"Введите имя клиента")
-        async with db.transaction() as c: ok=await people_db.rename(c,pid,name)
+        async with db.transaction() as c:
+            old=await people_db.get(c,pid)
+            ok=await people_db.rename(c,pid,name)
+            # оплаты клиента в «Финансах» названы «… — Имя»: переименовываем и их, чтобы связь с клиентом не пропала
+            if ok and old and old.name!=name: await tx_db.rename_person_titles(c,old.name,name)
         if not ok: raise HTTPException(404,"Клиент не найден")
         return {"ok":True}
 
@@ -356,11 +360,28 @@ def create_app(db, settings: Settings) -> FastAPI:
         if await expense_service.delete_printer_expense(db,eid) is None: raise HTTPException(404,"Расход не найден")
         return {"ok":True}
 
+    async def _people_skip_sql(excluded_people:str)->tuple[str,list]:
+        """SQL-условие «не учитывать доходы выбранных клиентов принтера».
+
+        Оплата работы, погашение долга и аванс пишутся в «Финансы» с названием «… — Имя клиента»,
+        поэтому клиент определяется по этому окончанию. Расходы принтера и операции других
+        категорий к клиентам не относятся и не отфильтровываются."""
+        ids=[int(x) for x in excluded_people.split(",") if x.strip().isdigit()]
+        if not ids: return "",[]
+        async with db.conn.execute("SELECT name FROM people WHERE id IN ("+",".join("?"*len(ids))+")",ids) as c: names=[r["name"] for r in await c.fetchall()]
+        sql="";args=[]
+        for name in names:
+            suffix=" — "+name
+            sql+=" AND NOT (kind='income' AND category='printer' AND length(COALESCE(custom_title,''))>=? AND substr(custom_title,-?)=?)"
+            args+=[len(suffix),len(suffix),suffix]
+        return sql,args
+
     @app.get("/api/transactions")
     async def get_transactions(month:str|None=None, kind:str|None=None, start:str|None=None, end:str|None=None,
-                               category:str|None=None, title:str|None=None, excluded:str=""):
+                               category:str|None=None, title:str|None=None, excluded:str="", excluded_people:str=""):
         """Операции за месяц (month) или за период (start/end включительно, можно только одну границу).
-        category — одна категория, title — название «Другого» (как в статистике), excluded — отключённые категории."""
+        category — одна категория, title — название «Другого» (как в статистике), excluded — отключённые категории,
+        excluded_people — id клиентов принтера, чьи оплаты не учитываются."""
         sql="SELECT id,kind,method,category,custom_title,amount,created_at FROM transactions WHERE 1=1";args=[]
         if start or end:
             try:
@@ -376,6 +397,7 @@ def create_app(db, settings: Settings) -> FastAPI:
         known={c.value for c in Category}
         skip=[x for x in excluded.split(",") if x in known]
         if skip:sql+=" AND category NOT IN ("+",".join("?"*len(skip))+")";args+=skip
+        psql,pargs=await _people_skip_sql(excluded_people);sql+=psql;args+=pargs
         sql+=" ORDER BY created_at DESC,id DESC LIMIT 500"
         async with db.conn.execute(sql,args) as c:return [dict(r) for r in await c.fetchall()]
 
@@ -412,8 +434,9 @@ def create_app(db, settings: Settings) -> FastAPI:
         return {"ok":True}
 
     @app.get("/api/finance/stats")
-    async def finance_stats(month:str|None=None, start:str|None=None, end:str|None=None, excluded:str="", category:str|None=None):
-        """category — считать только одну категорию (например, printer для «Принтер → Статистика»)."""
+    async def finance_stats(month:str|None=None, start:str|None=None, end:str|None=None, excluded:str="", category:str|None=None, excluded_people:str=""):
+        """category — считать только одну категорию (например, printer для «Принтер → Статистика»),
+        excluded_people — id клиентов принтера, чьи оплаты не учитываются."""
         month=month or datetime.now().strftime("%Y-%m")
         custom=bool(start or end)
         if not custom:
@@ -426,6 +449,7 @@ def create_app(db, settings: Settings) -> FastAPI:
         sql="SELECT kind,category,CASE WHEN category='printer' THEN '' ELSE COALESCE(custom_title,'') END title,SUM(amount) amount,COUNT(*) n FROM transactions WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<?"
         args=[start,end]
         if category: sql+=" AND category=?"; args.append(category)
+        psql,pargs=await _people_skip_sql(excluded_people); sql+=psql; args+=pargs
         sql+=" GROUP BY kind,category,title ORDER BY kind,amount DESC"
         async with db.conn.execute(sql,args) as c: raw=[dict(r) for r in await c.fetchall()]
         excluded_set={x for x in excluded.split(",") if x}
@@ -446,7 +470,7 @@ def create_app(db, settings: Settings) -> FastAPI:
     @app.get("/api/shopping/history")
     async def shopping_history():
         async with db.conn.execute("SELECT p.id,p.name,COUNT(s.id) count,MIN(s.price) min_price,MAX(s.price) max_price FROM shopping_products p LEFT JOIN shopping_prices s ON s.product_id=p.id GROUP BY p.id ORDER BY p.name_key") as c: products=[dict(r) for r in await c.fetchall()]
-        async with db.conn.execute("SELECT product_id,price,created_at FROM shopping_prices ORDER BY created_at,id") as c: prices=[dict(r) for r in await c.fetchall()]
+        async with db.conn.execute("SELECT product_id,price,created_at,note FROM shopping_prices ORDER BY created_at,id") as c: prices=[dict(r) for r in await c.fetchall()]
         by_product={}
         for item in prices: by_product.setdefault(item["product_id"],[]).append(item)
         for p in products:p["history"]=by_product.get(p["id"],[])
@@ -475,7 +499,10 @@ def create_app(db, settings: Settings) -> FastAPI:
         if "bought" in b:
             ok=await (shop_service.mark_bought(db,iid) if b["bought"] else shop_service.unmark_bought(db,iid))
         else:
-            ok=await shop_service.change_quantity(db,iid,Decimal(str(b.get("quantity",item.quantity))),b.get("note",item.note))
+            try: qty=Decimal(str(b.get("quantity",item.quantity)).replace(",","."))
+            except InvalidOperation: raise HTTPException(422,"Введите количество числом")
+            if not qty.is_finite() or qty<=0: raise HTTPException(422,"Количество должно быть больше нуля")
+            ok=await shop_service.change_quantity(db,iid,qty,b.get("note",item.note))
         if not ok:raise HTTPException(404,"Товар не найден")
         return {"ok":True}
 
@@ -491,7 +518,9 @@ def create_app(db, settings: Settings) -> FastAPI:
     @app.post("/api/shopping/{iid}/price")
     async def shopping_price(iid:int,request:Request):
         b=await request.json();price=_cents(b.get("price"))
-        await shop_service.set_price(db,iid,price)
+        note=" ".join(str(b.get("note") or "").split())
+        if len(note)>200: raise HTTPException(422,"Примечание слишком длинное (до 200 символов)")
+        await shop_service.set_price(db,iid,price,note or None)
         return {"ok":True}
 
     @app.get("/api/shopping/cards")

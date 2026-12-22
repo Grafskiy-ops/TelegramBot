@@ -212,6 +212,7 @@ input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:
 /* ───────── Количество в списке покупок ───────── */
 .qty{flex:none;display:inline-flex;align-items:baseline;gap:4px;max-width:42%;padding:6px 12px;border-radius:12px;background:var(--soft);border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .qty b{font-size:17px;font-weight:800}
+.pnote{color:var(--muted);font-weight:600}
 .qty span{font-size:13px;font-weight:650;color:var(--muted)}
 .done .qty{opacity:.6}
 
@@ -348,7 +349,8 @@ const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}<
 /* ═════════ Состояние ═════════ */
 const S={tab:'home',view:null,me:null,sub:{finance:'ops',printer:'works',shopping:'list'},
   month:curMonth(),txKind:'',ptxKind:'',workFilter:'all',
-  per:{ops:{mode:'month',start:'',end:''},stats:{mode:'month',start:'',end:''},pstats:{mode:'month',start:'',end:''}},ex:{ops:new Set(),stats:new Set()},dd:{ops:false,stats:false}};
+  per:{ops:{mode:'month',start:'',end:''},stats:{mode:'month',start:'',end:''},pstats:{mode:'month',start:'',end:''}},ex:{ops:new Set(),stats:new Set()},dd:{ops:false,stats:false,ppl:false},
+  people:[],exPeople:new Set()}; // people — клиенты для фильтра «Принтер → Статистика»; exPeople — id отключённых клиентов
 const C={tx:{},work:{},person:{},pexp:{},item:{},rcpt:{},card:{}};
 const TABS=[['home','Главная','home'],['finance','Финансы','wallet'],['printer','Принтер','printer'],['shopping','Покупки','cart'],['settings','Настройки','settings']];
 
@@ -616,7 +618,14 @@ const catDropdown=sc=>{
   const ex=S.ex[sc],keys=Object.keys(cats),on=keys.length-ex.size,open=S.dd[sc];
   return `<div class="dd" id="dd-${sc}"><div class="dd-bar"><button class="dd-btn ${open?'open':''}" data-a="dd" data-scope="${sc}" aria-expanded="${open}"><span class="dd-l">${DD_LABEL[sc]}</span><span class="dd-v">${ex.size?on+' из '+keys.length:'Все'}</span><span class="dd-ch">${ico('chev')}</span></button><button class="btn sm" data-a="excl-reset" data-scope="${sc}" ${ex.size?'':'disabled'}>Сбросить</button></div>${open?`<div class="dd-panel">${keys.map(k=>`<button class="dd-row ${ex.has(k)?'':'on'}" data-a="excl" data-scope="${sc}" data-v="${k}"><span class="cb">${ico('check')}</span><span>${catIcon[k]} ${cats[k]}</span></button>`).join('')}</div>`:''}</div>`;
 };
-const redrawDD=sc=>{const el=$('#dd-'+sc);if(el)el.outerHTML=catDropdown(sc)};
+/* выбор клиентов в «Принтер → Статистика» — устроен так же, как выбор категорий */
+const pplQuery=()=>encodeURIComponent([...S.exPeople].join(','));
+const peopleDropdown=()=>{
+  const ex=S.exPeople,list=S.people,on=list.length-ex.size,open=S.dd.ppl;
+  const panel=list.length?list.map(x=>`<button class="dd-row ${ex.has(String(x.id))?'':'on'}" data-a="pex" data-v="${x.id}"><span class="cb">${ico('check')}</span><span>${esc(x.name)}</span></button>`).join(''):'<div class="meta" style="grid-column:1/-1;padding:10px">Клиентов пока нет</div>';
+  return `<div class="dd" id="dd-ppl"><div class="dd-bar"><button class="dd-btn ${open?'open':''}" data-a="dd" data-scope="ppl" aria-expanded="${open}"><span class="dd-l">Клиенты</span><span class="dd-v">${ex.size?on+' из '+list.length:'Все'}</span><span class="dd-ch">${ico('chev')}</span></button><button class="btn sm" data-a="pex-reset" ${ex.size?'':'disabled'}>Сбросить</button></div>${open?`<div class="dd-panel">${panel}</div>`:''}${ex.size?'<div class="per-hint" style="margin-top:8px">Не учитываются оплаты отключённых клиентов. Расходы принтера не привязаны к клиентам и учитываются всегда.</div>':''}</div>`;
+};
+const redrawDD=sc=>{const el=$('#dd-'+sc);if(el)el.outerHTML=sc==='ppl'?peopleDropdown():catDropdown(sc)};
 
 /* список операций, сгруппированный по дням (общий для «Финансы → Операции» и «Принтер → Статистика») */
 function txGroupsHTML(list){
@@ -629,14 +638,12 @@ function txGroupsHTML(list){
   return Object.keys(groups).sort().reverse().map(k=>`<div class="day"><span>${esc(dayLabel(k))}</span></div><div class="card list">${groups[k].map(row).join('')}</div>`).join('');
 }
 async function financeOps(seg){
-  const p=S.per.ops,q=perQuery('ops'),ex=exQuery('ops');
-  const [list,s]=await Promise.all([
-    api(`transactions?${q}${q?'&':''}${S.txKind?'kind='+S.txKind+'&':''}excluded=${ex}`),
-    api(`finance/stats?${q||'start=1970-01-01'}&excluded=${ex}`)]);
+  const q=perQuery('ops'),ex=exQuery('ops');
+  const list=await api(`transactions?${q}${q?'&':''}${S.txKind?'kind='+S.txKind+'&':''}excluded=${ex}`);
   C.tx={};list.forEach(t=>C.tx[t.id]=t);
   const body=txGroupsHTML(list);
   const filtered=S.ex.ops.size>0;
-  return {title:'Финансы',sub:'Доходы и расходы',fab:{label:'Операция',act:'add-tx'},html:`${seg}${perModeHTML('ops')}${periodHTML('ops')}${heroHTML(p.mode==='month'?'Баланс за месяц':'Баланс · '+perTitle('ops'),s.income,s.expense,s.balance)}
+  return {title:'Финансы',sub:'Доходы и расходы',fab:{label:'Операция',act:'add-tx'},html:`${seg}${perModeHTML('ops')}${periodHTML('ops')}
     ${catDropdown('ops')}
     ${chipsHTML('tx-kind',[{v:'',l:'Все'},{v:'income',l:'Доходы'},{v:'expense',l:'Расходы'}],S.txKind)}
     ${body||emptyHTML('🧾','Операций нет',filtered?'По выбранным категориям и датам ничего не найдено.':'В этом периоде пока ничего не записано.')}`};
@@ -658,7 +665,7 @@ async function financeStats(seg){
 /* ── Принтер ── */
 async function printer(){
   const sub=S.sub.printer;
-  const seg=segHTML('p-sub',[{v:'works',l:'Работы'},{v:'clients',l:'Клиенты'},{v:'stats',l:'Статистика'},{v:'expenses',l:'Расходы'}],sub,'s5');
+  const seg=segHTML('p-sub',[{v:'works',l:'Работы'},{v:'clients',l:'Клиенты'},{v:'expenses',l:'Расходы'},{v:'stats',l:'Статистика'}],sub,'s5');
   if(sub==='works'){
     const w=await api('works?status='+S.workFilter);C.work={};w.forEach(x=>C.work[x.id]=x);
     const card=x=>`<div class="card"><div class="work-top"><div><div class="nm">${esc(x.title)}</div><div class="meta">${esc(x.person)} · ${x.pages} стр. · ${esc(shortDate(x.created_at))}</div></div><div class="price">${money(x.price)}</div></div>
@@ -667,7 +674,7 @@ async function printer(){
         <button class="st ${x.is_paid?'ok':''}" data-a="${x.is_paid?'w-unpay':'w-pay'}" data-id="${x.id}">${ico(x.is_paid?'check':'cash')}${x.is_paid?'Оплачена':'Оплатить'}</button>
         <button class="icon-btn" data-a="w-menu" data-id="${x.id}" aria-label="Ещё">${ico('dots')}</button>
       </div></div>`;
-    return {title:'Принтер',sub:'Работы, клиенты, статистика и расходы',fab:{label:'Работа',act:'add-work'},html:`${seg}
+    return {title:'Принтер',sub:'Работы, клиенты, расходы и статистика',fab:{label:'Работа',act:'add-work'},html:`${seg}
       ${chipsHTML('w-filter',[{v:'all',l:'Все'},{v:'unprinted',l:'Не распечатаны'},{v:'unpaid',l:'Не оплачены'}],S.workFilter)}
       ${w.map(card).join('')||emptyHTML('🖨️','Работ нет','Загрузите PDF — страницы и цена посчитаются сами.')}
       <button class="link" data-a="p-settings">⚙ Цена за страницу и режим ›</button>`};
@@ -685,12 +692,17 @@ async function printer(){
 /* Принтер → Статистика: то же, что «Финансы → Операции», но только по принтеру (категория «Принтер») */
 async function printerStats(seg){
   const p=S.per.pstats,q=perQuery('pstats');
+  S.people=await api('people');
+  const known=new Set(S.people.map(x=>String(x.id)));
+  [...S.exPeople].forEach(id=>{if(!known.has(id))S.exPeople.delete(id)}); // удалённых клиентов в фильтре не держим
+  const pq=`excluded_people=${pplQuery()}`;
   const [list,s]=await Promise.all([
-    api(`transactions?${q}${q?'&':''}${S.ptxKind?'kind='+S.ptxKind+'&':''}category=printer`),
-    api(`finance/stats?${q||'start=1970-01-01'}&category=printer`)]);
+    api(`transactions?${q}${q?'&':''}${S.ptxKind?'kind='+S.ptxKind+'&':''}category=printer&${pq}`),
+    api(`finance/stats?${q||'start=1970-01-01'}&category=printer&${pq}`)]);
   C.tx={};list.forEach(t=>C.tx[t.id]=t);
   const body=txGroupsHTML(list);
   return {title:'Принтер',sub:'Статистика',html:`${seg}${perModeHTML('pstats')}${periodHTML('pstats')}${heroHTML(p.mode==='month'?'Баланс принтера за месяц':'Принтер · '+perTitle('pstats'),s.income,s.expense,s.balance)}
+    ${peopleDropdown()}
     ${chipsHTML('ptx-kind',[{v:'',l:'Все'},{v:'income',l:'Доходы'},{v:'expense',l:'Расходы'}],S.ptxKind)}
     ${body||emptyHTML('🧾','Операций нет','В этом периоде по принтеру ничего не записано.')}`};
 }
@@ -712,7 +724,7 @@ async function shopping(){
       const n=Number(i.quantity);
       return {q:String(Number.isFinite(n)&&n>0?+n.toFixed(3):(i.quantity||1)).replace('.',','),u:'шт',extra:note};
     };
-    const row=i=>{const q=qtyOf(i);return `<div class="item ${i.bought_at?'done':''}"><button class="chk ${i.bought_at?'on':''}" data-a="s-toggle" data-id="${i.id}" data-v="${i.bought_at?'':'1'}" aria-label="Отметить">${ico('check')}</button><button class="tap grow" data-a="s-menu" data-id="${i.id}"><span class="nm">${esc(i.name)}</span><span class="meta">${q.extra?esc(q.extra)+' · ':''}${priceTxt(i)}</span></button><button class="qty" data-a="s-menu" data-id="${i.id}" aria-label="Количество"><b>${esc(q.q)}</b><span>${esc(q.u)}</span></button>${i.bought_at?`<button class="mini" data-a="s-price" data-id="${i.id}">Цена</button>`:''}</div>`};
+    const row=i=>{const q=qtyOf(i);return `<div class="item ${i.bought_at?'done':''}"><button class="chk ${i.bought_at?'on':''}" data-a="s-toggle" data-id="${i.id}" data-v="${i.bought_at?'':'1'}" aria-label="Отметить">${ico('check')}</button><button class="tap grow" data-a="s-menu" data-id="${i.id}"><span class="nm">${esc(i.name)}</span><span class="meta">${q.extra?esc(q.extra)+' · ':''}${priceTxt(i)}</span></button><button class="qty" data-a="s-qty" data-id="${i.id}" aria-label="Изменить количество"><b>${esc(q.q)}</b><span>${esc(q.u)}</span></button>${i.bought_at?`<button class="mini" data-a="s-price" data-id="${i.id}">Цена</button>`:''}</div>`};
     return {...head,bar:done.length?`<div class="actionbar"><button class="btn primary block" data-a="s-finish">${ico('check')}Завершить покупку · ${done.length}</button></div>`:'',html:`${chips}
       <div class="addbar"><textarea class="input" id="sname" rows="1" data-grow placeholder="Что купить?"></textarea><button class="btn primary" data-a="s-add" aria-label="Добавить">${ico('plus')}</button></div>
       ${todo.length?sectionHead('К покупке',`<span class="muted">${todo.length}</span>`)+`<div class="card list">${todo.map(row).join('')}</div>`:''}
@@ -723,12 +735,12 @@ async function shopping(){
   if(sub==='catalog'){
     const a=await api('shopping/catalog');
     return {...head,html:`${chips}<input class="input" style="margin-bottom:14px" placeholder="Поиск по базе" data-input="filter" data-target="#catList">
-      ${a.length?`<div class="card list" id="catList">${a.map(x=>`<div class="item" data-n="${esc(x.name.toLowerCase())}"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.min_price==null?'нет цен':money(x.min_price)}</span></span><button class="mini" data-a="s-known" data-name="${esc(x.name)}">+ В список</button><button class="icon-btn sm" style="margin-left:8px;color:var(--bad)" data-a="s-del-product" data-id="${x.id}" data-name="${esc(x.name)}" aria-label="Удалить товар из базы">${ico('trash')}</button></div>`).join('')}</div>`:emptyHTML('📚','Всё уже в списке','Товары, которые вы покупали ранее, появятся здесь.')}`};
+      ${a.length?`<div class="card list" id="catList">${a.map(x=>`<div class="item" data-n="${esc(x.name.toLowerCase())}"><span class="grow"><span class="nm">${esc(x.name)}</span></span><button class="mini" data-a="s-known" data-name="${esc(x.name)}">+ В список</button><button class="icon-btn sm" style="margin-left:8px;color:var(--bad)" data-a="s-del-product" data-id="${x.id}" data-name="${esc(x.name)}" aria-label="Удалить товар из базы">${ico('trash')}</button></div>`).join('')}</div>`:emptyHTML('📚','Всё уже в списке','Товары, которые вы покупали ранее, появятся здесь.')}`};
   }
   if(sub==='history'){
     const a=await api('shopping/history');
     return {...head,html:`${chips}<input class="input" style="margin-bottom:14px" placeholder="Поиск по товарам" data-input="filter" data-target="#hisList">
-      ${a.length?`<div class="card list" id="hisList">${a.map(x=>`<details class="stat" data-n="${esc(x.name.toLowerCase())}"><summary class="stat-top"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.count} цен</span></span><b class="amt">${x.min_price==null?'—':money(x.min_price)+(x.min_price!==x.max_price?' — '+money(x.max_price):'')}</b></summary><div class="meta" style="margin-top:8px;line-height:1.7">${x.history.map(p=>`${esc(dayKey(p.created_at))}: <b style="color:var(--text)">${money(p.price)}</b>`).join('<br>')||'Истории нет'}</div><button class="btn danger block" style="margin-top:12px" data-a="s-del-product" data-id="${x.id}" data-name="${esc(x.name)}">${ico('trash')}Удалить товар из базы</button></details>`).join('')}</div>`:emptyHTML('📈','Истории нет','Цены появятся после первых покупок.')}`};
+      ${a.length?`<div class="card list" id="hisList">${a.map(x=>`<details class="stat" data-n="${esc(x.name.toLowerCase())}"><summary class="stat-top"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.count} цен</span></span><b class="amt">${x.min_price==null?'—':money(x.min_price)+(x.min_price!==x.max_price?' — '+money(x.max_price):'')}</b></summary><div class="meta" style="margin-top:8px;line-height:1.7">${x.history.map(p=>`${esc(dayKey(p.created_at))}: <b style="color:var(--text)">${money(p.price)}</b>${p.note?` · <span class="pnote">${esc(p.note)}</span>`:''}`).join('<br>')||'Истории нет'}</div><button class="btn danger block" style="margin-top:12px" data-a="s-del-product" data-id="${x.id}" data-name="${esc(x.name)}">${ico('trash')}Удалить товар из базы</button></details>`).join('')}</div>`:emptyHTML('📈','Истории нет','Цены появятся после первых покупок.')}`};
   }
   if(sub==='receipts'){
     const a=await api('receipts');
@@ -791,6 +803,8 @@ A['per-mode']=d=>{S.per[d.scope].mode=d.v;render()};
 A.dd=d=>{S.dd[d.scope]=!S.dd[d.scope];redrawDD(d.scope)};
 A.excl=d=>{const e=S.ex[d.scope];e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD(d.scope);render()};
 A['excl-reset']=d=>{S.ex[d.scope].clear();redrawDD(d.scope);render()};
+A.pex=d=>{const e=S.exPeople;e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD('ppl');render()};
+A['pex-reset']=()=>{S.exPeople.clear();redrawDD('ppl');render()};
 /* список всех операций выбранной строки статистики */
 A['stat-open']=async d=>{
   const q=perQuery('stats');if(!q)return;
@@ -912,7 +926,11 @@ A['s-del-product']=async d=>{
 };
 A['s-price']=async d=>{
   const i=C.item[d.id];
-  if(await form({title:'Цена покупки',sub:i.name,fields:[{type:'text',name:'price',label:'Цена всего, ₽',inputmode:'decimal',placeholder:'0,00',autofocus:true}],onSubmit:async v=>{await send(`shopping/${i.id}/price`,'POST',{price:v.price});return 'Цена сохранена'}}))render();
+  if(await form({title:'Цена покупки',sub:i.name,fields:[{type:'text',name:'price',label:'Цена всего, ₽',inputmode:'decimal',placeholder:'0,00',autofocus:true},{type:'text',name:'note',label:'Примечание',placeholder:'Например: от 3-х штук',hint:'Необязательно. Покажется в истории цен.'}],onSubmit:async v=>{await send(`shopping/${i.id}/price`,'POST',{price:v.price,note:v.note});return 'Цена сохранена'}}))render();
+};
+A['s-qty']=async d=>{
+  const i=C.item[d.id];if(!i)return;
+  if(await form({title:'Изменить количество',sub:i.name,fields:[{type:'text',name:'quantity',label:'Количество',value:i.quantity,inputmode:'decimal',autofocus:true},{type:'text',name:'note',label:'Примечание',value:i.note||'',placeholder:'Например: 2 шт'}],onSubmit:async v=>{await send('shopping/'+i.id,'PATCH',{quantity:v.quantity,note:v.note});return 'Сохранено'}}))render();
 };
 A['s-menu']=async d=>{
   const i=C.item[d.id];
@@ -920,7 +938,7 @@ A['s-menu']=async d=>{
   if(i.bought_at)items.push({key:'price',label:'Указать цену',icon:'cash'});
   items.push({key:'del',label:'Удалить',icon:'trash',danger:true});
   const k=await menu({title:i.name,items});
-  if(k==='edit'){if(await form({title:'Изменить товар',sub:i.name,fields:[{type:'text',name:'quantity',label:'Количество',value:i.quantity},{type:'text',name:'note',label:'Примечание',value:i.note||''}],onSubmit:async v=>{await send('shopping/'+i.id,'PATCH',{quantity:v.quantity,note:v.note});return 'Сохранено'}}))render()}
+  if(k==='edit')A['s-qty'](d);
   if(k==='price')A['s-price'](d);
   if(k==='del'&&await confirmDlg({title:'Удалить товар?',text:i.name})){await send('shopping/'+i.id,'DELETE');render()}
 };

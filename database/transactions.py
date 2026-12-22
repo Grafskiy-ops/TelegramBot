@@ -151,3 +151,24 @@ async def set_created_at(
         "UPDATE transactions SET created_at = ? WHERE id = ?",
         (created_at.isoformat(timespec="seconds"), transaction_id),
     )
+
+
+async def rename_person_titles(
+    conn: aiosqlite.Connection, old_name: str, new_name: str
+) -> int:
+    """Переименовывает клиента в названиях его оплат («Работа — Имя», «Аванс — Имя»,
+    «Погашение долга — Имя»): по окончанию « — Имя» оплаты привязаны к клиенту
+    (фильтр по клиентам в «Принтер → Статистика»). Возвращает число изменённых записей."""
+    old_suffix = f" — {old_name}"
+    new_suffix = f" — {new_name}"
+    cursor = await conn.execute(
+        """
+        UPDATE transactions
+        SET custom_title = substr(custom_title, 1, length(custom_title) - ?) || ?
+        WHERE kind = 'income' AND category = 'printer'
+          AND length(COALESCE(custom_title, '')) >= ?
+          AND substr(custom_title, -?) = ?
+        """,
+        (len(old_suffix), new_suffix, len(old_suffix), len(old_suffix), old_suffix),
+    )
+    return cursor.rowcount
