@@ -45,12 +45,15 @@ main{padding:6px 16px calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
 @keyframes shimmer{to{background-position:-200% 0}}
 
 /* ───────── Нижняя навигация ───────── */
-.tabbar{position:fixed;z-index:50;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,var(--col));display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:6px 4px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--panel) 90%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border-top:1px solid var(--line)}
+.tabbar{position:fixed;z-index:50;left:50%;transform:translateX(-50%);bottom:max(10px,env(safe-area-inset-bottom));width:min(calc(100% - 20px),var(--col));display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:7px;border:1px solid var(--line);border-radius:22px;background:color-mix(in srgb,var(--panel) 94%,transparent);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);box-shadow:0 12px 42px rgba(0,0,0,.24)}
+.nav-extra{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;border-top:1px solid var(--line);padding-top:4px}.nav-extra.hide{display:none}.tabbar .nav-extra button{min-width:0}.tabbar.expanded{padding-bottom:7px}
 .tabbar button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;color:var(--muted);font-size:11px;font-weight:600}
 .tabbar .ti{width:54px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background .25s,color .25s,transform .15s}
 .tabbar button:active .ti{transform:scale(.92)}
 .tabbar button.on{color:var(--ac-text)}
 .tabbar button.on .ti{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+
+.nav-order-row{display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0}.nav-order-row+.nav-order-row{border-top:1px solid var(--line)}.nav-order-icon{width:30px;display:grid;place-items:center;color:var(--muted)}.nav-order-row>b{flex:1;font-size:14px}.nav-order-actions{display:flex;gap:6px}.nav-order-actions button{width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--ac-text);font-size:19px;font-weight:700}.nav-order-actions button:disabled{opacity:.3;cursor:default}
 
 /* ───────── Плавающая кнопка и нижняя панель действий ───────── */
 .fab{position:fixed;z-index:40;right:max(16px,calc(50% - var(--col)/2 + 16px));bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom));height:54px;padding:0 20px 0 14px;border-radius:27px;display:flex;align-items:center;gap:6px;background:var(--accent);color:var(--on-accent);font-weight:750;font-size:15px;box-shadow:0 12px 28px -8px color-mix(in srgb,var(--accent) 75%,#000);transition:transform .12s}
@@ -356,6 +359,9 @@ const S={tab:'home',view:null,me:null,sub:{finance:'ops',printer:'works',shoppin
   people:[],exPeople:new Set()}; // people — клиенты для фильтра «Принтер → Статистика»; exPeople — id отключённых клиентов
 const C={tx:{},work:{},person:{},pexp:{},item:{},rcpt:{},card:{}};
 const TABS=[['home','Главная','home'],['finance','Финансы','wallet'],['printer','Принтер','printer'],['shopping','Покупки','cart'],['tasks','Задачи','tasks'],['settings','Настройки','settings']];
+const TAB_IDS=TABS.map(t=>t[0]),TAB_LABELS=Object.fromEntries(TABS.map(([v,l])=>[v,l]));
+let NAV_ORDER=TAB_IDS.slice(),NAV_EXPANDED=false;
+try{const saved=JSON.parse(localStorage.getItem('ga-tab-order')||'null');if(Array.isArray(saved)&&saved.length===TAB_IDS.length&&TAB_IDS.every(v=>saved.includes(v)))NAV_ORDER=saved}catch{}
 S.taskFilter='all';S.taskDate='';S.taskQuery='';
 const HOME_CARD_DEFAULTS={tasks:true,finance:true,printer:true};
 let HOME_CARDS={...HOME_CARD_DEFAULTS};try{HOME_CARDS={...HOME_CARD_DEFAULTS,...JSON.parse(localStorage.getItem('ga-home-cards')||'{}')}}catch{}
@@ -536,6 +542,14 @@ function form({title,sub,fields,submit='Сохранить',danger=false,onSubmi
 const methodField=(value='cash')=>({type:'seg',name:'method',label:'Способ оплаты',value,options:[{v:'cash',l:'Наличные'},{v:'cashless',l:'Безнал'}]});
 
 /* ═════════ Каркас: верхняя панель, FAB, навигация ═════════ */
+function buildTabbar(){
+  const bar=$('#tabbar'),overflow=NAV_ORDER.length>5,main=overflow?NAV_ORDER.slice(0,4):NAV_ORDER,extra=overflow?NAV_ORDER.slice(4):[];
+  const button=v=>{const t=TABS.find(x=>x[0]===v);return `<button data-a="tab" data-v="${v}" class="${S.tab===v?'on':''}"><span class="ti">${ico(t?.[2])}</span>${esc(t?.[1]||v)}</button>`};
+  const activeExtra=extra.includes(S.tab);
+  bar.classList.toggle('expanded',overflow&&NAV_EXPANDED);
+  document.documentElement.style.setProperty('--nav-h',overflow&&NAV_EXPANDED?'132px':'68px');
+  bar.innerHTML=main.map(button).join('')+(overflow?`<button data-a="nav-more" class="${activeExtra?'on':''}" aria-expanded="${NAV_EXPANDED}"><span class="ti">${ico('dots')}</span>Ещё</button><div class="nav-extra ${NAV_EXPANDED?'':'hide'}">${extra.map(button).join('')}</div>`:'');
+}
 function chrome(o){
   $('#tbTitle').textContent=o.title;
   const sb=$('#tbSub');sb.textContent=o.sub||'';sb.classList.toggle('hide',!o.sub);
@@ -608,7 +622,7 @@ async function home(){
       <button data-a="qa-item"><span class="qi">${ico('cart')}</span>Товар</button>
       <button data-a="qa-work"><span class="qi">${ico('printer')}</span>Работа</button>
     </div>
-    ${HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="big">Актуальных задач: ${x.tasks_active||0}</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks" data-filter="week"><span class="lbl">На неделю</span><b>${x.tasks_week||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${x.tasks_other||0}</b></button></div></section>`:''}
+    ${HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="big">Актуальных: ${x.tasks_active||0}</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks" data-filter="week"><span class="lbl">На неделю</span><b>${x.tasks_week||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${x.tasks_other||0}</b></button></div></section>`:''}
     ${HOME_CARDS.finance?heroHTML('Баланс за месяц',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true}):''}
     ${HOME_CARDS.printer?printerHeroHTML(x):''}`};
 }
@@ -786,6 +800,8 @@ async function settings(){
   const th=document.documentElement.dataset.theme;
   const fields=printerSettingsFields(s);
   return {title:'Настройки',sub:'Оформление и параметры разделов',html:`
+    ${sectionHead('Принтер')}
+    <form class="card" id="setForm" novalidate>${fields.map(fieldHTML).join('')}<div class="form-err hide" role="alert"></div><button class="btn primary block" type="submit">Сохранить</button></form>
     ${sectionHead('Оформление')}
     <div class="seg"><button class="${th==='dark'?'on':''}" data-a="set-theme" data-v="dark">${ico('moon')} Тёмная</button><button class="${th==='light'?'on':''}" data-a="set-theme" data-v="light">${ico('sun')} Светлая</button></div>
     ${sectionHead('Основной цвет')}
@@ -793,10 +809,10 @@ async function settings(){
       <div class="swatches">${ACC_PRESETS.map(c=>`<button class="sw ${c===(accent||ACC_DEF)?'on':''}" style="--c:${c}" data-a="accent-set" data-v="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div>
       <div class="field"><label for="accHex">HEX-код</label><div class="hexrow"><input type="color" id="accPick" value="${accent||ACC_DEF}" aria-label="Выбрать цвет"><input class="input" id="accHex" value="${(accent||ACC_DEF).toUpperCase()}" maxlength="7" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="#00B300"></div><div class="hint">Например: #00B300 или короткая запись 0B3. Цвет применяется сразу.</div></div>
       <button class="btn block" data-a="accent-reset">Вернуть стандартный</button></div>
-    ${sectionHead('Плашки на главной')}
+    ${sectionHead('Панели на главной')}
     <div class="card home-settings">${[['tasks','Задачи'],['finance','Финансы'],['printer','Принтер']].map(([k,label])=>`<button class="home-setting-row" data-a="home-card-toggle" data-v="${k}" aria-pressed="${HOME_CARDS[k]}"><span>${label}</span><i class="home-switch ${HOME_CARDS[k]?'on':''}"></i></button>`).join('')}</div>
-    ${sectionHead('Принтер')}
-    <form class="card" id="setForm" novalidate>${fields.map(fieldHTML).join('')}<div class="form-err hide" role="alert"></div><button class="btn primary block" type="submit">Сохранить</button></form>
+    ${sectionHead('Расположение кнопок на нижней панели')}
+    <div class="card nav-order">${NAV_ORDER.map((v,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(TABS.find(t=>t[0]===v)?.[2])}</span><b>${esc(TAB_LABELS[v])}</b><span class="nav-order-actions"><button data-a="nav-move" data-v="${v}" data-d="-1" ${i===0?'disabled':''} aria-label="Переместить выше">↑</button><button data-a="nav-move" data-v="${v}" data-d="1" ${i===NAV_ORDER.length-1?'disabled':''} aria-label="Переместить ниже">↓</button></span></div>`).join('')}</div>
     ${sectionHead('Данные')}
     <div class="card"><div class="nm">Резервная копия</div><div class="meta" style="margin:2px 0 12px">Скачать копию текущей базы данных.</div><button class="btn block" data-a="backup">${ico('down')} Скачать копию</button></div>`,
     after:()=>{const f=$('#setForm');bindForm(f,fields);f.addEventListener('submit',async e=>{e.preventDefault();try{await savePrinterSettings(collect(f));toast('Настройки сохранены');hap()}catch(err){toast(err.message,'err')}})}};
@@ -811,7 +827,8 @@ A['set-theme']=d=>applyTheme(d.v);
 A['accent-set']=d=>{applyAccent(d.v);syncAccentUI(hexNorm(d.v),true);hap()};
 A['accent-reset']=()=>{applyAccent(null);syncAccentUI(ACC_DEF,true);toast('Возвращён стандартный цвет');hap()};
 A['home-card-toggle']=d=>{HOME_CARDS[d.v]=!HOME_CARDS[d.v];try{localStorage.setItem('ga-home-cards',JSON.stringify(HOME_CARDS))}catch{}render()};
-A.tab=d=>{if(S.tab===d.v&&!S.view){window.scrollTo({top:0,behavior:'smooth'});return}S.tab=d.v;S.view=null;render({skeleton:true})};
+A['nav-more']=()=>{NAV_EXPANDED=!NAV_EXPANDED;buildTabbar()};
+A['nav-move']=d=>{const i=NAV_ORDER.indexOf(d.v),j=i+Number(d.d);if(i<0||j<0||j>=NAV_ORDER.length)return;[NAV_ORDER[i],NAV_ORDER[j]]=[NAV_ORDER[j],NAV_ORDER[i]];try{localStorage.setItem('ga-tab-order',JSON.stringify(NAV_ORDER))}catch{}buildTabbar();render()};
 A.go=d=>{S.tab=d.tab;S.view=null;if(d.sub)S.sub[d.tab]=d.sub;if(d.filter)S.workFilter=d.filter;render({skeleton:true})};
 
 /* финансы */
@@ -944,7 +961,7 @@ A['s-add']=async()=>{
   if(r.too_long?.length)toast('Слишком длинные названия пропущены: '+r.too_long.join(', '),'err');else toast('Добавлено');
   hap();render();
 };
-A['tab']=d=>{S.tab=d.v;S.view=null;if(d.filter)S.taskFilter=d.filter;render({skeleton:true,reset:true})};
+A['tab']=d=>{NAV_EXPANDED=false;S.tab=d.v;S.view=null;if(d.filter)S.taskFilter=d.filter;buildTabbar();render({skeleton:true,reset:true})};
 A['qa-item']=async()=>{
   if(await form({title:'Добавить товар',fields:[{type:'textarea',name:'text',label:'Товары',placeholder:'Один товар на строку или через ; и запятую. Например: Молоко — 2 шт',rows:3,autofocus:true}],submit:'Добавить',onSubmit:async v=>{if(!v.text)throw Error('Введите название');const r=await send('shopping','POST',{text:v.text});return r.too_long?.length?'Часть названий слишком длинная и пропущена':'Добавлено в список'}}))render();
 };
@@ -1027,7 +1044,7 @@ async function init(){
   try{S.me=await api('me')}
   catch(e){$('#loading').innerHTML=`<div class="si">🔒</div><b>Нет доступа</b>${esc(e.message)} — откройте Mini App из меню бота.`;return}
   $('#loading').classList.add('hide');
-  $('#tabbar').innerHTML=TABS.map(([v,l,i])=>`<button data-a="tab" data-v="${v}"><span class="ti">${ico(i)}</span>${l}</button>`).join('');
+  buildTabbar();
   $('#backBtn').innerHTML=ico('back');$('#themeBtn').innerHTML=ico(document.documentElement.dataset.theme==='dark'?'sun':'moon');
   $('#topbar').classList.remove('hide');$('#tabbar').classList.remove('hide');
   await render({skeleton:true});
