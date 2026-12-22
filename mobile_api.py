@@ -246,6 +246,66 @@ def create_app(db, settings: Settings) -> FastAPI:
         if not cur.rowcount: raise HTTPException(404,"Задача не найдена")
         return {"ok":True}
 
+    def recipe_payload(row):
+        d=dict(row);d["ingredients"]=json.loads(d.pop("ingredients_json") or "[]");d["steps"]=json.loads(d.pop("steps_json") or "[]");return d
+
+    def validate_recipe(body):
+        name=" ".join(str(body.get("name","")).split());category=str(body.get("category","Основные"));description=str(body.get("description","")).strip()
+        try: minutes=int(body.get("minutes",30));servings=int(body.get("servings",2))
+        except (TypeError,ValueError): raise HTTPException(422,"Время и число порций должны быть числами")
+        if not name or len(name)>120: raise HTTPException(422,"Введите название рецепта (до 120 символов)")
+        if category not in {"Завтраки","Супы","Основные","Салаты","Выпечка"}: raise HTTPException(422,"Неизвестная категория рецепта")
+        if not 1<=minutes<=1440 or not 1<=servings<=100: raise HTTPException(422,"Проверьте время приготовления и число порций")
+        if len(description)>2000: raise HTTPException(422,"Заметка слишком длинная")
+        ingredients=body.get("ingredients",[]);steps=body.get("steps",[])
+        if not isinstance(ingredients,list) or len(ingredients)>100: raise HTTPException(422,"Некорректный список ингредиентов")
+        if not isinstance(steps,list) or len(steps)>100: raise HTTPException(422,"Некорректный список шагов")
+        clean_i=[]
+        for item in ingredients:
+            if not isinstance(item,(list,tuple)) or len(item)<2: continue
+            title=" ".join(str(item[0]).split());unit=str(item[2] if len(item)>2 else "")[:30]
+            if title: clean_i.append([title,item[1],unit])
+        clean_s=[]
+        for item in steps:
+            if not isinstance(item,(list,tuple)) or not item: continue
+            text=" ".join(str(item[0]).split())
+            try: timer=int(item[1] or 0) if len(item)>1 else 0
+            except (TypeError,ValueError): raise HTTPException(422,"Таймер шага должен быть числом минут")
+            if text: clean_s.append([text,max(0,min(timer,1440))])
+        if not clean_i: raise HTTPException(422,"Добавьте хотя бы один ингредиент")
+        if not clean_s: raise HTTPException(422,"Добавьте хотя бы один шаг")
+        return name,category,minutes,servings,description,clean_i,clean_s
+
+    @app.get("/api/recipes")
+    async def list_recipes():
+        async with db.conn.execute("SELECT * FROM recipes ORDER BY name COLLATE NOCASE,id DESC") as c: return [recipe_payload(r) for r in await c.fetchall()]
+
+    @app.post("/api/recipes")
+    async def create_recipe(request:Request):
+        body=await request.json();name,category,minutes,servings,description,ingredients,steps=validate_recipe(body);now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            cur=await c.execute("INSERT INTO recipes(name,category,minutes,servings,description,ingredients_json,steps_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)",(name,category,minutes,servings,description,json.dumps(ingredients,ensure_ascii=False),json.dumps(steps,ensure_ascii=False),now,now));rid=cur.lastrowid
+        async with db.conn.execute("SELECT * FROM recipes WHERE id=?",(rid,)) as c: return recipe_payload(await c.fetchone())
+
+    @app.get("/api/recipes/{recipe_id}")
+    async def get_recipe(recipe_id:int):
+        async with db.conn.execute("SELECT * FROM recipes WHERE id=?",(recipe_id,)) as c: row=await c.fetchone()
+        if not row: raise HTTPException(404,"Рецепт не найден")
+        return recipe_payload(row)
+
+    @app.patch("/api/recipes/{recipe_id}")
+    async def update_recipe(recipe_id:int,request:Request):
+        body=await request.json();name,category,minutes,servings,description,ingredients,steps=validate_recipe(body);now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c: cur=await c.execute("UPDATE recipes SET name=?,category=?,minutes=?,servings=?,description=?,ingredients_json=?,steps_json=?,updated_at=? WHERE id=?",(name,category,minutes,servings,description,json.dumps(ingredients,ensure_ascii=False),json.dumps(steps,ensure_ascii=False),now,recipe_id))
+        if not cur.rowcount: raise HTTPException(404,"Рецепт не найден")
+        return {"ok":True}
+
+    @app.delete("/api/recipes/{recipe_id}")
+    async def delete_recipe(recipe_id:int):
+        async with db.transaction() as c: cur=await c.execute("DELETE FROM recipes WHERE id=?",(recipe_id,))
+        if not cur.rowcount: raise HTTPException(404,"Рецепт не найден")
+        return {"ok":True}
+
     @app.get("/api/people")
     async def get_people():
         async with db.conn.execute("SELECT id,name,received,debt FROM people ORDER BY name COLLATE NOCASE") as c: return [dict(r) for r in await c.fetchall()]

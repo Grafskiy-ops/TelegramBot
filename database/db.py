@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -29,6 +29,19 @@ MIGRATIONS: dict[int, str] = {
         priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high')),
         category TEXT NOT NULL DEFAULT 'personal' CHECK (category IN ('study','personal')),
         is_done INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0,1)),
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    )""",
+    # v4: рецепты и составные данные рецепта.
+    3: """CREATE TABLE IF NOT EXISTS recipes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+        category TEXT NOT NULL DEFAULT 'Основные',
+        minutes INTEGER NOT NULL DEFAULT 30 CHECK(minutes > 0),
+        servings INTEGER NOT NULL DEFAULT 2 CHECK(servings > 0),
+        description TEXT NOT NULL DEFAULT '',
+        ingredients_json TEXT NOT NULL DEFAULT '[]',
+        steps_json TEXT NOT NULL DEFAULT '[]',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
     )""",
@@ -227,7 +240,23 @@ CREATE INDEX IF NOT EXISTS idx_tasks_due_date ON tasks(due_date, is_done);
 CREATE INDEX IF NOT EXISTS idx_tasks_done ON tasks(is_done, updated_at);
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES
+RECIPES_TABLES = """
+CREATE TABLE IF NOT EXISTS recipes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+    category TEXT NOT NULL DEFAULT 'Основные',
+    minutes INTEGER NOT NULL DEFAULT 30 CHECK(minutes > 0),
+    servings INTEGER NOT NULL DEFAULT 2 CHECK(servings > 0),
+    description TEXT NOT NULL DEFAULT '',
+    ingredients_json TEXT NOT NULL DEFAULT '[]',
+    steps_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_recipes_category ON recipes(category, name COLLATE NOCASE);
+"""
+
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES
 
 
 class Database:
