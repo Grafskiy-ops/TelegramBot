@@ -230,7 +230,7 @@ input[type=file]::file-selector-button{margin-right:10px;border:0;border-radius:
 .dd-ch svg.i{width:18px;height:18px;transition:transform .2s}
 .dd-btn.open .dd-ch svg.i{transform:rotate(90deg)}
 .dd-bar .btn{min-height:46px;border-radius:14px}
-.dd-panel{margin-top:8px;padding:6px;border-radius:16px;border:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:1fr 1fr;gap:2px;animation:rise .18s both}
+.dd-panel{margin-top:8px;padding:6px;border-radius:16px;border:1px solid var(--line);background:var(--panel);display:grid;grid-template-columns:1fr 1fr;gap:2px}
 .dd-row{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border-radius:12px;text-align:left;font-size:14px;font-weight:600;color:var(--muted)}
 .dd-row.on{color:var(--text)}
 .dd-row:active{background:var(--soft)}
@@ -275,6 +275,9 @@ select,.input select,select.input,.field select{appearance:none;-webkit-appearan
 
 .guitar-tuner-card{padding:14px;border-radius:20px;min-height:308px;background:var(--panel);border:1px solid var(--line)}.guitar-tuner-head{display:flex;align-items:center;justify-content:space-between;gap:10px}.guitar-tuner-head>b{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}.guitar-tuner-toggle{min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:15px;background:var(--panel2);font-size:14px;font-weight:800;color:var(--text)}.guitar-tuner-note{margin:20px 0 0;text-align:center;font-size:56px;line-height:1.12;font-weight:900;color:var(--text);font-variant-numeric:tabular-nums}.guitar-tuner-frequency{margin:10px 0 17px;text-align:center;color:var(--muted);font-size:12px}.guitar-tuner-scale{position:relative;height:13px;margin:0 1px;border-radius:10px;background:linear-gradient(90deg,#ff5360 0%,#ff8d55 20%,#ffc44d 36%,#29c83d 50%,#ffc44d 64%,#ff8d55 80%,#ff5360 100%)}.guitar-tuner-scale i{position:absolute;left:50%;top:-5px;width:4px;height:23px;border-radius:4px;background:#f5fff8;transform:translateX(-50%);box-shadow:0 1px 5px #0008;transition:left .08s linear}.guitar-tuner-scale-labels{display:flex;justify-content:space-between;margin:7px 0 16px;color:var(--muted);font-size:10px}.guitar-tuner-strings{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.guitar-string{min-width:0;min-height:54px;padding:5px 2px;border:1px solid var(--line);border-radius:13px;background:var(--panel2);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.guitar-string.on{border-color:var(--accent);background:var(--glow);color:var(--ac-text)}.guitar-string b{font-size:15px}.guitar-string small{font-size:8px;white-space:nowrap}.guitar-tuner-card .guitar-tuner-status{margin:10px 0 0;font-size:10px}
 @media(max-width:380px){.guitar-tuner-strings{gap:4px}.guitar-string small{font-size:7px}}
+
+
+.nav-extra.fixed-rows{grid-template-columns:repeat(5,minmax(0,1fr))}.tabbar.nav-scroll{display:flex;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity}.tabbar.nav-scroll::-webkit-scrollbar{display:none}.tabbar.nav-scroll>button{flex:0 0 calc((100% - 12px)/5);min-width:0;scroll-snap-align:start}.nav-mode-option{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;text-align:left}.nav-mode-option+.nav-mode-option{border-top:1px solid var(--line)}.nav-mode-option>span{display:flex;flex-direction:column;gap:2px}.nav-mode-option b{font-size:14px}.nav-mode-option small{font-size:12px;color:var(--muted)}.nav-mode-option>i{width:24px;height:24px;display:grid;place-items:center;flex:none;border:1px solid var(--line);border-radius:50%;font-style:normal;color:var(--ac-text)}.nav-mode-option.on>i{background:var(--glow);border-color:var(--accent)}
 
 </style>
 </head>
@@ -377,7 +380,8 @@ const S={tab:'home',view:null,me:null,sub:{finance:'ops',printer:'works',shoppin
 const C={tx:{},work:{},person:{},pexp:{},item:{},rcpt:{},card:{}};
 const TABS=[['home','Главная','home'],['finance','Финансы','wallet'],['printer','Принтер','printer'],['shopping','Покупки','cart'],['tasks','Задачи','tasks'],['recipes','Рецепты','recipe'],['guitar','Гитара','guitar'],['settings','Настройки','settings']];
 const TAB_IDS=TABS.map(t=>t[0]),TAB_LABELS=Object.fromEntries(TABS.map(([v,l])=>[v,l]));
-let NAV_ORDER=TAB_IDS.slice(),NAV_EXPANDED=false;
+let NAV_ORDER=TAB_IDS.slice(),NAV_EXPANDED=false,NAV_MODE='expand';
+try{const saved=localStorage.getItem('ga-tab-mode');if(['expand','rows','scroll'].includes(saved))NAV_MODE=saved}catch{}
 try{const saved=JSON.parse(localStorage.getItem('ga-tab-order')||'null');if(Array.isArray(saved)){const kept=saved.filter((v,i)=>TAB_IDS.includes(v)&&saved.indexOf(v)===i);NAV_ORDER=[...kept,...TAB_IDS.filter(v=>!kept.includes(v))]}}catch{}
 {const gi=NAV_ORDER.indexOf('guitar'),si=NAV_ORDER.indexOf('settings');if(gi>=0&&si>=0&&gi>si){NAV_ORDER.splice(gi,1);NAV_ORDER.splice(NAV_ORDER.indexOf('settings'),0,'guitar')}}
 S.taskFilter='all';S.taskDate='';S.taskQuery='';S.recipeCategory='Все';S.recipeQuery='';S.recipeId=null;S.recipeServings=0;S.recipeChecks={};S.recipeCooking=false;S.recipeCookStep=0;S.recipeTimer=0;
@@ -597,13 +601,16 @@ const methodField=(value='cash')=>({type:'seg',name:'method',label:'Способ
 
 /* ═════════ Каркас: верхняя панель, FAB, навигация ═════════ */
 function buildTabbar(){
-  const activeOrder=NAV_ORDER.filter(v=>v==='home'||v==='settings'||ENABLED_SECTIONS[v]!==false);
-  const bar=$('#tabbar'),overflow=activeOrder.length>5,main=overflow?activeOrder.slice(0,4):activeOrder,extra=overflow?activeOrder.slice(4):[];
+  const activeOrder=NAV_ORDER.filter(v=>v==='home'||v==='settings'||ENABLED_SECTIONS[v]!==false),overflow=activeOrder.length>5;
+  const bar=$('#tabbar'),useMore=overflow&&NAV_MODE==='expand',fixedRows=overflow&&NAV_MODE==='rows',scrollMode=overflow&&NAV_MODE==='scroll',oldScroll=bar.scrollLeft;
+  if(!useMore)NAV_EXPANDED=false;
+  const main=useMore?activeOrder.slice(0,4):fixedRows?activeOrder.slice(0,5):activeOrder,extra=useMore?activeOrder.slice(4):fixedRows?activeOrder.slice(5):[];
   const button=v=>{const t=TABS.find(x=>x[0]===v);return `<button data-a="tab" data-v="${v}" class="${S.tab===v?'on':''}"><span class="ti">${ico(t?.[2])}</span>${esc(t?.[1]||v)}</button>`};
   const activeExtra=extra.includes(S.tab);
-  bar.classList.toggle('expanded',overflow&&NAV_EXPANDED);
-  document.documentElement.style.setProperty('--nav-h',overflow&&NAV_EXPANDED?'132px':'68px');
-  bar.innerHTML=main.map(button).join('')+(overflow?`<button data-a="nav-more" class="${activeExtra?'on':''}" aria-expanded="${NAV_EXPANDED}"><span class="ti">${ico('dots')}</span>Ещё</button><div class="nav-extra ${NAV_EXPANDED?'':'hide'}">${extra.map(button).join('')}</div>`:'');
+  bar.classList.toggle('expanded',fixedRows||(useMore&&NAV_EXPANDED));bar.classList.toggle('nav-scroll',scrollMode);
+  document.documentElement.style.setProperty('--nav-h',(fixedRows||(useMore&&NAV_EXPANDED))?'132px':'68px');
+  bar.innerHTML=main.map(button).join('')+(useMore?`<button data-a="nav-more" class="${activeExtra?'on':''}" aria-expanded="${NAV_EXPANDED}"><span class="ti">${ico('dots')}</span>Ещё</button><div class="nav-extra ${NAV_EXPANDED?'':'hide'}">${extra.map(button).join('')}</div>`:fixedRows?`<div class="nav-extra fixed-rows">${extra.map(button).join('')}</div>`:'');
+  if(scrollMode){bar.scrollLeft=oldScroll;const active=$('button.on',bar);if(active){const left=active.offsetLeft-bar.offsetLeft;if(left<bar.scrollLeft)bar.scrollLeft=left;else if(left+active.offsetWidth>bar.scrollLeft+bar.clientWidth)bar.scrollLeft=left+active.offsetWidth-bar.clientWidth}}
 }
 function chrome(o){
   const cooking=S.tab==='recipes'&&S.recipeCooking;
@@ -772,6 +779,7 @@ const peopleDropdown=()=>{
   return `<div class="dd" id="dd-ppl"><div class="dd-bar"><button class="dd-btn ${open?'open':''}" data-a="dd" data-scope="ppl" aria-expanded="${open}"><span class="dd-l">Клиенты</span><span class="dd-v">${ex.size?on+' из '+list.length:'Все'}</span><span class="dd-ch">${ico('chev')}</span></button><button class="btn sm" data-a="pex-reset" ${ex.size?'':'disabled'}>Сбросить</button></div>${open?`<div class="dd-panel">${panel}</div>`:''}${ex.size?'<div class="per-hint dd-help">Не учитываются оплаты отключённых клиентов. Расходы принтера не привязаны к клиентам и учитываются всегда.</div>':''}</div>`;
 };
 const redrawDD=sc=>{const el=$('#dd-'+sc);if(el)el.outerHTML=sc==='ppl'?peopleDropdown():catDropdown(sc)};
+function syncCategoryDropdown(sc){const root=$('#dd-'+sc);if(!root)return;const ex=S.ex[sc],keys=Object.keys(cats),value=$('.dd-v',root),reset=$('[data-a="excl-reset"]',root);if(value)value.textContent=ex.size?(keys.length-ex.size)+' из '+keys.length:'Все';if(reset)reset.disabled=!ex.size;$$('[data-a="excl"]',root).forEach(b=>b.classList.toggle('on',!ex.has(b.dataset.v)))}
 
 /* список операций, сгруппированный по дням (общий для «Финансы → Операции» и «Принтер → Статистика») */
 function txGroupsHTML(list){
@@ -935,6 +943,8 @@ async function settings(){
     </div>
     ${sectionHead('Панели на главной')}
     <div class="card home-settings">${[['tasks','Задачи'],['finance','Финансы'],['printer','Принтер']].map(([k,label])=>`<button class="home-setting-row" data-a="home-card-toggle" data-v="${k}" aria-pressed="${HOME_CARDS[k]}"><span>${label}</span><i class="home-switch ${HOME_CARDS[k]?'on':''}"></i></button>`).join('')}</div>
+    ${sectionHead('Режим нижней панели')}
+    <div class="card nav-mode-list">${[['expand','Раскрывать по «Ещё»','Нажмите «Ещё», чтобы показать остальные разделы.'],['rows','Всегда две строки','До пяти кнопок в каждой строке.'],['scroll','Прокрутка по горизонтали','Листайте панель влево и вправо.']].map(([v,title,desc])=>`<button class="nav-mode-option ${NAV_MODE===v?'on':''}" data-a="nav-mode" data-v="${v}" aria-pressed="${NAV_MODE===v}"><span><b>${title}</b><small>${desc}</small></span><i>${NAV_MODE===v?'✓':''}</i></button>`).join('')}</div>
     ${sectionHead('Расположение кнопок на нижней панели')}
     <div class="card nav-order">${NAV_ORDER.map((v,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(TABS.find(t=>t[0]===v)?.[2])}</span><b>${esc(TAB_LABELS[v])}</b><span class="nav-order-actions"><button data-a="nav-move" data-v="${v}" data-d="-1" ${i===0?'disabled':''} aria-label="Переместить выше">↑</button><button data-a="nav-move" data-v="${v}" data-d="1" ${i===NAV_ORDER.length-1?'disabled':''} aria-label="Переместить ниже">↓</button></span></div>`).join('')}</div>
     ${sectionHead('Отображение разделов')}
@@ -959,6 +969,7 @@ A['accent-set']=d=>{applyAccent(d.v);syncAccentUI(hexNorm(d.v),true);hap()};
 A['home-card-toggle']=d=>{HOME_CARDS[d.v]=!HOME_CARDS[d.v];try{localStorage.setItem('ga-home-cards',JSON.stringify(HOME_CARDS))}catch{}render()};
 A['section-toggle']=d=>{ENABLED_SECTIONS[d.v]=!ENABLED_SECTIONS[d.v];try{localStorage.setItem('ga-enabled-sections',JSON.stringify(ENABLED_SECTIONS))}catch{}if(S.tab===d.v)S.tab='home';NAV_EXPANDED=false;buildTabbar();render()};
 A['nav-more']=(d,el)=>{NAV_EXPANDED=!NAV_EXPANDED;const bar=$('#tabbar'),extra=$('.nav-extra',bar);bar.classList.toggle('expanded',NAV_EXPANDED);document.documentElement.style.setProperty('--nav-h',NAV_EXPANDED?'132px':'68px');extra?.classList.toggle('hide',!NAV_EXPANDED);el?.setAttribute('aria-expanded',String(NAV_EXPANDED))};
+A['nav-mode']=d=>{if(!['expand','rows','scroll'].includes(d.v))return;NAV_MODE=d.v;NAV_EXPANDED=false;try{localStorage.setItem('ga-tab-mode',NAV_MODE)}catch{}buildTabbar();render()};
 A['nav-move']=d=>{const i=NAV_ORDER.indexOf(d.v),j=i+Number(d.d);if(i<0||j<0||j>=NAV_ORDER.length)return;[NAV_ORDER[i],NAV_ORDER[j]]=[NAV_ORDER[j],NAV_ORDER[i]];try{localStorage.setItem('ga-tab-order',JSON.stringify(NAV_ORDER))}catch{}buildTabbar();render()};
 A.go=d=>{S.tab=d.tab;S.view=null;if(d.sub)S.sub[d.tab]=d.sub;if(d.filter)S.workFilter=d.filter;render({skeleton:true})};
 
@@ -971,8 +982,8 @@ A['ptx-kind']=d=>{S.ptxKind=d.v;render()};
 A['go-fin']=d=>{S.tab='finance';S.view=null;S.sub.finance='ops';S.txKind=d.kind;S.month=curMonth();S.per.ops={mode:'month',start:'',end:''};S.ex.ops.clear();S.dd.ops=false;render({skeleton:true})};
 A['per-mode']=d=>{S.per[d.scope].mode=d.v;render()};
 A.dd=d=>{S.dd[d.scope]=!S.dd[d.scope];redrawDD(d.scope)};
-A.excl=async d=>{const e=S.ex[d.scope];e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD(d.scope);if(S.tab==='finance'&&(d.scope==='ops'||d.scope==='stats'))await refreshFinanceResults();else render()};
-A['excl-reset']=async d=>{S.ex[d.scope].clear();redrawDD(d.scope);if(S.tab==='finance'&&(d.scope==='ops'||d.scope==='stats'))await refreshFinanceResults();else render()};
+A.excl=async d=>{const e=S.ex[d.scope];e.has(d.v)?e.delete(d.v):e.add(d.v);syncCategoryDropdown(d.scope);if(S.tab==='finance'&&(d.scope==='ops'||d.scope==='stats'))await refreshFinanceResults();else render()};
+A['excl-reset']=async d=>{S.ex[d.scope].clear();syncCategoryDropdown(d.scope);if(S.tab==='finance'&&(d.scope==='ops'||d.scope==='stats'))await refreshFinanceResults();else render()};
 A.pex=d=>{const e=S.exPeople;e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD('ppl');render()};
 A['pex-reset']=()=>{S.exPeople.clear();redrawDD('ppl');render()};
 /* список всех операций выбранной строки статистики */
