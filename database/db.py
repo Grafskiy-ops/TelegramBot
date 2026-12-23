@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 6
+SCHEMA_VERSION = 7
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -59,6 +59,16 @@ MIGRATIONS: dict[int, str] = {
         transpose INTEGER NOT NULL DEFAULT 0 CHECK(transpose BETWEEN -24 AND 24),
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
+    )""",
+    # v7: привычки и отметки выполнения.
+    6: """CREATE TABLE IF NOT EXISTS habits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+        emoji TEXT NOT NULL DEFAULT '✨',
+        days_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        checks_json TEXT NOT NULL DEFAULT '{}'
     )""",
 }
 
