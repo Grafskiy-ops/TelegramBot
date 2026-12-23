@@ -922,15 +922,15 @@ async function settings(){
     ${sectionHead('Оформление')}
     <div class="seg"><button class="${th==='dark'?'on':''}" data-a="set-theme" data-v="dark">${ico('moon')} Тёмная</button><button class="${th==='light'?'on':''}" data-a="set-theme" data-v="light">${ico('sun')} Светлая</button></div>
     ${sectionHead('Основной цвет')}
-    <div class="card" id="accCard"><div class="nm">Цвет приложения</div><div class="meta" style="margin:2px 0 14px">Выберите из палитры или введите HEX-код. По умолчанию — зелёный.</div>
+    <div class="card" id="accCard"><div class="nm">Цвет приложения</div><div class="meta" style="margin:2px 0 14px">Выберите из палитры или введите HEX-код.</div>
       <div class="swatches">${ACC_PRESETS.map(c=>`<button class="sw ${c===(accent||ACC_DEF)?'on':''}" style="--c:${c}" data-a="accent-set" data-v="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div>
-      <div class="field"><label for="accHex">HEX-код</label><div class="hexrow"><input type="color" id="accPick" value="${accent||ACC_DEF}" aria-label="Выбрать цвет"><input class="input" id="accHex" value="${(accent||ACC_DEF).toUpperCase()}" maxlength="7" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="#00B300"></div><div class="hint">Например: #00B300 или короткая запись 0B3. Цвет применяется сразу.</div></div>
+      <div class="field"><label for="accHex">HEX-код</label><div class="hexrow"><input type="color" id="accPick" value="${accent||ACC_DEF}" aria-label="Выбрать цвет"><input class="input" id="accHex" value="${(accent||ACC_DEF).toUpperCase()}" maxlength="7" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="#00B300"></div><div class="hint">Например: #00B300 или короткая запись 0B3.</div></div>
     </div>
     ${sectionHead('Панели на главной')}
     <div class="card home-settings">${[['tasks','Задачи'],['finance','Финансы'],['printer','Принтер']].map(([k,label])=>`<button class="home-setting-row" data-a="home-card-toggle" data-v="${k}" aria-pressed="${HOME_CARDS[k]}"><span>${label}</span><i class="home-switch ${HOME_CARDS[k]?'on':''}"></i></button>`).join('')}</div>
     ${sectionHead('Расположение кнопок на нижней панели')}
     <div class="card nav-order">${NAV_ORDER.map((v,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(TABS.find(t=>t[0]===v)?.[2])}</span><b>${esc(TAB_LABELS[v])}</b><span class="nav-order-actions"><button data-a="nav-move" data-v="${v}" data-d="-1" ${i===0?'disabled':''} aria-label="Переместить выше">↑</button><button data-a="nav-move" data-v="${v}" data-d="1" ${i===NAV_ORDER.length-1?'disabled':''} aria-label="Переместить ниже">↓</button></span></div>`).join('')}</div>
-    ${sectionHead('Включённые разделы')}
+    ${sectionHead('Отображение разделов')}
     <div class="card home-settings">${[['finance','Финансы'],['printer','Принтер'],['shopping','Покупки'],['tasks','Задачи'],['recipes','Рецепты'],['guitar','Гитара']].map(([k,label])=>`<button class="home-setting-row" data-a="section-toggle" data-v="${k}" aria-pressed="${ENABLED_SECTIONS[k]}"><span>${label}</span><i class="home-switch ${ENABLED_SECTIONS[k]?'on':''}"></i></button>`).join('')}</div>
     ${sectionHead('Данные')}
     <div class="card"><div class="nm">Резервная копия</div><div class="meta" style="margin:2px 0 12px">Скачать копию текущей базы данных.</div><button class="btn block" data-a="backup">${ico('down')} Скачать копию</button></div>`,
