@@ -723,8 +723,35 @@ def create_app(db, settings: Settings) -> FastAPI:
         return {"ok":True}
 
     @app.post("/api/shopping/archive")
-    async def archive_shopping():
-        return {"archived":await shop_service.archive_bought(db)}
+    async def archive_shopping(request:Request):
+        try: body=await request.json()
+        except Exception: body={}
+        raw_method=body.get("method") if isinstance(body,dict) else None
+        method=None
+        if raw_method:
+            try: method=PaymentMethod(raw_method)
+            except ValueError: raise HTTPException(422,"Выберите способ оплаты")
+            if method not in (PaymentMethod.CASH,PaymentMethod.CASHLESS):
+                raise HTTPException(422,"Выберите способ оплаты")
+        async with db.transaction() as conn:
+            async with conn.execute(
+                "SELECT COUNT(*) total,COALESCE(SUM(CASE WHEN price IS NULL THEN 1 ELSE 0 END),0) missing,COALESCE(SUM(price),0) amount_cents FROM shopping_items WHERE is_archived=0 AND bought_at IS NOT NULL"
+            ) as cursor:
+                row=await cursor.fetchone()
+            total=int(row["total"] or 0);missing=int(row["missing"] or 0);amount_cents=int(row["amount_cents"] or 0)
+            all_prices_present=total>0 and missing==0
+            if all_prices_present and amount_cents>0 and method is None:
+                return {"requires_method":True,"archived":0,"missing_prices":0,"all_prices_present":True,"expense_recorded":False,"expense_amount":0}
+            archived=await shopping_db.archive_bought(conn)
+            expense_recorded=False
+            if all_prices_present and amount_cents>0 and method is not None:
+                await tx_db.add(
+                    conn,kind=TransactionKind.EXPENSE,method=method,
+                    category=Category.STORE,custom_title=None,
+                    amount=Decimal(amount_cents)/Decimal(100),created_at=datetime.now(),
+                )
+                expense_recorded=True
+        return {"archived":archived,"missing_prices":missing,"all_prices_present":all_prices_present,"expense_recorded":expense_recorded,"expense_amount":amount_cents if expense_recorded else 0}
 
     @app.post("/api/shopping/{iid}/price")
     async def shopping_price(iid:int,request:Request):
