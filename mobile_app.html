@@ -792,7 +792,7 @@ async function financeOps(seg){
   return {title:'Финансы',sub:'Доходы и расходы',fab:{label:'Операция',act:'add-tx'},html:`${seg}${perModeHTML('ops')}${periodHTML('ops')}
     ${catDropdown('ops')}
     ${chipsHTML('tx-kind',[{v:'',l:'Все'},{v:'income',l:'Доходы'},{v:'expense',l:'Расходы'}],S.txKind)}
-    ${body||emptyHTML('🧾','Операций нет',filtered?'По выбранным категориям и датам ничего не найдено.':'В этом периоде пока ничего не записано.')}`};
+    <div id="finance-results">${body||emptyHTML('🧾','Операций нет',filtered?'По выбранным категориям и датам ничего не найдено.':'В этом периоде пока ничего не записано.')}</div>`};
 }
 async function financeStats(seg){
   const p=S.per.stats,month=p.mode==='month',q=perQuery('stats');
@@ -805,7 +805,19 @@ async function financeStats(seg){
       return `<div class="stat" role="button" tabindex="0" data-a="stat-open" data-kind="${kind}" data-cat="${esc(r.category)}" data-title="${esc(r.title||'')}"><div class="stat-top"><span class="nm">${catIcon[r.category]||''} ${esc(r.title||cats[r.category]||r.category)}</span><b class="amt">${money(r.amount)}</b></div><div class="bar ${kind==='expense'?'bad':''}"><i style="width:${Math.max(2,pc)}%"></i></div><div class="stat-go"><span class="meta">${r.title?esc(cats[r.category]||r.category)+' · ':''}${r.n} опер. · ${pc}%</span>${ico('chev')}</div></div>`}).join('')}</div>`;
   };
   return {title:'Финансы',sub:'Статистика',html:`${seg}${perModeHTML('stats')}${periodHTML('stats')}${catDropdown('stats')}
-    ${s?heroHTML(month?monthLabel(S.month):perTitle('stats'),s.income,s.expense,s.balance)+(block('expense','Расходы')+block('income','Доходы')||emptyHTML('📊','Нет данных','За выбранный период операций нет.')):emptyHTML('📅','Выберите даты','Укажите начало и/или конец периода.')}`};
+    <div id="finance-results">${s?heroHTML(month?monthLabel(S.month):perTitle('stats'),s.income,s.expense,s.balance)+(block('expense','Расходы')+block('income','Доходы')||emptyHTML('📊','Нет данных','За выбранный период операций нет.')):emptyHTML('📅','Выберите даты','Укажите начало и/или конец периода.')}</div>`};
+}
+
+
+let financeResultsRequest=0;
+async function refreshFinanceResults(){
+  const request=++financeResultsRequest,scope=S.sub.finance;
+  const segment=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'}],scope);
+  const page=scope==='stats'?await financeStats(segment):await financeOps(segment);
+  if(request!==financeResultsRequest||S.tab!=='finance'||S.sub.finance!==scope)return;
+  const staging=document.createElement('div');staging.innerHTML=page.html;
+  const fresh=$('#finance-results',staging),current=$('#finance-results');
+  if(fresh&&current)current.innerHTML=fresh.innerHTML;
 }
 
 /* ── Принтер ── */
@@ -946,7 +958,7 @@ A['accent-set']=d=>{applyAccent(d.v);syncAccentUI(hexNorm(d.v),true);hap()};
 
 A['home-card-toggle']=d=>{HOME_CARDS[d.v]=!HOME_CARDS[d.v];try{localStorage.setItem('ga-home-cards',JSON.stringify(HOME_CARDS))}catch{}render()};
 A['section-toggle']=d=>{ENABLED_SECTIONS[d.v]=!ENABLED_SECTIONS[d.v];try{localStorage.setItem('ga-enabled-sections',JSON.stringify(ENABLED_SECTIONS))}catch{}if(S.tab===d.v)S.tab='home';NAV_EXPANDED=false;buildTabbar();render()};
-A['nav-more']=()=>{NAV_EXPANDED=!NAV_EXPANDED;buildTabbar()};
+A['nav-more']=(d,el)=>{NAV_EXPANDED=!NAV_EXPANDED;const bar=$('#tabbar'),extra=$('.nav-extra',bar);bar.classList.toggle('expanded',NAV_EXPANDED);document.documentElement.style.setProperty('--nav-h',NAV_EXPANDED?'132px':'68px');extra?.classList.toggle('hide',!NAV_EXPANDED);el?.setAttribute('aria-expanded',String(NAV_EXPANDED))};
 A['nav-move']=d=>{const i=NAV_ORDER.indexOf(d.v),j=i+Number(d.d);if(i<0||j<0||j>=NAV_ORDER.length)return;[NAV_ORDER[i],NAV_ORDER[j]]=[NAV_ORDER[j],NAV_ORDER[i]];try{localStorage.setItem('ga-tab-order',JSON.stringify(NAV_ORDER))}catch{}buildTabbar();render()};
 A.go=d=>{S.tab=d.tab;S.view=null;if(d.sub)S.sub[d.tab]=d.sub;if(d.filter)S.workFilter=d.filter;render({skeleton:true})};
 
@@ -959,8 +971,8 @@ A['ptx-kind']=d=>{S.ptxKind=d.v;render()};
 A['go-fin']=d=>{S.tab='finance';S.view=null;S.sub.finance='ops';S.txKind=d.kind;S.month=curMonth();S.per.ops={mode:'month',start:'',end:''};S.ex.ops.clear();S.dd.ops=false;render({skeleton:true})};
 A['per-mode']=d=>{S.per[d.scope].mode=d.v;render()};
 A.dd=d=>{S.dd[d.scope]=!S.dd[d.scope];redrawDD(d.scope)};
-A.excl=d=>{const e=S.ex[d.scope];e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD(d.scope);render()};
-A['excl-reset']=d=>{S.ex[d.scope].clear();redrawDD(d.scope);render()};
+A.excl=async d=>{const e=S.ex[d.scope];e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD(d.scope);if(S.tab==='finance'&&(d.scope==='ops'||d.scope==='stats'))await refreshFinanceResults();else render()};
+A['excl-reset']=async d=>{S.ex[d.scope].clear();redrawDD(d.scope);if(S.tab==='finance'&&(d.scope==='ops'||d.scope==='stats'))await refreshFinanceResults();else render()};
 A.pex=d=>{const e=S.exPeople;e.has(d.v)?e.delete(d.v):e.add(d.v);redrawDD('ppl');render()};
 A['pex-reset']=()=>{S.exPeople.clear();redrawDD('ppl');render()};
 /* список всех операций выбранной строки статистики */
