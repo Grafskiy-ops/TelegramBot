@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 7
+SCHEMA_VERSION = 9
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -70,6 +70,10 @@ MIGRATIONS: dict[int, str] = {
         updated_at TEXT NOT NULL,
         checks_json TEXT NOT NULL DEFAULT '{}'
     )""",
+    # v8: привычки с фиксацией длительности.
+    7: "ALTER TABLE habits ADD COLUMN result_mode TEXT NOT NULL DEFAULT 'check'",
+    # v9: минимальная длительность для полного выполнения.
+    8: "ALTER TABLE habits ADD COLUMN min_minutes INTEGER NOT NULL DEFAULT 30",
 }
 
 # ----------------------------------------------------------------------------------

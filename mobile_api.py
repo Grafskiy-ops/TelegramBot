@@ -280,10 +280,11 @@ def create_app(db, settings: Settings) -> FastAPI:
 
     @app.get("/api/habits")
     async def list_habits():
-        async with db.conn.execute("SELECT id,name,emoji,days_json,checks_json FROM habits ORDER BY id") as c:
+        async with db.conn.execute("SELECT id,name,emoji,days_json,checks_json,result_mode,min_minutes FROM habits ORDER BY id") as c:
             rows = await c.fetchall()
         return [{"id": r["id"], "name": r["name"], "emoji": r["emoji"],
-                 "days": json.loads(r["days_json"] or "{}"), "checks": json.loads(r["checks_json"] or "{}")} for r in rows]
+                 "days": json.loads(r["days_json"] or "{}"), "checks": json.loads(r["checks_json"] or "{}"),
+                 "result_mode": r["result_mode"], "min_minutes": r["min_minutes"]} for r in rows]
 
     def validate_habit(body):
         name = str(body.get("name", "")).strip()
@@ -292,20 +293,25 @@ def create_app(db, settings: Settings) -> FastAPI:
         if not name or len(name) > 80: raise HTTPException(400, "Укажите название привычки (до 80 символов)")
         if not isinstance(days, dict) or not days or any(str(k) not in {str(i) for i in range(7)} or v not in ("required", "optional") for k,v in days.items()):
             raise HTTPException(400, "Выберите дни и их тип")
-        return name, emoji, days
+        result_mode = body.get("result_mode", "check")
+        try: min_minutes = int(body.get("min_minutes", 30))
+        except (TypeError, ValueError): raise HTTPException(400, "Минимальное время должно быть числом минут")
+        if result_mode not in ("check", "time"): raise HTTPException(400, "Неизвестный способ отметки")
+        if not 1 <= min_minutes <= 1440: raise HTTPException(400, "Минимальное время должно быть от 1 до 1440 минут")
+        return name, emoji, days, result_mode, min_minutes
 
     @app.post("/api/habits")
     async def create_habit(request: Request):
-        name, emoji, days = validate_habit(await request.json()); now = datetime.now().isoformat(timespec="seconds")
+        name, emoji, days, result_mode, min_minutes = validate_habit(await request.json()); now = datetime.now().isoformat(timespec="seconds")
         async with db.transaction() as c:
-            cur = await c.execute("INSERT INTO habits(name,emoji,days_json,created_at,updated_at) VALUES(?,?,?,?,?)", (name,emoji,json.dumps(days,ensure_ascii=False),now,now))
+            cur = await c.execute("INSERT INTO habits(name,emoji,days_json,created_at,updated_at,result_mode,min_minutes) VALUES(?,?,?,?,?,?,?)", (name,emoji,json.dumps(days,ensure_ascii=False),now,now,result_mode,min_minutes))
             hid = cur.lastrowid
-        return {"id": hid, "name": name, "emoji": emoji, "days": days, "checks": {}}
+        return {"id": hid, "name": name, "emoji": emoji, "days": days, "checks": {}, "result_mode": result_mode, "min_minutes": min_minutes}
 
     @app.patch("/api/habits/{habit_id}")
     async def update_habit(habit_id: int, request: Request):
-        name, emoji, days = validate_habit(await request.json()); now = datetime.now().isoformat(timespec="seconds")
-        async with db.transaction() as c: cur = await c.execute("UPDATE habits SET name=?,emoji=?,days_json=?,updated_at=? WHERE id=?",(name,emoji,json.dumps(days,ensure_ascii=False),now,habit_id))
+        name, emoji, days, result_mode, min_minutes = validate_habit(await request.json()); now = datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c: cur = await c.execute("UPDATE habits SET name=?,emoji=?,days_json=?,result_mode=?,min_minutes=?,updated_at=? WHERE id=?",(name,emoji,json.dumps(days,ensure_ascii=False),result_mode,min_minutes,now,habit_id))
         if not cur.rowcount: raise HTTPException(404,"Привычка не найдена")
         return {"ok": True}
 
@@ -319,14 +325,25 @@ def create_app(db, settings: Settings) -> FastAPI:
     async def set_habit_check(habit_id: int, day: str, request: Request):
         try: date.fromisoformat(day)
         except ValueError: raise HTTPException(400,"Некорректная дата")
-        done = bool((await request.json()).get("done"))
-        async with db.conn.execute("SELECT checks_json FROM habits WHERE id=?",(habit_id,)) as c: row = await c.fetchone()
+        body = await request.json()
+        async with db.conn.execute("SELECT checks_json,result_mode,min_minutes FROM habits WHERE id=?",(habit_id,)) as c: row = await c.fetchone()
         if not row: raise HTTPException(404,"Привычка не найдена")
         checks = json.loads(row["checks_json"] or "{}")
-        if done: checks[day] = True
-        else: checks.pop(day, None)
+        minutes = body.get("minutes")
+        if row["result_mode"] == "time" and minutes is not None:
+            try: minutes = int(minutes)
+            except (TypeError, ValueError): raise HTTPException(400,"Введите целое количество минут")
+            if minutes < 0 or minutes > 1440: raise HTTPException(400,"Время должно быть от 0 до 1440 минут")
+            if minutes == 0: checks.pop(day, None); outcome = None
+            else:
+                outcome = "done" if minutes >= row["min_minutes"] else "partial"
+                checks[day] = {"minutes": minutes, "result": outcome}
+        elif bool(body.get("done")):
+            checks[day] = True; outcome = "done"
+        else:
+            checks.pop(day, None); outcome = None
         async with db.transaction() as c: await c.execute("UPDATE habits SET checks_json=?,updated_at=? WHERE id=?",(json.dumps(checks),datetime.now().isoformat(timespec="seconds"),habit_id))
-        return {"ok": True, "done": done}
+        return {"ok": True, "result": outcome, "minutes": minutes}
 
     @app.get("/api/recipes")
     async def list_recipes():
