@@ -280,11 +280,11 @@ def create_app(db, settings: Settings) -> FastAPI:
 
     @app.get("/api/habits")
     async def list_habits():
-        async with db.conn.execute("SELECT id,name,emoji,days_json,checks_json,result_mode,min_minutes FROM habits ORDER BY id") as c:
+        async with db.conn.execute("SELECT id,name,emoji,days_json,checks_json,result_mode,min_minutes,created_at FROM habits ORDER BY id") as c:
             rows = await c.fetchall()
         return [{"id": r["id"], "name": r["name"], "emoji": r["emoji"],
                  "days": json.loads(r["days_json"] or "{}"), "checks": json.loads(r["checks_json"] or "{}"),
-                 "result_mode": r["result_mode"], "min_minutes": r["min_minutes"]} for r in rows]
+                 "result_mode": r["result_mode"], "min_minutes": r["min_minutes"], "created_at": r["created_at"]} for r in rows]
 
     def validate_habit(body):
         name = str(body.get("name", "")).strip()
