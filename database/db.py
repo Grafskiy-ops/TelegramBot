@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 9
+SCHEMA_VERSION = 10
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -74,6 +74,8 @@ MIGRATIONS: dict[int, str] = {
     7: "ALTER TABLE habits ADD COLUMN result_mode TEXT NOT NULL DEFAULT 'check'",
     # v9: минимальная длительность для полного выполнения.
     8: "ALTER TABLE habits ADD COLUMN min_minutes INTEGER NOT NULL DEFAULT 30",
+    # v10: persistent training plans and completed session history.
+    9: "SELECT 1",  # v10 tables are created by SCHEMA below after migrations.
 }
 
 # ----------------------------------------------------------------------------------
@@ -302,7 +304,31 @@ CREATE TABLE IF NOT EXISTS guitar_songs (
 CREATE INDEX IF NOT EXISTS idx_guitar_songs_title ON guitar_songs(title COLLATE NOCASE);
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES
+TRAINING_TABLES = """
+CREATE TABLE IF NOT EXISTS training_plans (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+    emoji TEXT NOT NULL DEFAULT '🏋️',
+    days_json TEXT NOT NULL DEFAULT '[]',
+    active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+    exercises_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS training_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    plan_name TEXT NOT NULL,
+    emoji TEXT NOT NULL DEFAULT '🏋️',
+    date TEXT NOT NULL,
+    minutes INTEGER NOT NULL DEFAULT 0,
+    done INTEGER NOT NULL DEFAULT 0,
+    total INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_training_history_date ON training_history(date, id);
+"""
+
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES
 
 
 class Database:

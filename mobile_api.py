@@ -246,6 +246,66 @@ def create_app(db, settings: Settings) -> FastAPI:
         if not cur.rowcount: raise HTTPException(404,"Задача не найдена")
         return {"ok":True}
 
+    def training_plan_payload(row):
+        d=dict(row); d["days"]=json.loads(d.pop("days_json") or "[]"); d["exercises"]=json.loads(d.pop("exercises_json") or "[]"); d["active"]=bool(d["active"]); return d
+
+    def validate_training_plan(b):
+        name=" ".join(str(b.get("name", "")).split()); emoji=str(b.get("emoji", "🏋️"))[:16]
+        days=b.get("days", []); exercises=b.get("exercises", [])
+        if not name or len(name)>60: raise HTTPException(422,"Название плана: от 1 до 60 символов")
+        if not isinstance(days,list) or any(type(x) is not int or x<0 or x>6 for x in days): raise HTTPException(422,"Дни недели должны быть числами от 0 до 6")
+        if not isinstance(exercises,list) or not exercises or len(exercises)>100: raise HTTPException(422,"Добавьте от 1 до 100 упражнений")
+        clean=[]
+        for e in exercises:
+            if not isinstance(e,dict): raise HTTPException(422,"Некорректное упражнение")
+            ename=" ".join(str(e.get("name","")).split()); reps=" ".join(str(e.get("reps","")).split())
+            try: sets=int(e.get("sets",1)); rest=int(e.get("restSec",0))
+            except (TypeError,ValueError): raise HTTPException(422,"Подходы и отдых должны быть числами")
+            if not ename or len(ename)>100 or not reps or len(reps)>40 or sets<1 or sets>100 or rest<0 or rest>86400: raise HTTPException(422,"Проверьте название упражнения, подходы, повторы и отдых")
+            clean.append({"name":ename,"sets":sets,"reps":reps,"restSec":rest})
+        return name,emoji,list(dict.fromkeys(days)),clean
+
+    @app.get("/api/training/plans")
+    async def list_training_plans():
+        async with db.conn.execute("SELECT * FROM training_plans ORDER BY id DESC") as c: return [training_plan_payload(r) for r in await c.fetchall()]
+
+    @app.post("/api/training/plans")
+    async def create_training_plan(request:Request):
+        b=await request.json(); name,emoji,days,exercises=validate_training_plan(b); now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            cur=await c.execute("INSERT INTO training_plans(name,emoji,days_json,active,exercises_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",(name,emoji,json.dumps(days,ensure_ascii=False),1,json.dumps(exercises,ensure_ascii=False),now,now)); pid=cur.lastrowid
+        async with db.conn.execute("SELECT * FROM training_plans WHERE id=?",(pid,)) as c: return training_plan_payload(await c.fetchone())
+
+    @app.patch("/api/training/plans/{plan_id}")
+    async def update_training_plan(plan_id:int,request:Request):
+        async with db.conn.execute("SELECT * FROM training_plans WHERE id=?",(plan_id,)) as c: old=await c.fetchone()
+        if not old: raise HTTPException(404,"План не найден")
+        previous=training_plan_payload(old); b=await request.json(); merged={**previous,**b}; name,emoji,days,exercises=validate_training_plan(merged); active=int(bool(merged.get("active",True))); now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c: await c.execute("UPDATE training_plans SET name=?,emoji=?,days_json=?,active=?,exercises_json=?,updated_at=? WHERE id=?",(name,emoji,json.dumps(days,ensure_ascii=False),active,json.dumps(exercises,ensure_ascii=False),now,plan_id))
+        return {"ok":True}
+
+    @app.delete("/api/training/plans/{plan_id}")
+    async def delete_training_plan(plan_id:int):
+        async with db.transaction() as c: cur=await c.execute("DELETE FROM training_plans WHERE id=?",(plan_id,))
+        if not cur.rowcount: raise HTTPException(404,"План не найден")
+        return {"ok":True}
+
+    @app.get("/api/training/history")
+    async def list_training_history():
+        async with db.conn.execute("SELECT id,plan_name AS name,emoji,date,minutes,done,total FROM training_history ORDER BY id DESC LIMIT 500") as c: return [dict(r) for r in await c.fetchall()]
+
+    @app.post("/api/training/history")
+    async def add_training_history(request:Request):
+        b=await request.json(); name=" ".join(str(b.get("name","")).split()); date_value=str(b.get("date") or date.today().isoformat())
+        try: date.fromisoformat(date_value)
+        except ValueError: raise HTTPException(422,"Неверная дата занятия")
+        try: minutes=int(b.get("minutes",0)); done=int(b.get("done",0)); total=int(b.get("total",0))
+        except (TypeError,ValueError): raise HTTPException(422,"Проверьте длительность и подходы")
+        if not name or len(name)>100 or min(minutes,done,total)<0 or minutes>1440 or done>10000 or total>10000: raise HTTPException(422,"Некорректные данные занятия")
+        now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c: cur=await c.execute("INSERT INTO training_history(plan_name,emoji,date,minutes,done,total,created_at) VALUES(?,?,?,?,?,?,?)",(name,str(b.get("emoji","🏋️"))[:16],date_value,minutes,done,total,now))
+        return {"id":cur.lastrowid,"name":name,"emoji":str(b.get("emoji","🏋️"))[:16],"date":date_value,"minutes":minutes,"done":done,"total":total}
+
     def recipe_payload(row):
         d=dict(row);d["ingredients"]=json.loads(d.pop("ingredients_json") or "[]");d["steps"]=json.loads(d.pop("steps_json") or "[]");return d
 
