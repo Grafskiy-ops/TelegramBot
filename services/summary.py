@@ -32,33 +32,66 @@ def format_date_ru(d: date) -> str:
     return f"{d.day} {MONTHS_RU[d.month - 1]}, {WEEKDAYS_RU[d.weekday()]}"
 
 
+DEFAULT_TIME = "08:00"
+
+
+def _valid_time(value) -> bool:
+    import re
+    return bool(re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(value or "")))
+
+
 async def get_notify_settings(conn: aiosqlite.Connection) -> dict:
-    """Настройки сводки; если строки ещё нет — значения по умолчанию."""
+    """Настройки сводки; если строки ещё нет — значения по умолчанию.
+
+    schedule — расписание вида {"0": "08:00", "2": "07:30", ...}: ключ — день недели
+    (0 — понедельник), значение — своё время отправки в этот день. Дня нет в
+    расписании — сводка в этот день не приходит.
+    """
     async with conn.execute(
-        "SELECT enabled,time,days_json,message_id,message_date FROM notify_settings WHERE id=1"
+        "SELECT enabled,time,days_json,times_json,message_id,message_date FROM notify_settings WHERE id=1"
     ) as c:
         row = await c.fetchone()
     if not row:
-        return {"enabled": False, "time": "08:00", "days": list(range(7)),
+        return {"enabled": False, "time": DEFAULT_TIME, "days": [], "schedule": {},
                 "message_id": None, "message_date": None}
+    default_time = row["time"] if _valid_time(row["time"]) else DEFAULT_TIME
+    schedule: dict[str, str] = {}
+    # Основной формат (v13): своё время для каждого дня.
     try:
-        days = sorted({int(d) for d in json.loads(row["days_json"] or "[]") if 0 <= int(d) <= 6})
+        raw = json.loads(row["times_json"] or "{}")
+        if isinstance(raw, dict):
+            for k, v in raw.items():
+                if str(k) in {"0", "1", "2", "3", "4", "5", "6"} and _valid_time(v):
+                    schedule[str(k)] = str(v)
     except (ValueError, TypeError):
-        days = list(range(7))
-    return {"enabled": bool(row["enabled"]), "time": row["time"] or "08:00",
-            "days": days, "message_id": row["message_id"], "message_date": row["message_date"]}
+        schedule = {}
+    # Совместимость со старым форматом (v12): list дней + одно общее время.
+    if not schedule:
+        try:
+            days = sorted({int(d) for d in json.loads(row["days_json"] or "[]") if 0 <= int(d) <= 6})
+        except (ValueError, TypeError):
+            days = list(range(7))
+        schedule = {str(d): default_time for d in days}
+    return {"enabled": bool(row["enabled"]), "time": default_time,
+            "days": sorted(int(k) for k in schedule), "schedule": schedule,
+            "message_id": row["message_id"], "message_date": row["message_date"]}
 
 
-async def save_notify_settings(conn: aiosqlite.Connection, *, enabled: bool, time: str, days: list[int]) -> None:
+async def save_notify_settings(conn: aiosqlite.Connection, *, enabled: bool, schedule: dict[str, str]) -> None:
     now = datetime.now().isoformat(timespec="seconds")
+    clean = {str(k): str(v) for k, v in schedule.items()
+             if str(k) in {"0", "1", "2", "3", "4", "5", "6"} and _valid_time(v)}
+    days = sorted(int(k) for k in clean)
+    # time и days_json продолжаем заполнять для совместимости со старыми версиями.
+    default_time = clean[str(days[0])] if days else DEFAULT_TIME
     await conn.execute(
         """
-        INSERT INTO notify_settings (id, enabled, time, days_json, updated_at)
-        VALUES (1, ?, ?, ?, ?)
+        INSERT INTO notify_settings (id, enabled, time, days_json, times_json, updated_at)
+        VALUES (1, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, time=excluded.time,
-            days_json=excluded.days_json, updated_at=excluded.updated_at
+            days_json=excluded.days_json, times_json=excluded.times_json, updated_at=excluded.updated_at
         """,
-        (int(enabled), time, json.dumps(days), now),
+        (int(enabled), default_time, json.dumps(days), json.dumps(clean, ensure_ascii=False), now),
     )
 
 
@@ -154,19 +187,24 @@ async def send_or_update_summary(bot: Bot, conn: aiosqlite.Connection, chat_id: 
 
 
 async def maybe_send_summary(bot: Bot, db, settings: Settings, now: datetime | None = None) -> bool:
-    """Отправляет сводку, если сегодня её ещё не было и наступило нужное время."""
+    """Отправляет сводку, если сегодня её ещё не было и наступило нужное время.
+
+    Время у каждого дня своё (см. schedule); день без времени в расписании
+    считается выходным — сводка в него не приходит.
+    """
     now = now or datetime.now()
     cfg = await get_notify_settings(db.conn)
-    if not cfg["enabled"] or not cfg["days"]:
+    if not cfg["enabled"] or not cfg["schedule"]:
         return False
     today = now.date()
-    if today.weekday() not in cfg["days"]:
-        return False
+    day_time = cfg["schedule"].get(str(today.weekday()))
+    if not day_time:
+        return False  # сегодня по расписанию выходной
     if cfg["message_date"] == today.isoformat():
         return False  # сегодня уже отправляли
     # «>=», а не «==»: если бот был выключен в назначенную минуту,
     # сводка придёт позже в тот же день, а не потеряется.
-    if now.strftime("%H:%M") < cfg["time"]:
+    if now.strftime("%H:%M") < day_time:
         return False
     message_id = await send_or_update_summary(bot, db.conn, settings.admin_id, today)
     await _save_message_state(db.conn, message_id, today.isoformat())

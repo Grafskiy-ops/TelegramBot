@@ -298,6 +298,11 @@ select,.input select,select.input,.field select{appearance:none;-webkit-appearan
 .fincat-empty{padding:4px 0 8px}
 .fincat-add{margin-top:10px}
 .task-autoclean{margin:12px 2px}
+.notify-sched-row{display:flex;align-items:center;gap:11px;min-height:54px;padding:5px 0;border-top:1px solid var(--line)}
+.notify-sched-row:first-child{border-top:none}
+.notify-sched-day{flex:1;min-width:0;font-size:14px;font-weight:650}
+.notify-sched-time{width:112px;flex:none;min-height:42px;padding:0 10px;text-align:center;font-size:14px}
+.notify-sched-time:disabled{opacity:.45}
 /* ── Форма плана тренировки ── */
 .tr-sheet{overflow:hidden;display:flex;flex-direction:column;max-height:92dvh}
 .tr-form{display:flex;flex:1;min-height:0;flex-direction:column}
@@ -424,7 +429,7 @@ let FIN_CATS=[];
 async function loadFinCats(){try{FIN_CATS=await api('finance/categories')}catch{FIN_CATS=[]}}
 const finCatByName=n=>FIN_CATS.find(c=>c.name===n);
 const finCatById=v=>FIN_CATS.find(c=>'c'+c.id===String(v));
-const txCatOptions=()=>[...Object.entries(cats).map(([v,l])=>({v,l,icon:catIcon[v]})),...FIN_CATS.map(c=>({v:'c'+c.id,l:c.name,icon:c.emoji}))];
+const txCatOptions=k=>[...Object.entries(cats).map(([v,l])=>({v,l,icon:catIcon[v]})),...FIN_CATS.filter(c=>!k||c.kind==='both'||c.kind===k).map(c=>({v:'c'+c.id,l:c.name,icon:c.emoji}))];
 const txCatValue=t=>{if(!t)return 'store';if(t.category==='other'){const fc=finCatByName(t.custom_title);if(fc)return 'c'+fc.id}return t.category};
 const modes={auto:['Автоматически','Страницы × цена за страницу'],work:['Цена работы вручную','Цену вводите при добавлении работы'],sheet:['Цена листа вручную','Цена листа умножается на страницы']};
 
@@ -674,7 +679,20 @@ function collect(root){
   return v;
 }
 function bindForm(root,fields){
-  const upd=()=>{const v=collect(root);fields.forEach(f=>{if(f.showIf)$(`[data-f="${f.name}"]`,root)?.classList.toggle('hide',!f.showIf(v))})};
+  const upd=()=>{
+    const v=collect(root);
+    fields.forEach(f=>{
+      if(f.showIf)$(`[data-f="${f.name}"]`,root)?.classList.toggle('hide',!f.showIf(v));
+      // dynamicOptions — список вариантов, зависящий от других полей формы
+      // (например, категории операций фильтруются по типу «расход/доход»).
+      if(f.dynamicOptions){
+        const g=$(`[data-seg="${f.name}"]`,root);if(!g)return;
+        const hidden=$(`input[name="${f.name}"]`,root),opts=f.dynamicOptions(v),cur=String(hidden.value);
+        g.innerHTML=opts.map(o=>`<button type="button" class="${String(o.v)===cur?'on':''}" data-v="${esc(o.v)}">${o.icon?`<span>${o.icon}</span>`:''}<span>${esc(o.l)}${o.d?`<small>${esc(o.d)}</small>`:''}</span></button>`).join('');
+        if(opts.length&&!opts.some(o=>String(o.v)===cur)){hidden.value=opts[0].v;$('button',g)?.classList.add('on')}
+      }
+    });
+  };
   root.addEventListener('click',e=>{
     if(handleStyledSelect(root,e)){upd();return}
     const b=e.target.closest('[data-seg] button');if(!b)return;
@@ -1154,22 +1172,23 @@ async function settings(){
   let ns=null;if(settingsTab==='notify'){try{ns=await api('notify/summary')}catch{ns=null}}
   let body='';
   if(settingsTab==='app')body=`${sectionHead('Оформление')}<div class="seg theme-seg"><button class="${th==='auto'?'on':''}" data-a="set-theme" data-v="auto">${ico('contrast')} Авто</button><button class="${th==='dark'?'on':''}" data-a="set-theme" data-v="dark">${ico('moon')} Тёмная</button><button class="${th==='light'?'on':''}" data-a="set-theme" data-v="light">${ico('sun')} Светлая</button></div><p class="meta">«Авто» повторяет тему Telegram, а вне мессенджера — тему системы.</p>${sectionHead('Основной цвет')}<div class="card" id="accCard"><div class="nm">Цвет приложения</div><div class="meta settings-copy">Выберите из палитры или введите HEX-код.</div><div class="swatches">${ACC_PRESETS.map(c=>`<button class="sw ${c===(accent||ACC_DEF)?'on':''}" style="--c:${c}" data-a="accent-set" data-v="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div><div class="field"><label for="accHex">HEX-код</label><div class="hexrow"><input type="color" id="accPick" value="${accent||ACC_DEF}" aria-label="Выбрать цвет"><input class="input" id="accHex" value="${(accent||ACC_DEF).toUpperCase()}" maxlength="7" placeholder="#00B300"></div></div></div><div class="card home-settings"><button class="home-setting-row" data-a="privacy-toggle" aria-pressed="${localStorage.getItem('ga-hide-home-amounts')==='on'}"><span>Скрывать суммы на главной</span><i class="home-switch ${localStorage.getItem('ga-hide-home-amounts')==='on'?'on':''}"></i></button></div>`;
-  if(settingsTab==='home')body=`${sectionHead('Панели на главной')}<div class="card nav-order">${HOME_ORDER.map((k,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(HOME_CARD_ICONS[k])}</span><b>${HOME_CARD_LABELS[k]}</b><span class="nav-order-actions"><button data-a="home-move" data-v="${k}" data-d="-1" ${i===0?'disabled':''} aria-label="Выше">↑</button><button data-a="home-move" data-v="${k}" data-d="1" ${i===HOME_ORDER.length-1?'disabled':''} aria-label="Ниже">↓</button><button class="home-switch ${HOME_CARDS[k]?'on':''}" data-a="home-card-toggle" data-v="${k}" aria-pressed="${HOME_CARDS[k]}" aria-label="Показывать панель «${HOME_CARD_LABELS[k]}»"></button></span></div>`).join('')}</div><p class="meta">Стрелки меняют порядок панелей, переключатель показывает или скрывает панель на главной.</p>`;
+  if(settingsTab==='home')body=`${sectionHead('Отображение панелей')}<div class="card home-settings">${HOME_ORDER.map(k=>`<button class="home-setting-row" data-a="home-card-toggle" data-v="${k}" aria-pressed="${HOME_CARDS[k]}"><span>${HOME_CARD_LABELS[k]}</span><i class="home-switch ${HOME_CARDS[k]?'on':''}"></i></button>`).join('')}</div>${sectionHead('Порядок панелей')}<div class="card nav-order">${HOME_ORDER.map((k,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(HOME_CARD_ICONS[k])}</span><b>${HOME_CARD_LABELS[k]}</b><span class="nav-order-actions"><button data-a="home-move" data-v="${k}" data-d="-1" ${i===0?'disabled':''} aria-label="Выше">↑</button><button data-a="home-move" data-v="${k}" data-d="1" ${i===HOME_ORDER.length-1?'disabled':''} aria-label="Ниже">↓</button></span></div>`).join('')}</div><p class="meta">Переключатели включают и выключают панели, стрелки меняют их порядок на главной.</p>`;
   if(settingsTab==='sections')body=`${sectionHead('Отображение разделов')}<div class="card home-settings">${[['finance','Финансы'],['printer','Принтер'],['shopping','Покупки'],['tasks','Задачи'],['recipes','Рецепты'],['guitar','Гитара'],['training','Тренировки'],['habits','Привычки']].map(([k,label])=>`<button class="home-setting-row" data-a="section-toggle" data-v="${k}" aria-pressed="${ENABLED_SECTIONS[k]}"><span>${label}</span><i class="home-switch ${ENABLED_SECTIONS[k]?'on':''}"></i></button>`).join('')}</div>${sectionHead('Навигация')}<div class="card nav-mode-list">${[['expand','Раскрывать по «Ещё»'],['rows','Несколько строк'],['scroll','Прокрутка по горизонтали']].map(([v,l])=>`<button class="nav-mode-option ${NAV_MODE===v?'on':''}" data-a="nav-mode" data-v="${v}"><span><b>${l}</b></span><i>${NAV_MODE===v?'✓':''}</i></button>`).join('')}</div><div class="card nav-order">${NAV_ORDER.map((v,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(TABS.find(t=>t[0]===v)?.[2])}</span><b>${esc(TAB_LABELS[v])}</b><span class="nav-order-actions"><button data-a="nav-move" data-v="${v}" data-d="-1" ${i===0?'disabled':''}>↑</button><button data-a="nav-move" data-v="${v}" data-d="1" ${i===NAV_ORDER.length-1?'disabled':''}>↓</button></span></div>`).join('')}</div>`;
   if(settingsTab==='finance')body=`${sectionHead('Свои категории')}<div class="card">${FIN_CATS.length?FIN_CATS.map(c=>`<div class="fincat-row"><span class="fincat-emoji">${esc(c.emoji)}</span><b class="fincat-name">${esc(c.name)}</b><small class="muted">${c.kind==='income'?'Доход':c.kind==='expense'?'Расход':'Доход и расход'}</small><button class="icon-btn sm" data-a="fincat-edit" data-id="${c.id}" aria-label="Изменить">${ico('edit')}</button><button class="icon-btn sm" data-a="fincat-del" data-id="${c.id}" aria-label="Удалить">${ico('trash')}</button></div>`).join(''):'<div class="meta fincat-empty">Своих категорий пока нет.</div>'}<button class="btn block fincat-add" data-a="fincat-add">${ico('plus')} Добавить категорию</button></div><p class="meta">Свои категории появляются в форме добавления операции и в статистике. Операции с ними хранятся как «Другое» с названием категории, поэтому при переименовании категории названия операций обновляются автоматически, а при удалении — остаются в истории.</p>`;
   if(settingsTab==='printer')body=`${sectionHead('Цена и режим печати')}<form class="card" id="setForm" novalidate>${fields.map(fieldHTML).join('')}<div class="form-err hide" role="alert"></div><button class="btn primary block" type="submit">Сохранить настройки принтера</button></form>`;
   if(settingsTab==='habits')body=`${sectionHead('Отслеживание привычек')}<div class="card home-settings"><button class="home-setting-row" data-a="habit-past-toggle" aria-pressed="${ALLOW_PAST_HABIT_EDITS}"><span>Разрешить менять прошедшие дни</span><i class="home-switch ${ALLOW_PAST_HABIT_EDITS?'on':''}"></i></button></div>`;
   if(settingsTab==='training')body=`${sectionHead('Тренировки')}<div class="card"><div class="field"><label for="trDefaultRest">Отдых по умолчанию, секунд</label><input id="trDefaultRest" class="input" type="number" min="0" max="600" value="${Number(localStorage.getItem('ga-training-rest')||60)}"></div><button class="home-setting-row" data-a="tr-sound-toggle" aria-pressed="${localStorage.getItem('ga-training-sound')!=='off'}"><span>Звуковой сигнал отдыха</span><i class="home-switch ${localStorage.getItem('ga-training-sound')==='off'?'':'on'}"></i></button></div>`;
   if(settingsTab==='guitar')body=`${sectionHead('Гитара')}<div class="card"><div class="field"><label>Темп метронома по умолчанию, BPM</label><input class="input" type="number" min="40" max="220" value="${guitarBpm}" id="setGuitarBpm"></div><div class="field"><label>Размер по умолчанию</label>${styledSelect("guitarMeter",guitarMeter,['2/4','3/4','4/4','5/4','6/8','7/8'].map(x=>({v:x,l:x})),"setGuitarMeter")}</div><p class="meta">Эти значения применяются к метрономe в разделе «Гитара».</p></div>`;
-  if(settingsTab==='notify')body=`${sectionHead('Утренняя сводка')}<div class="card home-settings">
-    ${ns?`<button class="home-setting-row" data-a="notify-toggle" aria-pressed="${!!ns.enabled}"><span>Присылать сводку в Telegram</span><i class="home-switch ${ns.enabled?'on':''}"></i></button>
-    <div class="field"><label for="notifyTime">Время отправки</label><input id="notifyTime" class="input" type="time" value="${esc(ns.time||'08:00')}"></div>
-    <div class="field"><label>Дни недели</label><div class="day-picks">${TR_DAYS.map((d,k)=>`<button type="button" class="day-pick ${(ns.days||[]).includes(k)?'on':''}" data-a="notify-day" data-v="${k}" aria-pressed="${(ns.days||[]).includes(k)}">${d}</button>`).join('')}</div></div>
-    <button class="btn block" data-a="notify-test">${ico('bell')} Отправить сводку сейчас</button>
-    ${ns.bot_available?'':'<p class="meta">Бот сейчас недоступен для отправки из Mini App — сводка придёт по расписанию, пока бот запущен.</p>'}`:'<div class="meta">Не удалось загрузить настройки. Потяните экран вниз или откройте раздел заново.</div>'}
-    </div><p class="meta">В сводке: планы на сегодня из трекера привычек и задачи на сегодня и на завтра. Бот редактирует одно и то же сообщение, а не присылает новое каждый день.</p>`;
+  if(settingsTab==='notify')body=ns?`${sectionHead('Утренняя сводка')}<div class="card home-settings">
+    <button class="home-setting-row" data-a="notify-toggle" aria-pressed="${!!ns.enabled}"><span>Присылать сводку в Telegram</span><i class="home-switch ${ns.enabled?'on':''}"></i></button>
+    </div>${sectionHead('Расписание по дням')}<div class="card notify-sched">
+    ${['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'].map((d,k)=>{const t=(ns.schedule||{})[String(k)]||'';return `<div class="notify-sched-row"><button class="home-switch ${t?'on':''}" data-a="notify-day-toggle" data-v="${k}" aria-pressed="${!!t}" aria-label="Сводка: ${d}"></button><b class="notify-sched-day">${d}</b><input class="input notify-sched-time" type="time" data-day="${k}" value="${esc(t||'08:00')}" ${t?'':'disabled'} aria-label="Время сводки: ${d}"></div>`}).join('')}
+    </div><div class="card"><button class="btn block" data-a="notify-test">${ico('bell')} Отправить сводку сейчас</button></div>
+    ${ns.bot_available?'':'<p class="meta">Бот сейчас недоступен для отправки из Mini App — сводка придёт по расписанию, пока бот запущен.</p>'}
+    <p class="meta">Включите нужные дни и задайте для каждого своё время. В сводке: планы на сегодня из трекера привычек и задачи на сегодня и на завтра. Бот редактирует одно и то же сообщение, а не присылает новое каждый день.</p>`
+    :`${sectionHead('Утренняя сводка')}<div class="card"><div class="meta">Не удалось загрузить настройки. Откройте раздел заново.</div></div>`;
   if(settingsTab==='data')body=`${sectionHead('Данные приложения')}<div class="card"><div class="nm">Резервная копия</div><div class="meta backup-copy">Скачать копию текущей базы данных.</div><button class="btn block" data-a="backup">${ico('down')} Скачать копию</button></div>`;
-  return {title:'Настройки',sub:'Настройки приложения и разделов',html:`<div class="seg settings-tabs">${groups.map(([v,l])=>`<button class="${settingsTab===v?'on':''}" data-a="settings-tab" data-v="${v}">${l}</button>`).join('')}</div>${body}`,after:()=>{const f=$('#setForm');if(f){bindForm(f,fields);f.addEventListener('submit',async e=>{e.preventDefault();try{await savePrinterSettings(collect(f));toast('Настройки сохранены');hap()}catch(err){toast(err.message,'err')}})}const rest=$('#trDefaultRest');rest?.addEventListener('change',()=>localStorage.setItem('ga-training-rest',String(Math.max(0,Number(rest.value)||0))));const bpm=$('#setGuitarBpm');bpm?.addEventListener('change',()=>{guitarBpm=Math.max(40,Math.min(220,Number(bpm.value)||82));localStorage.setItem('ga-guitar-bpm',String(guitarBpm))});const meter=$('[name="guitarMeter"]');meter?.addEventListener('change',()=>{guitarMeter=meter.value;localStorage.setItem('ga-guitar-meter',guitarMeter)});const nt=$('#notifyTime');nt?.addEventListener('change',async()=>{try{await send('notify/summary','PATCH',{time:nt.value});toast('Время сводки сохранено');hap()}catch(err){toast(err.message,'err')}})}};
+  return {title:'Настройки',sub:'Настройки приложения и разделов',html:`<div class="seg settings-tabs">${groups.map(([v,l])=>`<button class="${settingsTab===v?'on':''}" data-a="settings-tab" data-v="${v}">${l}</button>`).join('')}</div>${body}`,after:()=>{const f=$('#setForm');if(f){bindForm(f,fields);f.addEventListener('submit',async e=>{e.preventDefault();try{await savePrinterSettings(collect(f));toast('Настройки сохранены');hap()}catch(err){toast(err.message,'err')}})}const rest=$('#trDefaultRest');rest?.addEventListener('change',()=>localStorage.setItem('ga-training-rest',String(Math.max(0,Number(rest.value)||0))));const bpm=$('#setGuitarBpm');bpm?.addEventListener('change',()=>{guitarBpm=Math.max(40,Math.min(220,Number(bpm.value)||82));localStorage.setItem('ga-guitar-bpm',String(guitarBpm))});const meter=$('[name="guitarMeter"]');meter?.addEventListener('change',()=>{guitarMeter=meter.value;localStorage.setItem('ga-guitar-meter',guitarMeter)});$$('.notify-sched-time').forEach(inp=>inp.addEventListener('change',async()=>{try{const cur=await api('notify/summary'),schedule={...(cur.schedule||{})};if(schedule[inp.dataset.day]!==undefined){schedule[inp.dataset.day]=inp.value;await send('notify/summary','PATCH',{schedule});toast('Время сводки сохранено');hap()}}catch(err){toast(err.message,'err')}}))}};
 }
 
 
@@ -1224,7 +1243,7 @@ async function finCatForm(edit){
 }
 /* утренняя сводка */
 A['notify-toggle']=async()=>{try{const cur=await api('notify/summary');await send('notify/summary','PATCH',{enabled:!cur.enabled});render()}catch(e){toast(e.message,'err')}};
-A['notify-day']=async d=>{try{const cur=await api('notify/summary'),k=Number(d.v);let days=[...(cur.days||[])];days=days.includes(k)?days.filter(x=>x!==k):[...days,k];await send('notify/summary','PATCH',{days});render()}catch(e){toast(e.message,'err')}};
+A['notify-day-toggle']=async d=>{try{const cur=await api('notify/summary'),k=String(d.v),schedule={...(cur.schedule||{})};if(schedule[k])delete schedule[k];else schedule[k]=$(`.notify-sched-time[data-day="${k}"]`)?.value||'08:00';await send('notify/summary','PATCH',{schedule});render()}catch(e){toast(e.message,'err')}};
 A['notify-test']=async()=>{try{await send('notify/summary/test','POST');toast('Сводка отправлена в Telegram');hap()}catch(e){toast(e.message||'Не удалось отправить сводку','err')}};
 A['section-toggle']=d=>{ENABLED_SECTIONS[d.v]=!ENABLED_SECTIONS[d.v];try{localStorage.setItem('ga-enabled-sections',JSON.stringify(ENABLED_SECTIONS))}catch{}if(S.tab===d.v)S.tab='home';NAV_EXPANDED=false;buildTabbar();render()};
 A['nav-more']=(d,el)=>{NAV_EXPANDED=!NAV_EXPANDED;const bar=$('#tabbar'),extra=$('.nav-extra',bar);bar.classList.toggle('expanded',NAV_EXPANDED);document.documentElement.style.setProperty('--nav-h',NAV_EXPANDED?'132px':'68px');extra?.classList.toggle('hide',!NAV_EXPANDED);el?.setAttribute('aria-expanded',String(NAV_EXPANDED))};
@@ -1259,7 +1278,13 @@ function txForm(t,kind='expense'){
   const fields=[
     {type:'seg',name:'kind',label:'Тип',value:t?.kind||kind,options:[{v:'expense',l:'Расход'},{v:'income',l:'Доход'}]},
     {type:'text',name:'amount',label:'Сумма, ₽',value:t?String(t.amount/100):'',inputmode:'decimal',placeholder:'0,00',big:true,autofocus:!edit},
-    {type:'chips',name:'category',label:'Категория',value:txCatValue(t),options:txCatOptions()},
+    {type:'chips',name:'category',label:'Категория',value:txCatValue(t),options:txCatOptions(t?.kind||kind),dynamicOptions:v=>{
+      // Свои категории фильтруются по типу операции; текущая категория редактируемой
+      // операции остаётся в списке, даже если её тип с тех пор изменился.
+      const opts=txCatOptions(v.kind),cur=txCatValue(t);
+      if(edit&&String(cur).startsWith('c')&&!opts.some(o=>String(o.v)===String(cur))){const fc=finCatById(cur);if(fc)opts.push({v:'c'+fc.id,l:fc.name,icon:fc.emoji})}
+      return opts;
+    }},
     {type:'text',name:'title',label:'Название',value:t?.custom_title||'',placeholder:'Например: подарок',showIf:v=>v.category==='other'},
     methodField(t?.method||'cash')
   ];

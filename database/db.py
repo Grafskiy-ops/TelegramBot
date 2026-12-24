@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 13
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -80,6 +80,8 @@ MIGRATIONS: dict[int, str] = {
     10: "ALTER TABLE habits ADD COLUMN system_key TEXT",
     # v12: свои категории финансов и настройки утренней сводки.
     11: "SELECT 1",  # v12 tables are created by SCHEMA below after migrations.
+    # v13: своё время утренней сводки для каждого дня недели.
+    12: "ALTER TABLE notify_settings ADD COLUMN times_json TEXT NOT NULL DEFAULT '{}'",
 }
 
 # ----------------------------------------------------------------------------------
@@ -365,6 +367,7 @@ CREATE TABLE IF NOT EXISTS notify_settings (
     enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
     time TEXT NOT NULL DEFAULT '08:00',
     days_json TEXT NOT NULL DEFAULT '[0,1,2,3,4,5,6]',
+    times_json TEXT NOT NULL DEFAULT '{}',
     message_id INTEGER,
     message_date TEXT,
     updated_at TEXT NOT NULL DEFAULT ''

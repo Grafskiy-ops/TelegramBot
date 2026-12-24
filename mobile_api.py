@@ -483,12 +483,29 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         b = await request.json()
         cfg = await summary_service.get_notify_settings(db.conn)
         enabled = bool(b.get("enabled", cfg["enabled"]))
-        time_value = str(b.get("time", cfg["time"])).strip()
-        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", time_value): raise HTTPException(422, "Время укажите в формате ЧЧ:ММ")
-        days = b.get("days", cfg["days"])
-        if not isinstance(days, list) or any(type(x) is not int or x < 0 or x > 6 for x in days): raise HTTPException(422, "Дни недели должны быть числами от 0 до 6")
+        schedule = dict(cfg["schedule"])
+        if "schedule" in b:
+            # Новый формат: {"0": "08:00", "6": "10:30", ...} — свой время для каждого дня.
+            raw = b["schedule"]
+            if not isinstance(raw, dict): raise HTTPException(422, "Расписание должно быть объектом «день: время»")
+            schedule = {}
+            for k, v in raw.items():
+                if str(k) not in {"0","1","2","3","4","5","6"}: raise HTTPException(422, "Дни недели должны быть числами от 0 до 6")
+                v = str(v).strip()
+                if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v): raise HTTPException(422, "Время укажите в формате ЧЧ:ММ")
+                schedule[str(k)] = v
+        else:
+            # Старый формат (совместимость): days + одно время на все дни.
+            if "days" in b:
+                days = b["days"]
+                if not isinstance(days, list) or any(type(x) is not int or x < 0 or x > 6 for x in days): raise HTTPException(422, "Дни недели должны быть числами от 0 до 6")
+                schedule = {str(d): schedule.get(str(d), cfg["time"]) for d in sorted(set(days))}
+            if "time" in b:
+                time_value = str(b["time"]).strip()
+                if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", time_value): raise HTTPException(422, "Время укажите в формате ЧЧ:ММ")
+                schedule = {k: time_value for k in schedule}
         async with db.transaction() as c:
-            await summary_service.save_notify_settings(c, enabled=enabled, time=time_value, days=sorted(set(days)))
+            await summary_service.save_notify_settings(c, enabled=enabled, schedule=schedule)
         return {"ok": True}
 
     @app.post("/api/notify/summary/test")
