@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 12
+SCHEMA_VERSION = 11
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -78,8 +78,6 @@ MIGRATIONS: dict[int, str] = {
     9: "SELECT 1",  # v10 tables are created by SCHEMA below after migrations.
     # v11: managed habit linked to the union of active training plan days.
     10: "ALTER TABLE habits ADD COLUMN system_key TEXT",
-    # v12: durable idempotency records and shared revision for offline sync.
-    11: "SELECT 1",  # v12 tables are created by SCHEMA after migrations.
 }
 
 # ----------------------------------------------------------------------------------
@@ -348,22 +346,7 @@ CREATE TABLE IF NOT EXISTS habits (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_habits_system_key ON habits(system_key) WHERE system_key IS NOT NULL;
 """
 
-SYNC_TABLES = """
-CREATE TABLE IF NOT EXISTS sync_meta (
-    id INTEGER PRIMARY KEY CHECK(id=1),
-    revision INTEGER NOT NULL DEFAULT 0
-);
-INSERT OR IGNORE INTO sync_meta(id,revision) VALUES(1,0);
-CREATE TABLE IF NOT EXISTS api_idempotency (
-    operation_key TEXT PRIMARY KEY,
-    status_code INTEGER NOT NULL,
-    response_body BLOB NOT NULL,
-    created_at TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_api_idempotency_created ON api_idempotency(created_at);
-"""
-
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + SYNC_TABLES
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES
 
 
 class Database:
@@ -415,11 +398,6 @@ class Database:
                 await self._conn.rollback()
                 raise
             else:
-                # Any write from the bot or API invalidates the base revision
-                # used by offline mobile mutations. Keep it in the same commit.
-                tables = await self._conn.execute_fetchall("SELECT name FROM sqlite_master WHERE type='table' AND name='sync_meta'")
-                if tables:
-                    await self._conn.execute("UPDATE sync_meta SET revision=revision+1 WHERE id=1")
                 await self._conn.commit()
 
     async def close(self) -> None:

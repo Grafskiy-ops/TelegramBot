@@ -1,7 +1,6 @@
 """Telegram Mini App API sharing the bot's database and business services."""
 from __future__ import annotations
 
-import asyncio
 import base64
 import hashlib
 import hmac
@@ -168,13 +167,6 @@ def create_app(db, settings: Settings) -> FastAPI:
     session_secret = hmac.new(b"GhostAssistant-mobile-session", settings.bot_token.encode(), hashlib.sha256).digest()
     session_cookie = "ghostassistant_session"
 
-    sync_lock = asyncio.Lock()
-
-    async def current_sync_revision() -> int:
-        async with db.conn.execute("SELECT revision FROM sync_meta WHERE id=1") as c:
-            row = await c.fetchone()
-        return int(row["revision"] if row else 0)
-
     @app.middleware("http")
     async def telegram_auth(request: Request, call_next):
         path = request.url.path
@@ -188,51 +180,11 @@ def create_app(db, settings: Settings) -> FastAPI:
             from starlette.responses import JSONResponse
             return JSONResponse({"detail": "Войдите через Telegram"}, status_code=401)
         request.state.telegram_user = user
-
-        is_write = request.method in {"POST", "PUT", "PATCH", "DELETE"} and path.startswith("/api/")
-        if not is_write:
-            return await call_next(request)
-
-        async with sync_lock:
-            op_key = request.headers.get("X-Idempotency-Key", "")[:160]
-            if op_key:
-                async with db.conn.execute("SELECT status_code,response_body FROM api_idempotency WHERE operation_key=?", (op_key,)) as c:
-                    saved = await c.fetchone()
-                if saved:
-                    return Response(bytes(saved["response_body"]), status_code=int(saved["status_code"]),
-                                    media_type="application/json", headers={"X-Idempotent-Replay": "1", "X-Sync-Revision": str(await current_sync_revision())})
-
-            revision = await current_sync_revision()
-            base = request.headers.get("X-Offline-Base-Revision")
-            if base is not None:
-                try:
-                    base_revision = int(base)
-                except ValueError:
-                    from starlette.responses import JSONResponse
-                    return JSONResponse({"detail": "Некорректная версия синхронизации"}, status_code=400)
-                if base_revision != revision:
-                    from starlette.responses import JSONResponse
-                    return JSONResponse({"detail": "На сервере появились изменения, пока телефон был офлайн.", "conflict": True, "revision": revision}, status_code=409, headers={"X-Sync-Revision": str(revision)})
-
-            response = await call_next(request)
-            body = b"".join([chunk async for chunk in response.body_iterator])
-            headers = {k: v for k, v in response.headers.items() if k.lower() not in {"content-length", "transfer-encoding"}}
-            if 200 <= response.status_code < 300:
-                revision = await current_sync_revision()
-                if op_key:
-                    await db.conn.execute("INSERT OR REPLACE INTO api_idempotency(operation_key,status_code,response_body,created_at) VALUES(?,?,?,?)", (op_key, response.status_code, body, datetime.now().isoformat(timespec="seconds")))
-                await db.conn.execute("DELETE FROM api_idempotency WHERE created_at < ?", ((datetime.now() - timedelta(days=45)).isoformat(timespec="seconds"),))
-                await db.conn.commit()
-                headers["X-Sync-Revision"] = str(revision)
-            return Response(body, status_code=response.status_code, headers=headers, media_type=response.media_type)
+        return await call_next(request)
 
     @app.get("/health")
     async def health():
         return {"ok": True}
-
-    @app.get("/api/sync/state")
-    async def sync_state():
-        return {"revision": await current_sync_revision()}
 
     @app.get("/auth/login", response_class=HTMLResponse)
     async def mobile_login(request: Request):
