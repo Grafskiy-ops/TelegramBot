@@ -313,6 +313,15 @@ select,.input select,select.input,.field select{appearance:none;-webkit-appearan
 .bal-dep{min-height:42px;border-top:1px solid var(--line)}
 .bal-dep-name{font-size:14px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bal-dep-add{margin-top:12px}
+.finsec-banner{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:14px 0 4px;padding:12px 14px;border-radius:16px;background:var(--panel);border:1px dashed var(--line);font-size:13px;color:var(--text)}
+.finsec-banner span{flex:1}
+.finsec-banner b{color:var(--ac-text)}
+.finsec-link{display:block;margin:10px 0 4px}
+.finsec-reset{display:block;margin-top:2px;color:var(--muted);font-weight:500;font-size:12.5px}
+.rec-key{display:block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px;margin:6px 0 14px;user-select:all;-webkit-user-select:all}
+.finsec-row{display:flex;align-items:center;gap:10px;width:100%;text-align:left}
+.finsec-row span{flex:1}
+.finsec-note{line-height:1.5}
 /* ── Форма плана тренировки ── */
 .tr-sheet{overflow:hidden;display:flex;flex-direction:column;max-height:92dvh}
 .tr-form{display:flex;flex:1;min-height:0;flex-direction:column}
@@ -416,9 +425,57 @@ tgTry(()=>tg&&tg.ready());tgTry(()=>tg&&tg.expand());
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const money=v=>(Number(v||0)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
-const signed=v=>(v>0?'+':v<0?'−':'')+money(Math.abs(v));
+const money=v=>v==null?'—':(Number(v||0)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
+const signed=v=>v==null?'—':(v>0?'+':v<0?'−':'')+money(Math.abs(v));
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+/* ═════════ Защита сумм PIN-кодом ═════════
+   PIN знает только пользователь. Из PIN в браузере выводится ключ KEK (PBKDF2-SHA512,
+   WebCrypto), им расшифровывается мастер-ключ MK (32 байта). MK хранится в localStorage
+   этого устройства и уходит на сервер только в заголовке X-Finance-Key — сервер не хранит
+   его нигде. Суммы в базе зашифрованы; без MK эндпоинты финансов отвечают 423. */
+const FIN={setup:false,unlocked:false};
+let FIN_KEY='';try{FIN_KEY=localStorage.getItem('ga-fkey')||''}catch{}
+const FIN_TXT=new TextEncoder(),FIN_DEC=new TextDecoder();
+const AAD_WRAP=FIN_TXT.encode('ga-wrap'),AAD_VER=FIN_TXT.encode('ga-verifier'),VER_TEXT='ga-fin-ok:v1',FIN_ITERS=600000;
+const b64e=buf=>btoa(String.fromCharCode(...new Uint8Array(buf)));
+const b64d=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function deriveKek(pin,salt,iters){
+  const km=await crypto.subtle.importKey('raw',FIN_TXT.encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64d(salt),iterations:iters,hash:'SHA-512'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function aesSeal(key,bytes,aad){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},key,bytes);const out=new Uint8Array(12+ct.byteLength);out.set(iv);out.set(new Uint8Array(ct),12);return b64e(out)}
+async function aesOpen(key,blob,aad){const raw=b64d(blob);return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12),additionalData:aad},key,raw.slice(12)))}
+const mkKeyOf=mkBytes=>crypto.subtle.importKey('raw',mkBytes,'AES-GCM',false,['encrypt','decrypt']);
+function setFinKey(mkB64){FIN_KEY=mkB64;FIN.unlocked=true;try{localStorage.setItem('ga-fkey',mkB64)}catch{}apiReadCache.clear()}
+function clearFinKey(){FIN_KEY='';FIN.unlocked=false;try{localStorage.removeItem('ga-fkey')}catch{}apiReadCache.clear()}
+async function finStatus(){try{const r=await api('finance/crypto/status');FIN.setup=!!r.setup;FIN.unlocked=!!r.unlocked}catch{}}
+let unlockPrompt=null;
+function ensureUnlock(){
+  if(!unlockPrompt)unlockPrompt=unlockDialog().finally(()=>{unlockPrompt=null});
+  return unlockPrompt;
+}
+async function attemptUnlock(pin){
+  const p=await api('finance/crypto/params');
+  const kek=await deriveKek(pin,p.salt,p.iterations);
+  let mk;try{mk=await aesOpen(kek,p.wrapped_key,AAD_WRAP)}catch{throw Error('Неверный PIN')}
+  if(mk.length!==32)throw Error('Неверный PIN');
+  let ver;try{ver=await aesOpen(await mkKeyOf(mk),p.verifier,AAD_VER)}catch{throw Error('Неверный PIN')}
+  if(FIN_DEC.decode(ver)!==VER_TEXT)throw Error('Неверный PIN');
+  setFinKey(b64e(mk));return true;
+}
+async function recoverWithKey(input){
+  const p=await api('finance/crypto/params');
+  let mk;try{mk=b64d(String(input||'').replace(/\s+/g,''))}catch{throw Error('Некорректный ключ')}
+  if(mk.length!==32)throw Error('Некорректный ключ');
+  let ver;try{ver=await aesOpen(await mkKeyOf(mk),p.verifier,AAD_VER)}catch{throw Error('Ключ не подходит')}
+  if(FIN_DEC.decode(ver)!==VER_TEXT)throw Error('Ключ не подходит');
+  setFinKey(b64e(mk));return true;
+}
+async function unlockDialog(){
+  return form({title:'Суммы защищены',sub:'Введите PIN-код, чтобы расшифровать суммы операций и балансов на этом устройстве.',fields:[{type:'password',name:'pin',label:'PIN-код',autofocus:true}],submit:'Разблокировать',onSubmit:async v=>{await attemptUnlock(v.pin||'');return null}});
+}
+
 const hap=(t='light')=>{try{tg?.HapticFeedback?.impactOccurred(t)}catch{}};
 const pad=n=>String(n).padStart(2,'0');
 const MONTHS=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
@@ -501,10 +558,11 @@ let ENABLED_SECTIONS={...SECTION_DEFAULTS};try{ENABLED_SECTIONS={...SECTION_DEFA
 /* ═════════ Сеть ═════════ */
 const apiReadCache=new Map();let apiCacheRevision=0;
 const cloneApiValue=v=>v==null?v:JSON.parse(JSON.stringify(v));
-async function api(path,opt={}){
+async function api(path,opt={},retried){
+  const quiet=opt.quiet;if(quiet){opt={...opt};delete opt.quiet}
   const method=String(opt.method||'GET').toUpperCase(),key=path;
   if(method!=='GET'){apiCacheRevision++;apiReadCache.clear()}
-  if(method==='GET'){
+  if(method==='GET'&&!retried){
     const cached=apiReadCache.get(key);
     if(cached?.value!==undefined&&cached.until>Date.now())return cloneApiValue(cached.value);
     if(cached?.promise)return cached.promise.then(cloneApiValue);
@@ -512,16 +570,27 @@ async function api(path,opt={}){
   const revision=apiCacheRevision;
   const request=(async()=>{
     const h=new Headers(opt.headers||{});h.set('X-Telegram-Init-Data',tg?.initData||'');
+    if(FIN_KEY)h.set('X-Finance-Key',FIN_KEY);
     if(!(opt.body instanceof FormData))h.set('Content-Type','application/json');
     const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);let r;
     try{r=await fetch('/api/'+path,{...opt,headers:h,credentials:'same-origin',signal:ac.signal})}
     catch(e){throw Error(e.name==='AbortError'?'Сервер не отвечает':'Нет соединения с сервером')}
     finally{clearTimeout(to)}
+    if(r.status===423){
+      // Защита сумм включена, а ключа нет или он неверен: забываем ключ,
+      // просим PIN (один раз) и повторяем запрос. quiet — не спрашивать PIN
+      // (так запрашивают карточки главной — они просто покажут замок).
+      clearFinKey();FIN.setup=true;
+      if(!quiet&&!retried&&!path.startsWith('finance/crypto/')){
+        if(await ensureUnlock())return api(path,opt,true);
+      }
+      const err=Error('Суммы защищены PIN-кодом');err.locked=true;throw err;
+    }
     const d=await r.json().catch(()=>({}));
     if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?'Проверьте введённые данные':'Ошибка запроса '+r.status);
     return d;
   })();
-  if(method==='GET'){
+  if(method==='GET'&&!retried){
     apiReadCache.set(key,{promise:request});
     request.then(value=>{if(revision===apiCacheRevision)apiReadCache.set(key,{value:cloneApiValue(value),until:Date.now()+12000})},()=>{if(apiReadCache.get(key)?.promise===request)apiReadCache.delete(key)});
     return request.then(cloneApiValue);
@@ -781,11 +850,11 @@ const heroHTML=(label,inc,exp,bal,o={})=>{
   return `<section class="hero">${o.tag?`<span class="ctag">${o.tag}</span>`:''}${label?`<div class="lbl">${label}</div>`:''}<div class="big ${bal<0?'neg':''}">${show(signed(bal))}</div><div class="duo">${box('income','Доходы',money(inc),'pos')+box('expense','Расходы',money(exp),'')}</div></section>`;
 };
 const printerHeroHTML=x=>{
-  const masked=localStorage.getItem('ga-hide-home-amounts')==='on',show=v=>masked?'••••':v;
+  const masked=localStorage.getItem('ga-hide-home-amounts')==='on',show=v=>masked?'••••':v,locked=!!x.finance_locked;
   const profit=Number(x.printer_profit||0);
   const box=(lbl,val,cls,sub,filter)=>`<button data-a="go" data-tab="printer" data-sub="${sub}"${filter?` data-filter="${filter}"`:''}><span class="lbl">${lbl}</span><b${cls?` class="${cls}"`:''}>${show(val)}</b></button>`;
-  return `<section class="hero hero-p"><span class="ctag">Принтер</span><div class="lbl">Чистая прибыль</div><div class="big ${profit<0?'neg':''}">${signed(profit)}</div><div class="duo">${
-    box('Расходы',money(x.printer_expense),'','expenses')+
+  return `<section class="hero hero-p"><span class="ctag">Принтер</span><div class="lbl">Чистая прибыль</div><div class="big ${!locked&&profit<0?'neg':''}">${locked?'🔒':signed(profit)}</div><div class="duo">${
+    box('Расходы',locked?'🔒':money(x.printer_expense),'','expenses')+
     box('К оплате',money(x.unpaid),x.unpaid>0?'neg':'','works','unpaid')+
     box('Неоплаченные работы',x.unpaid_works,'','works','unpaid')+
     box('Не распечатаны',x.unprinted_works,'','works','unprinted')
@@ -935,7 +1004,7 @@ async function home(){
   // Панели главной собираются заранее и выводятся в порядке HOME_ORDER (настраивается в «Настройки → Главная»).
   const cards={
     tasks:ENABLED_SECTIONS.tasks&&HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="big">Актуальных: ${x.tasks_active||0}</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks" data-filter="week"><span class="lbl">На неделю</span><b>${x.tasks_week||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${x.tasks_other||0}</b></button></div></section>`:'',
-    finance:ENABLED_SECTIONS.finance&&HOME_CARDS.finance?heroHTML('',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true}):'',
+    finance:ENABLED_SECTIONS.finance&&HOME_CARDS.finance?(x.finance_locked?`<section class="hero"><span class="ctag">Финансы</span><div class="big">🔒</div><div class="habit-empty-home"><b>Суммы скрыты</b><small>Разблокируйте «Финансы» PIN-кодом.</small></div></section>`:heroHTML('',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true})):'',
     printer:ENABLED_SECTIONS.printer&&HOME_CARDS.printer?printerHeroHTML(x):'',
     habits:ENABLED_SECTIONS.habits&&HOME_CARDS.habits?await habitHomeCard():'',
     balance:ENABLED_SECTIONS.finance&&HOME_CARDS.balance?await balanceHomeCard():''
@@ -997,8 +1066,18 @@ function updateGuitarSongCard(song){const card=$$('.guitar-song-card').find(x=>S
 /* ── Финансы ── */
 async function finance(){
   await loadFinCats();
+  await finStatus();
+  if(FIN.setup&&!FIN.unlocked)return financeLockScreen();
   const seg=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'},{v:'balances',l:'Балансы'}],S.sub.finance);
-  return S.sub.finance==='ops'?financeOps(seg):S.sub.finance==='stats'?financeStats(seg):financeBalances(seg);
+  const secLink=FIN.setup?`<button class="link finsec-link" data-a="finsec-open">🔒 Защита сумм включена · управление ›</button>`:`<button class="finsec-banner" data-a="finsec-open">${ico('cash')}<span>Суммы хранятся открыто. <b>Защитить PIN-кодом</b></span>${ico('chev')}</button>`;
+  const out=S.sub.finance==='ops'?await financeOps(seg):S.sub.finance==='stats'?await financeStats(seg):await financeBalances(seg);
+  out.html+=secLink;
+  return out;
+}
+function financeLockScreen(){
+  return {title:'Финансы',sub:'Суммы защищены',html:`<section class="hero"><span class="ctag">Финансы</span><div class="lbl">Доходы, расходы и балансы</div><div class="big">🔒</div><div class="duo"><div><span class="lbl">Доступ</span><b>по PIN-коду</b></div><div><span class="lbl">Защита</span><b>включена</b></div></div></section>
+    <div class="card"><div class="field"><label for="finPin">PIN-код</label><input class="input" id="finPin" type="password" autocomplete="off" placeholder="Введите PIN"></div><div class="form-err hide" id="finPinErr" role="alert"></div><button class="btn primary block" data-a="fin-unlock">Разблокировать</button><button class="link" data-a="fin-forgot">Забыли PIN?</button></div>
+    <button class="link finsec-reset" data-a="fin-reset">Забыли и PIN, и ключ восстановления? Сбросить защиту</button>`};
 }
 /* ── Финансы → Балансы: наличные, карта и вклады ── */
 async function financeBalances(seg){
@@ -1011,7 +1090,10 @@ async function financeBalances(seg){
   return {title:'Финансы',sub:'Наличные, карта и вклады',html:`${seg}${hero}${cashCard}${cardCard}${hint}`};
 }
 async function balanceHomeCard(){
-  const b=await api('finance/balances'),t=b.totals;
+  let b;
+  try{b=await api('finance/balances',{quiet:true})}
+  catch(e){if(e.locked)return `<section class="hero"><span class="ctag">Баланс</span><div class="big">🔒</div><div class="habit-empty-home"><b>Суммы скрыты</b><small>Разблокируйте «Финансы» PIN-кодом.</small></div></section>`;throw e}
+  const t=b.totals;
   if(!t.configured)return `<section class="hero"><span class="ctag">Баланс</span><div class="big">—</div><div class="habit-empty-home"><b>Баланс не задан</b><small>Укажите наличные и карту в «Финансы → Балансы».</small></div></section>`;
   const masked=localStorage.getItem('ga-hide-home-amounts')==='on',show=v=>masked?'••••':v;
   return `<section class="hero"><span class="ctag">Баланс</span><div class="lbl">Общий баланс средств</div><div class="big ${t.total<0?'neg':''}">${show(money(t.total))}</div><div class="duo"><div><span class="lbl">Наличные</span><b>${show(b.cash.set?money(b.cash.current):'—')}</b></div><div><span class="lbl">На карте</span><b>${show(t.card_total!=null?money(t.card_total):'—')}</b></div></div></section>`;
@@ -1051,7 +1133,7 @@ function txGroupsHTML(list){
   const row=t=>{
     const inc=t.kind==='income',fc=t.category==='other'?finCatByName(t.custom_title):null,name=t.custom_title||cats[t.category]||t.category;
     const sub=[t.custom_title&&!fc?cats[t.category]:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · ');
-    return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${fc?fc.emoji:catIcon[t.category]||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${inc?'+':'−'}${money(t.amount)}</span></button>`;
+    return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${fc?fc.emoji:catIcon[t.category]||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${t.amount==null?'—':(inc?'+':'−')+money(t.amount)}</span></button>`;
   };
   return Object.keys(groups).sort().reverse().map(k=>`<div class="day"><span>${esc(dayLabel(k))}</span></div><div class="card list">${groups[k].map(row).join('')}</div>`).join('');
 }
@@ -1197,13 +1279,13 @@ async function settings(){
   const s=await api('printer/settings'),th=themeMode,fields=printerSettingsFields(s);
   // Разделы настроек: [ключ, полное название, подпись под иконкой, иконка].
   const groups=[['app','Приложение','Приложение','settings'],['home','Главная','Главная','home'],['sections','Разделы','Разделы','grid'],['finance','Финансы','Финансы','wallet'],['printer','Принтер','Принтер','printer'],['habits','Привычки','Привычки','check'],['training','Тренировки','Тренировки','dumbbell'],['guitar','Гитара','Гитара','guitar'],['notify','Уведомления','Уведомл.','bell'],['data','Данные','Данные','down']];
-  if(settingsTab==='finance')await loadFinCats();
+  if(settingsTab==='finance'){await loadFinCats();await finStatus()}
   let ns=null;if(settingsTab==='notify'){try{ns=await api('notify/summary')}catch{ns=null}}
   let body='';
   if(settingsTab==='app')body=`${sectionHead('Оформление')}<div class="seg theme-seg"><button class="${th==='auto'?'on':''}" data-a="set-theme" data-v="auto">${ico('contrast')} Авто</button><button class="${th==='dark'?'on':''}" data-a="set-theme" data-v="dark">${ico('moon')} Тёмная</button><button class="${th==='light'?'on':''}" data-a="set-theme" data-v="light">${ico('sun')} Светлая</button></div><p class="meta">«Авто» повторяет тему Telegram, а вне мессенджера — тему системы.</p>${sectionHead('Основной цвет')}<div class="card" id="accCard"><div class="nm">Цвет приложения</div><div class="meta settings-copy">Выберите из палитры или введите HEX-код.</div><div class="swatches">${ACC_PRESETS.map(c=>`<button class="sw ${c===(accent||ACC_DEF)?'on':''}" style="--c:${c}" data-a="accent-set" data-v="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div><div class="field"><label for="accHex">HEX-код</label><div class="hexrow"><input type="color" id="accPick" value="${accent||ACC_DEF}" aria-label="Выбрать цвет"><input class="input" id="accHex" value="${(accent||ACC_DEF).toUpperCase()}" maxlength="7" placeholder="#00B300"></div></div></div><div class="card home-settings"><button class="home-setting-row" data-a="privacy-toggle" aria-pressed="${localStorage.getItem('ga-hide-home-amounts')==='on'}"><span>Скрывать суммы на главной</span><i class="home-switch ${localStorage.getItem('ga-hide-home-amounts')==='on'?'on':''}"></i></button></div>`;
   if(settingsTab==='home')body=`${sectionHead('Отображение панелей')}<div class="card home-settings">${HOME_ORDER.map(k=>`<button class="home-setting-row" data-a="home-card-toggle" data-v="${k}" aria-pressed="${HOME_CARDS[k]}"><span>${HOME_CARD_LABELS[k]}</span><i class="home-switch ${HOME_CARDS[k]?'on':''}"></i></button>`).join('')}</div>${sectionHead('Порядок панелей')}<div class="card nav-order">${HOME_ORDER.map((k,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(HOME_CARD_ICONS[k])}</span><b>${HOME_CARD_LABELS[k]}</b><span class="nav-order-actions"><button data-a="home-move" data-v="${k}" data-d="-1" ${i===0?'disabled':''} aria-label="Выше">↑</button><button data-a="home-move" data-v="${k}" data-d="1" ${i===HOME_ORDER.length-1?'disabled':''} aria-label="Ниже">↓</button></span></div>`).join('')}</div><p class="meta">Переключатели включают и выключают панели, стрелки меняют их порядок на главной.</p>`;
   if(settingsTab==='sections')body=`${sectionHead('Отображение разделов')}<div class="card home-settings">${[['finance','Финансы'],['printer','Принтер'],['shopping','Покупки'],['tasks','Задачи'],['recipes','Рецепты'],['guitar','Гитара'],['training','Тренировки'],['habits','Привычки']].map(([k,label])=>`<button class="home-setting-row" data-a="section-toggle" data-v="${k}" aria-pressed="${ENABLED_SECTIONS[k]}"><span>${label}</span><i class="home-switch ${ENABLED_SECTIONS[k]?'on':''}"></i></button>`).join('')}</div>${sectionHead('Навигация')}<div class="card nav-mode-list">${[['expand','Раскрывать по «Ещё»'],['rows','Несколько строк'],['scroll','Прокрутка по горизонтали']].map(([v,l])=>`<button class="nav-mode-option ${NAV_MODE===v?'on':''}" data-a="nav-mode" data-v="${v}"><span><b>${l}</b></span><i>${NAV_MODE===v?'✓':''}</i></button>`).join('')}</div><div class="card nav-order">${NAV_ORDER.map((v,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(TABS.find(t=>t[0]===v)?.[2])}</span><b>${esc(TAB_LABELS[v])}</b><span class="nav-order-actions"><button data-a="nav-move" data-v="${v}" data-d="-1" ${i===0?'disabled':''}>↑</button><button data-a="nav-move" data-v="${v}" data-d="1" ${i===NAV_ORDER.length-1?'disabled':''}>↓</button></span></div>`).join('')}</div>`;
-  if(settingsTab==='finance')body=`${sectionHead('Свои категории')}<div class="card">${FIN_CATS.length?FIN_CATS.map(c=>`<div class="fincat-row"><span class="fincat-emoji">${esc(c.emoji)}</span><b class="fincat-name">${esc(c.name)}</b><small class="muted">${c.kind==='income'?'Доход':c.kind==='expense'?'Расход':'Доход и расход'}</small><button class="icon-btn sm" data-a="fincat-edit" data-id="${c.id}" aria-label="Изменить">${ico('edit')}</button><button class="icon-btn sm" data-a="fincat-del" data-id="${c.id}" aria-label="Удалить">${ico('trash')}</button></div>`).join(''):'<div class="meta fincat-empty">Своих категорий пока нет.</div>'}<button class="btn block fincat-add" data-a="fincat-add">${ico('plus')} Добавить категорию</button></div><p class="meta">Свои категории появляются в форме добавления операции и в статистике. Операции с ними хранятся как «Другое» с названием категории, поэтому при переименовании категории названия операций обновляются автоматически, а при удалении — остаются в истории.</p>`;
+  if(settingsTab==='finance')body=`${sectionHead('Свои категории')}<div class="card">${FIN_CATS.length?FIN_CATS.map(c=>`<div class="fincat-row"><span class="fincat-emoji">${esc(c.emoji)}</span><b class="fincat-name">${esc(c.name)}</b><small class="muted">${c.kind==='income'?'Доход':c.kind==='expense'?'Расход':'Доход и расход'}</small><button class="icon-btn sm" data-a="fincat-edit" data-id="${c.id}" aria-label="Изменить">${ico('edit')}</button><button class="icon-btn sm" data-a="fincat-del" data-id="${c.id}" aria-label="Удалить">${ico('trash')}</button></div>`).join(''):'<div class="meta fincat-empty">Своих категорий пока нет.</div>'}<button class="btn block fincat-add" data-a="fincat-add">${ico('plus')} Добавить категорию</button></div><p class="meta">Свои категории появляются в форме добавления операции и в статистике. Операции с ними хранятся как «Другое» с названием категории, поэтому при переименовании категории названия операций обновляются автоматически, а при удалении — остаются в истории.</p>${sectionHead('Защита сумм')}<div class="card"><button class="home-setting-row finsec-row" data-a="finsec-open"><span>${FIN.setup?(FIN.unlocked?'🔒 Защита включена, суммы расшифрованы':'🔒 Защита включена, суммы заблокированы'):'Защитить суммы PIN-кодом'}</span>${ico('chev')}</button></div><p class="meta">Суммы операций и балансов можно зашифровать PIN-кодом: без него их не прочитать даже при полном доступе к серверу.</p>`;
   if(settingsTab==='printer')body=`${sectionHead('Цена и режим печати')}<form class="card" id="setForm" novalidate>${fields.map(fieldHTML).join('')}<div class="form-err hide" role="alert"></div><button class="btn primary block" type="submit">Сохранить настройки принтера</button></form>`;
   if(settingsTab==='habits')body=`${sectionHead('Отслеживание привычек')}<div class="card home-settings"><button class="home-setting-row" data-a="habit-past-toggle" aria-pressed="${ALLOW_PAST_HABIT_EDITS}"><span>Разрешить менять прошедшие дни</span><i class="home-switch ${ALLOW_PAST_HABIT_EDITS?'on':''}"></i></button></div>`;
   if(settingsTab==='training')body=`${sectionHead('Тренировки')}<div class="card"><div class="field"><label for="trDefaultRest">Отдых по умолчанию, секунд</label><input id="trDefaultRest" class="input" type="number" min="0" max="600" value="${Number(localStorage.getItem('ga-training-rest')||60)}"></div><button class="home-setting-row" data-a="tr-sound-toggle" aria-pressed="${localStorage.getItem('ga-training-sound')!=='off'}"><span>Звуковой сигнал отдыха</span><i class="home-switch ${localStorage.getItem('ga-training-sound')==='off'?'':'on'}"></i></button></div>`;
@@ -1271,10 +1353,70 @@ async function finCatForm(edit){
   }});
 }
 /* балансы: наличные, карта, вклады */
-A['bal-set']=async d=>{const b=await api('finance/balances'),cur=d.v==='cash'?b.cash:b.card,curVal=cur.set?String(cur.amount/100).replace('.',','):'';if(await form({title:d.v==='cash'?'Баланс наличных':'Баланс карты',sub:'Сколько денег есть прямо сейчас',fields:[{type:'text',name:'amount',label:'Сумма, ₽',value:curVal,inputmode:'decimal',placeholder:'0,00',big:true,autofocus:true}],submit:'Сохранить',onSubmit:async v=>{await send('finance/balances','PUT',{[d.v]:v.amount});return 'Баланс обновлён'}}))render()};
+A['bal-set']=async d=>{const b=await api('finance/balances'),cur=d.v==='cash'?b.cash:b.card,curVal=cur.set&&cur.amount!=null?String(cur.amount/100).replace('.',','):'';if(await form({title:d.v==='cash'?'Баланс наличных':'Баланс карты',sub:'Сколько денег есть прямо сейчас',fields:[{type:'text',name:'amount',label:'Сумма, ₽',value:curVal,inputmode:'decimal',placeholder:'0,00',big:true,autofocus:true}],submit:'Сохранить',onSubmit:async v=>{await send('finance/balances','PUT',{[d.v]:v.amount});return 'Баланс обновлён'}}))render()};
 A['bal-dep-add']=async()=>{if(await depositForm())render()};
 A['bal-dep-menu']=async d=>{const b=await api('finance/balances'),dep=b.deposits.find(x=>String(x.id)===String(d.id));if(!dep)return;const k=await menu({title:dep.name,sub:money(dep.amount),items:[{key:'edit',label:'Изменить',icon:'edit'},{key:'del',label:'Удалить',icon:'trash',danger:true}]});if(k==='edit'){if(await depositForm(dep))render()}if(k==='del'&&await confirmDlg({title:'Удалить вклад?',text:`«${dep.name}» будет удалён, сумма исчезнет из баланса.`})){try{await send('finance/deposits/'+dep.id,'DELETE');toast('Вклад удалён');render()}catch(e){toast(e.message,'err')}}};
 async function depositForm(edit){return form({title:edit?'Изменить вклад':'Новый вклад',sub:'Деньги на вкладе учитываются в балансе карты',fields:[{type:'text',name:'name',label:'Название',value:edit?.name||'',placeholder:'Например: Накопительный',autofocus:!edit},{type:'text',name:'amount',label:'Сумма, ₽',value:edit?String(edit.amount/100).replace('.',','):'',inputmode:'decimal',placeholder:'0,00'}],submit:edit?'Сохранить':'Добавить',onSubmit:async v=>{if(edit)await send('finance/deposits/'+edit.id,'PATCH',{name:v.name,amount:v.amount});else await send('finance/deposits','POST',{name:v.name,amount:v.amount});return edit?'Вклад обновлён':'Вклад добавлен'}})}
+/* защита сумм PIN-кодом */
+A['finsec-open']=async()=>{
+  await finStatus();
+  if(!FIN.setup){
+    if(await confirmDlg({title:'Защитить суммы PIN-кодом?',text:'Суммы операций и балансов будут храниться в базе в зашифрованном виде. Без PIN-кода их не прочитать даже при полном доступе к серверу. Придумайте PIN от 6 символов — лучше длинный пароль из букв и цифр.',ok:'Включить защиту',danger:false}))await finSetupFlow();
+    return;
+  }
+  const k=await menu({title:'Защита сумм',sub:FIN.unlocked?'На этом устройстве суммы расшифрованы':'Суммы заблокированы',items:[
+    ...(FIN.unlocked?[{key:'pin',label:'Сменить PIN-код',icon:'edit'},{key:'show',label:'Показать ключ восстановления',icon:'file'},{key:'lock',label:'Заблокировать суммы',icon:'close'}]:[{key:'unlock',label:'Разблокировать суммы',icon:'check'}]),
+    {key:'reset',label:'Сбросить защиту',icon:'trash',danger:true}]});
+  if(k==='unlock'){if(await unlockDialog())render()}
+  if(k==='pin'){if(await finChangePinFlow())render()}
+  if(k==='show'){if(await form({title:'Подтвердите PIN',sub:'Введите PIN-код, чтобы показать ключ восстановления.',fields:[{type:'password',name:'pin',label:'PIN-код',autofocus:true}],submit:'Показать',onSubmit:async v=>{await attemptUnlock(v.pin||'');return null}}))showRecoveryKey()}
+  if(k==='lock'){clearFinKey();toast('Суммы заблокированы');render()}
+  if(k==='reset')finResetFlow();
+};
+A['fin-unlock']=async()=>{const pin=$('#finPin')?.value||'';if(!pin){toast('Введите PIN','err');return}const er=$('#finPinErr');try{await attemptUnlock(pin);hap();render()}catch(e){if(er){er.textContent=e.message;er.classList.remove('hide')}else toast(e.message,'err')}};
+A['fin-forgot']=async()=>{if(await form({title:'Ключ восстановления',sub:'Он показывался один раз при включении защиты. Введите его, чтобы вернуть доступ и задать новый PIN.',fields:[{type:'text',name:'key',label:'Ключ восстановления',placeholder:'Вставьте ключ',autofocus:true}],submit:'Восстановить доступ',onSubmit:async v=>{await recoverWithKey(v.key||'');return 'Доступ восстановлен'}})){await finChangePinFlow();render()}};
+A['fin-reset']=()=>finResetFlow();
+async function finSetupFlow(){
+  const okd=await form({title:'PIN-код для сумм',sub:'От 6 символов, можно буквы и цифры. PIN нигде не хранится — запомните его.',fields:[
+    {type:'password',name:'pin',label:'PIN-код',autofocus:true},
+    {type:'password',name:'pin2',label:'Повторите PIN-код'}],submit:'Включить защиту',onSubmit:async v=>{
+    const pin=v.pin||'';
+    if(pin.length<6)throw Error('PIN должен быть не короче 6 символов');
+    if(pin!==v.pin2)throw Error('PIN-коды не совпадают');
+    const mk=crypto.getRandomValues(new Uint8Array(32)),salt=b64e(crypto.getRandomValues(new Uint8Array(16)));
+    const kek=await deriveKek(pin,salt,FIN_ITERS),mkK=await mkKeyOf(mk);
+    const wrapped=await aesSeal(kek,mk,AAD_WRAP);
+    const verifier=await aesSeal(mkK,FIN_TXT.encode(VER_TEXT),AAD_VER);
+    await send('finance/crypto/setup','POST',{salt,iterations:FIN_ITERS,wrapped_key:wrapped,verifier,key:b64e(mk)});
+    setFinKey(b64e(mk));FIN.setup=true;
+    return null}});
+  if(okd){await showRecoveryKey();toast('Защита сумм включена');render()}
+}
+async function finChangePinFlow(){
+  return form({title:'Новый PIN-код',sub:'От 6 символов, можно буквы и цифры.',fields:[
+    {type:'password',name:'pin',label:'Новый PIN-код',autofocus:true},
+    {type:'password',name:'pin2',label:'Повторите PIN-код'}],submit:'Сохранить PIN',onSubmit:async v=>{
+    const pin=v.pin||'';
+    if(pin.length<6)throw Error('PIN должен быть не короче 6 символов');
+    if(pin!==v.pin2)throw Error('PIN-коды не совпадают');
+    const mk=b64d(FIN_KEY),salt=b64e(crypto.getRandomValues(new Uint8Array(16)));
+    const kek=await deriveKek(pin,salt,FIN_ITERS);
+    const wrapped=await aesSeal(kek,mk,AAD_WRAP);
+    const verifier=await aesSeal(await mkKeyOf(mk),FIN_TXT.encode(VER_TEXT),AAD_VER);
+    await send('finance/crypto/change-pin','POST',{salt,iterations:FIN_ITERS,wrapped_key:wrapped,verifier});
+    return 'PIN-код изменён'}});
+}
+function showRecoveryKey(){
+  return new Promise(res=>{
+    const el=openSheet({title:'Ключ восстановления',sub:'Показывается один раз. Сохраните его в надёжном месте — отдельно от телефона.',onClose:res,html:`<p class="sheet-text finsec-note">Без PIN-кода суммы расшифровываются только этим ключом. Если потерять и PIN, и ключ, суммы восстановить будет невозможно.</p><code class="rec-key" id="recKey">${esc(FIN_KEY)}</code><div class="btn-row"><button class="btn" data-copy>Скопировать</button><button class="btn primary" data-done>Я сохранил</button></div>`});
+    $('[data-copy]',el).onclick=async()=>{try{await navigator.clipboard.writeText(FIN_KEY);toast('Ключ скопирован');hap()}catch{try{const r=document.createRange();r.selectNodeContents($('#recKey',el));const sel=getSelection();sel.removeAllRanges();sel.addRange(r)}catch{}}};
+    $('[data-done]',el).onclick=()=>closeSheet();
+  });
+}
+async function finResetFlow(){
+  if(!await confirmDlg({title:'Сбросить защиту сумм?',text:'Все зашифрованные суммы операций и балансов будут утрачены безвозвратно: записи останутся, но суммы пропадут. Используйте, только если забыли и PIN, и ключ восстановления.',ok:'Сбросить защиту',danger:true}))return;
+  try{await send('finance/crypto/reset','POST',{confirm:'reset'});clearFinKey();FIN.setup=false;toast('Защита сброшена');render()}catch(e){toast(e.message,'err')}
+}
 /* утренняя сводка */
 A['notify-toggle']=async()=>{try{const cur=await api('notify/summary');await send('notify/summary','PATCH',{enabled:!cur.enabled});render()}catch(e){toast(e.message,'err')}};
 A['notify-day-toggle']=async d=>{try{const cur=await api('notify/summary'),k=String(d.v),schedule={...(cur.schedule||{})};if(schedule[k])delete schedule[k];else schedule[k]=$(`.notify-sched-time[data-day="${k}"]`)?.value||'08:00';await send('notify/summary','PATCH',{schedule});render()}catch(e){toast(e.message,'err')}};

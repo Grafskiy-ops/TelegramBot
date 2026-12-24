@@ -105,7 +105,10 @@ class AllPaidResult:
 
 
 async def mark_all_paid(
-    db: Database, person_id: int, method: PaymentMethod | None
+    db: Database,
+    person_id: int,
+    method: PaymentMethod | None,
+    finance_key: bytes | None = None,
 ) -> AllPaidResult:
     """Ставит «Оплачена» всем неоплаченным работам пользователя.
 
@@ -127,7 +130,7 @@ async def mark_all_paid(
 
         received = Decimal(0)
         for work in unpaid:  # от старых к новым
-            result = await works_service.mark_paid_in(conn, work.id, method)
+            result = await works_service.mark_paid_in(conn, work.id, method, finance_key=finance_key)
             received += result.received
         credit_after = await works_service.credit_in(conn, person_id)
         return AllPaidResult(len(unpaid), received, credit_after)
@@ -169,6 +172,7 @@ async def pay_debt(
     person_id: int,
     method: PaymentMethod,
     amount: Decimal | None = None,
+    finance_key: bytes | None = None,
 ) -> DebtPaymentResult:
     """Принимает оплату в счёт долга пользователя.
 
@@ -203,6 +207,7 @@ async def pay_debt(
             custom_title=title,
             amount=amount,
             created_at=datetime.now(),
+            finance_key=finance_key,
         )
         await people.register_payment(conn, person_id, amount)
         updated = await people.get(conn, person_id)

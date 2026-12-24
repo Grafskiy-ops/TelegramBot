@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 14
+SCHEMA_VERSION = 15
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -84,6 +84,8 @@ MIGRATIONS: dict[int, str] = {
     12: "ALTER TABLE notify_settings ADD COLUMN times_json TEXT NOT NULL DEFAULT '{}'",
     # v14: балансы средств (наличные, карта, вклады).
     13: "SELECT 1",  # v14 tables are created by SCHEMA below after migrations.
+    # v15: защита сумм финансов PIN-кодом (таблица finance_crypto).
+    14: "SELECT 1",  # v15 tables are created by SCHEMA below after migrations.
 }
 
 # ----------------------------------------------------------------------------------
@@ -386,7 +388,23 @@ CREATE TABLE IF NOT EXISTS finance_accounts (
 );
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES + BALANCE_TABLES
+# Защита сумм финансов PIN-кодом (см. database/crypto.py). Строка одна (id=1).
+# salt/iterations — параметры вывода ключа из PIN (PBKDF2-SHA512) в браузере;
+# wrapped_key — ключ MK, зашифрованный ключом из PIN (без PIN бесполезен);
+# verifier — известный текст, зашифрованный MK (проверка ключа).
+# Пока строки нет — суммы хранятся открыто, как раньше.
+FINANCE_CRYPTO_TABLES = """
+CREATE TABLE IF NOT EXISTS finance_crypto (
+    id          INTEGER PRIMARY KEY CHECK (id = 1),
+    salt        TEXT NOT NULL,
+    iterations  INTEGER NOT NULL CHECK (iterations > 0),
+    wrapped_key TEXT NOT NULL,
+    verifier    TEXT NOT NULL,
+    created_at  TEXT NOT NULL
+);
+"""
+
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES + BALANCE_TABLES + FINANCE_CRYPTO_TABLES
 
 
 class Database:
@@ -454,6 +472,15 @@ class Database:
         async with self._write_lock:  # пока копируем, записи в базу ждут
             await self._conn.commit()  # VACUUM нельзя выполнять внутри транзакции
             await self._conn.execute(f"VACUUM INTO '{quoted}'")
+
+    async def vacuum(self) -> None:
+        """Сжимает файл базы и затирает остатки старых данных в свободных страницах.
+
+        Нужно после включения защиты сумм (чтобы открытые суммы не остались
+        в старых страницах файла) и после её сброса."""
+        async with self._write_lock:
+            await self._conn.commit()
+            await self._conn.execute("VACUUM")
 
     async def _init_schema(self, default_price_per_page: Decimal | int) -> None:
         cursor = await self._conn.execute("PRAGMA user_version")

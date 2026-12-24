@@ -43,6 +43,7 @@ async def add_transaction(
     category: Category,
     custom_title: str | None,
     amount: Decimal,
+    finance_key: bytes | None = None,
 ) -> int:
     async with db.transaction() as conn:
         return await transactions.add(
@@ -53,6 +54,7 @@ async def add_transaction(
             custom_title=custom_title,
             amount=amount,
             created_at=datetime.now(),
+            finance_key=finance_key,
         )
 
 
@@ -278,11 +280,11 @@ async def change_category(
 
 
 async def change_amount(
-    db: Database, transaction_id: int, amount: Decimal
+    db: Database, transaction_id: int, amount: Decimal, finance_key: bytes | None = None
 ) -> Transaction | None:
 
     async def apply(conn: aiosqlite.Connection, record: Transaction) -> None:
-        await transactions.set_amount(conn, transaction_id, amount)
+        await transactions.set_amount(conn, transaction_id, amount, finance_key)
 
     return await _update_record(db, transaction_id, apply)
 

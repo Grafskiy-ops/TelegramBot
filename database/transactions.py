@@ -5,6 +5,7 @@ import aiosqlite
 
 from database.models import Category, PaymentMethod, Transaction, TransactionKind
 from database.money import to_cents
+from database.crypto import encrypt_amount
 
 
 async def add(
@@ -16,6 +17,7 @@ async def add(
     custom_title: str | None,
     amount: Decimal,
     created_at: datetime,
+    finance_key: bytes | None = None,
 ) -> int:
     cursor = await conn.execute(
         """
@@ -27,7 +29,7 @@ async def add(
             method.value,
             category.value,
             custom_title,
-            to_cents(amount),
+            encrypt_amount(finance_key, to_cents(amount)),
             created_at.isoformat(timespec="seconds"),
         ),
     )
@@ -136,11 +138,14 @@ async def set_title(
 
 
 async def set_amount(
-    conn: aiosqlite.Connection, transaction_id: int, amount: Decimal
+    conn: aiosqlite.Connection,
+    transaction_id: int,
+    amount: Decimal,
+    finance_key: bytes | None = None,
 ) -> None:
     await conn.execute(
         "UPDATE transactions SET amount = ? WHERE id = ?",
-        (to_cents(amount), transaction_id),
+        (encrypt_amount(finance_key, to_cents(amount)), transaction_id),
     )
 
 

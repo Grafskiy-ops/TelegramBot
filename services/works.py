@@ -113,6 +113,7 @@ async def mark_paid(
     work_id: int,
     method: PaymentMethod | None,
     amount: Decimal | None = None,
+    finance_key: bytes | None = None,
 ) -> PaymentResult | None:
     """Отмечает работу оплаченной.
 
@@ -131,7 +132,7 @@ async def mark_paid(
     Возвращает None, если работы не существует.
     """
     async with db.transaction() as conn:
-        return await mark_paid_in(conn, work_id, method, amount)
+        return await mark_paid_in(conn, work_id, method, amount, finance_key)
 
 
 async def mark_paid_in(
@@ -139,6 +140,7 @@ async def mark_paid_in(
     work_id: int,
     method: PaymentMethod | None,
     amount: Decimal | None = None,
+    finance_key: bytes | None = None,
 ) -> PaymentResult | None:
     """mark_paid внутри уже открытой транзакции (её открывает вызывающий код)."""
     work = await works.get(conn, work_id)
@@ -166,6 +168,7 @@ async def mark_paid_in(
             custom_title=_income_title(work),
             amount=paid,
             created_at=datetime.now(),
+            finance_key=finance_key,
         )
     await works.set_paid(conn, work_id, transaction_id, paid)
     await people.register_payment(conn, work.person_id, paid)

@@ -28,6 +28,7 @@ from database import printer_settings as printer_settings_db
 from database import shopping as shopping_db
 from database import transactions as tx_db
 from database import works as works_db
+from database import crypto as fin_crypto
 from database.models import Category, PaymentMethod, PriceMode, TransactionKind
 from database.money import to_cents
 from services import expenses as expense_service
@@ -37,6 +38,7 @@ from services import shopping as shop_service
 from services import summary as summary_service
 from services import works as work_service
 from services.numbers import parse_money
+from services.periods import ensure_not_future
 
 MAX_UPLOAD = 25 * 1024 * 1024
 
@@ -136,6 +138,64 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         async with db.transaction() as c:
             await c.execute("DELETE FROM tasks WHERE is_done=1 AND updated_at<?", (cutoff,))
 
+    # ── Защита сумм финансов PIN-кодом ────────────────────────────────────────
+    # Если в finance_crypto есть строка, суммы операций и балансов хранятся
+    # зашифрованными (см. database/crypto.py). Ключ расшифровки (MK) сервер
+    # получает от клиента только в заголовке X-Finance-Key на время запроса
+    # и нигде не сохраняет. Без корректного ключа «финансовые» эндпоинты
+    # отвечают 423 finance_locked, а /api/overview отдаёт суммы как null.
+    async def crypto_row():
+        async with db.conn.execute(
+            "SELECT salt,iterations,wrapped_key,verifier,created_at FROM finance_crypto WHERE id=1"
+        ) as c:
+            return await c.fetchone()
+
+    async def fin_key_from_request(request: Request) -> bytes | None:
+        """Ключ из заголовка X-Finance-Key, проверенный по verifier из БД.
+
+        None — заголовка нет, ключ испорчен/неверен или защита не включена."""
+        header = request.headers.get("X-Finance-Key", "")
+        if not header:
+            return None
+        try:
+            key = base64.b64decode(header, validate=True)
+        except (ValueError, TypeError):
+            return None
+        if len(key) != 32:
+            return None
+        row = await crypto_row()
+        if row is None:
+            return None
+        return key if fin_crypto.verify_key(row["verifier"], key) else None
+
+    async def fin_key(request: Request) -> bytes | None:
+        """Ключ для работы с суммами.
+
+        None — защита не включена (суммы открыты, всё работает как раньше);
+        bytes — защита включена и ключ корректен;
+        HTTPException 423 — защита включена, но ключа нет или он неверен."""
+        if await crypto_row() is None:
+            return None
+        key = await fin_key_from_request(request)
+        if key is None:
+            raise HTTPException(423, "finance_locked")
+        return key
+
+    def dec_amount(key: bytes | None, value):
+        """Значение колонки amount -> копейки (int | None). См. database/crypto.py."""
+        return fin_crypto.decrypt_amount(key, value)
+
+    async def tx_sum(key: bytes | None, where: str, args: list) -> int:
+        """Сумма amount по условию where: складываем в Python, потому что
+        суммы могут быть зашифрованы (в SQL их не просуммировать)."""
+        total = 0
+        async with db.conn.execute(f"SELECT amount FROM transactions WHERE {where}", args) as c:
+            for r in await c.fetchall():
+                value = dec_amount(key, r["amount"])
+                if value is not None:
+                    total += value
+        return total
+
     @app.middleware("http")
     async def telegram_auth(request: Request, call_next):
         if request.url.path in ("/", "/health") or request.url.path.startswith("/dl/"):
@@ -199,20 +259,31 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         return {"id": request.state.telegram_user["id"], "name": request.state.telegram_user.get("first_name", "")}
 
     @app.get("/api/overview")
-    async def overview():
+    async def overview(request: Request):
         await cleanup_done_tasks()
         async with db.conn.execute("SELECT COUNT(*) n,COALESCE(SUM(debt),0) debt FROM people") as c: p=_row(await c.fetchone())
         async with db.conn.execute("SELECT COUNT(*) n,COALESCE(SUM(price),0) amount FROM works WHERE is_paid=0") as c: w=_row(await c.fetchone())
         month=datetime.now().strftime("%Y-%m")
-        async with db.conn.execute("SELECT kind,COALESCE(SUM(amount),0) amount FROM transactions WHERE substr(created_at,1,7)=? GROUP BY kind",(month,)) as c: sums={r["kind"]:r["amount"] for r in await c.fetchall()}
+        # Суммы финансисов могут быть зашифрованы: без ключа отдаём их как null
+        # и finance_locked=true — главная покажет «🔒 Суммы скрыты» вместо чисел.
+        crypto_on=await crypto_row() is not None
+        key=await fin_key_from_request(request) if crypto_on else None
+        fin_locked=crypto_on and key is None
+        if fin_locked:
+            income=expense=p_expense=None
+        else:
+            income=await tx_sum(key,"kind='income' AND substr(created_at,1,7)=?",[month])
+            expense=await tx_sum(key,"kind='expense' AND substr(created_at,1,7)=?",[month])
         async with db.conn.execute("SELECT COUNT(*) n FROM works WHERE is_printed=0") as c: up=_row(await c.fetchone())
         # Принтер за всё время: доход = сумма received у всех клиентов, расходы = журнал (категория «Принтер», расход).
         async with db.conn.execute("SELECT COALESCE(SUM(received),0) amount FROM people") as c: p_income=_row(await c.fetchone())["amount"]
-        async with db.conn.execute("SELECT COALESCE(SUM(amount),0) amount FROM transactions WHERE category='printer' AND kind='expense'") as c: p_expense=_row(await c.fetchone())["amount"]
+        if not fin_locked:
+            p_expense=await tx_sum(key,"category='printer' AND kind='expense'",[])
         today=date.today();tomorrow=(today+timedelta(days=1)).isoformat();week_end=(today+timedelta(days=6)).isoformat()
         async with db.conn.execute("SELECT COUNT(*) total,COALESCE(SUM(is_done),0) done,SUM(CASE WHEN is_done=0 THEN 1 ELSE 0 END) active,SUM(CASE WHEN is_done=0 AND due_date=? THEN 1 ELSE 0 END) today,SUM(CASE WHEN is_done=0 AND due_date=? THEN 1 ELSE 0 END) tomorrow,SUM(CASE WHEN is_done=0 AND due_date BETWEEN ? AND ? THEN 1 ELSE 0 END) week,SUM(CASE WHEN is_done=0 AND category='study' THEN 1 ELSE 0 END) study,SUM(CASE WHEN is_done=0 AND category!='study' THEN 1 ELSE 0 END) other,SUM(CASE WHEN is_done=0 AND due_date IS NOT NULL AND due_date<? THEN 1 ELSE 0 END) overdue FROM tasks",(today.isoformat(),tomorrow,today.isoformat(),week_end,today.isoformat())) as c: task_stats=_row(await c.fetchone())
-        return {"clients":p["n"],"debt":p["debt"],"unpaid_works":w["n"],"unpaid":w["amount"],"income":sums.get("income",0),"expense":sums.get("expense",0),
-                "unprinted_works":up["n"],"printer_income":p_income,"printer_expense":p_expense,"printer_profit":p_income-p_expense,
+        return {"clients":p["n"],"debt":p["debt"],"unpaid_works":w["n"],"unpaid":w["amount"],"income":income,"expense":expense,
+                "unprinted_works":up["n"],"printer_income":p_income,"printer_expense":p_expense,
+                "printer_profit":None if fin_locked else p_income-p_expense,"finance_locked":fin_locked,
                 "tasks_total":task_stats["total"] or 0,"tasks_done":task_stats["done"] or 0,"tasks_active":task_stats["active"] or 0,"tasks_today":task_stats["today"] or 0,"tasks_tomorrow":task_stats["tomorrow"] or 0,"tasks_week":task_stats["week"] or 0,"tasks_study":task_stats["study"] or 0,"tasks_other":task_stats["other"] or 0,"tasks_overdue":task_stats["overdue"] or 0}
 
     @app.get("/api/tasks")
@@ -680,14 +751,16 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         b=await request.json()
         try:
             method=PaymentMethod(b.get("method","cash")); amount=None if b.get("amount") in (None,"") else _cents(b["amount"],allow_zero=False)
-            result=await people_service.pay_debt(db,pid,method,amount)
+            key=await fin_key(request)
+            result=await people_service.pay_debt(db,pid,method,amount,finance_key=key)
         except (ValueError,KeyError) as e: raise HTTPException(422,str(e))
         return {"received":str(result.received),"debt":str(result.debt_after)}
 
     @app.post("/api/people/{pid}/pay-all")
     async def pay_all(pid:int,request:Request):
         b=await request.json(); method=PaymentMethod(b.get("method","cash"))
-        try: result=await people_service.mark_all_paid(db,pid,method)
+        key=await fin_key(request)
+        try: result=await people_service.mark_all_paid(db,pid,method,finance_key=key)
         except ValueError as e: raise HTTPException(409,str(e))
         return {"count":result.paid_works,"received":str(result.received)}
 
@@ -757,7 +830,8 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
     async def paid(wid:int,request:Request):
         b=await request.json(); amount=None if b.get("amount") in (None,"") else _cents(b["amount"])
         method=None if b.get("method") in (None,"") else PaymentMethod(b["method"])
-        try:r=await work_service.mark_paid(db,wid,method,amount)
+        key=await fin_key(request)
+        try:r=await work_service.mark_paid(db,wid,method,amount,finance_key=key)
         except (ValueError,KeyError) as e:raise HTTPException(422,str(e))
         if r is None:raise HTTPException(404,"Работа не найдена")
         return {"ok":True,"received":str(r.received),"already_paid":r.already_paid}
@@ -786,8 +860,11 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         return {"url":"/dl/"+make_download_token(dl_secret,"pdf",wid),"name":_safe_filename(w.title,".pdf")}
 
     @app.get("/api/printer/expenses")
-    async def printer_expenses():
-        async with db.conn.execute("SELECT id,custom_title description,amount,method,created_at FROM transactions WHERE kind='expense' AND category='printer' ORDER BY created_at DESC,id DESC LIMIT 300") as c:return [dict(r) for r in await c.fetchall()]
+    async def printer_expenses(request:Request):
+        key=await fin_key(request)
+        async with db.conn.execute("SELECT id,custom_title description,amount,method,created_at FROM transactions WHERE kind='expense' AND category='printer' ORDER BY created_at DESC,id DESC LIMIT 300") as c: rows=[dict(r) for r in await c.fetchall()]
+        for r in rows: r["amount"]=dec_amount(key,r["amount"])
+        return rows
 
     @app.post("/api/printer/expenses")
     async def add_printer_expense(request:Request):
@@ -795,7 +872,8 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         if not title: raise HTTPException(422,"Введите описание расхода")
         try: amount=_cents(b.get("amount"),allow_zero=False); method=PaymentMethod(b.get("method","cash"))
         except ValueError as e: raise HTTPException(422,"Проверьте сумму и способ оплаты") from e
-        eid=await expense_service.add_printer_expense(db,title,amount,method)
+        key=await fin_key(request)
+        eid=await expense_service.add_printer_expense(db,title,amount,method,finance_key=key)
         return {"id":eid}
 
     @app.patch("/api/printer/expenses/{eid}")
@@ -803,13 +881,17 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         b=await request.json()
         try: amount=_cents(b.get("amount"),allow_zero=False)
         except ValueError as e: raise HTTPException(422,"Некорректная сумма") from e
-        result=await expense_service.update_printer_expense(db,eid,str(b.get("description","")).strip(),amount)
-        if result is None: raise HTTPException(404,"Расход не найден")
+        key=await fin_key(request)
+        ok=await expense_service.update_printer_expense(db,eid,str(b.get("description","")).strip(),amount,finance_key=key)
+        if not ok: raise HTTPException(404,"Расход не найден")
         return {"ok":True}
 
     @app.delete("/api/printer/expenses/{eid}")
-    async def delete_printer_expense(eid:int):
-        if await expense_service.delete_printer_expense(db,eid) is None: raise HTTPException(404,"Расход не найден")
+    async def delete_printer_expense(eid:int,request:Request):
+        await fin_key(request)
+        async with db.transaction() as c:
+            cur=await c.execute("DELETE FROM transactions WHERE id=? AND kind='expense' AND category='printer'",(eid,))
+        if not cur.rowcount: raise HTTPException(404,"Расход не найден")
         return {"ok":True}
 
     async def _people_skip_sql(excluded_people:str)->tuple[str,list]:
@@ -829,7 +911,7 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         return sql,args
 
     @app.get("/api/transactions")
-    async def get_transactions(month:str|None=None, kind:str|None=None, start:str|None=None, end:str|None=None,
+    async def get_transactions(request:Request, month:str|None=None, kind:str|None=None, start:str|None=None, end:str|None=None,
                                category:str|None=None, title:str|None=None, excluded:str="", excluded_people:str=""):
         """Операции за месяц (month) или за период (start/end включительно, можно только одну границу).
         category — одна категория, title — название «Другого» (как в статистике), excluded — отключённые категории,
@@ -851,7 +933,10 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         if skip:sql+=" AND category NOT IN ("+",".join("?"*len(skip))+")";args+=skip
         psql,pargs=await _people_skip_sql(excluded_people);sql+=psql;args+=pargs
         sql+=" ORDER BY created_at DESC,id DESC LIMIT 500"
-        async with db.conn.execute(sql,args) as c:return [dict(r) for r in await c.fetchall()]
+        key=await fin_key(request)
+        async with db.conn.execute(sql,args) as c: rows=[dict(r) for r in await c.fetchall()]
+        for r in rows: r["amount"]=dec_amount(key,r["amount"])
+        return rows
 
     @app.post("/api/transactions")
     async def add_transaction(request:Request):
@@ -862,27 +947,43 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
             title=str(b.get("title","")).strip() or None
             if category is Category.OTHER and not title: raise HTTPException(422,"Укажите название для категории «Другое»")
             if category is not Category.OTHER: title=None
-            tid=await finance_service.add_transaction(db,kind=kind,method=method,category=category,custom_title=title,amount=amount)
+            key=await fin_key(request)
+            tid=await finance_service.add_transaction(db,kind=kind,method=method,category=category,custom_title=title,amount=amount,finance_key=key)
         except (KeyError,ValueError) as e:raise HTTPException(422,str(e))
         return {"id":tid}
 
     @app.patch("/api/transactions/{tid}")
     async def edit_transaction(tid:int,request:Request):
         b=await request.json()
-        current=await finance_service.get_record(db,tid)
+        key=await fin_key(request)
+        async with db.conn.execute("SELECT category,custom_title,created_at FROM transactions WHERE id=?",(tid,)) as c: current=await c.fetchone()
         if current is None: raise HTTPException(404,"Операция не найдена")
         try:
-            if "amount" in b: await finance_service.change_amount(db,tid,_cents(b["amount"],allow_zero=False))
-            if "method" in b: await finance_service.change_method(db,tid,PaymentMethod(b["method"]))
-            if "category" in b: await finance_service.change_category(db,tid,Category(b["category"]),str(b.get("title","")).strip() or None)
-            if "date" in b: await finance_service.change_date(db,tid,date.fromisoformat(b["date"]))
+            if "amount" in b:
+                async with db.transaction() as c: await tx_db.set_amount(c,tid,_cents(b["amount"],allow_zero=False),finance_key=key)
+            if "method" in b:
+                method=PaymentMethod(b["method"])
+                async with db.transaction() as c: await tx_db.set_method(c,tid,method)
+            if "category" in b:
+                # Название хранится только у «Другое»; при смене на другую категорию
+                # оно сбрасывается, а у неизменной категории остаётся прежним.
+                category=Category(b["category"]);title=str(b.get("title","")).strip() or None
+                if not (category is not Category.OTHER and category.value==current["category"]):
+                    title=title if category is Category.OTHER else None
+                    async with db.transaction() as c: await tx_db.set_category(c,tid,category,title)
+            if "date" in b:
+                new_date=date.fromisoformat(b["date"])
+                ensure_not_future(new_date)
+                old_time=datetime.fromisoformat(current["created_at"]).time()
+                async with db.transaction() as c: await tx_db.set_created_at(c,tid,datetime.combine(new_date,old_time))
         except (ValueError,KeyError) as e: raise HTTPException(422,str(e))
         return {"ok":True}
 
     @app.delete("/api/transactions/{tid}")
-    async def delete_transaction(tid:int):
-        r=await finance_service.delete_record(db,tid)
-        if r is None:raise HTTPException(404,"Операция не найдена")
+    async def delete_transaction(tid:int,request:Request):
+        await fin_key(request)
+        async with db.transaction() as c: cur=await c.execute("DELETE FROM transactions WHERE id=?",(tid,))
+        if not cur.rowcount:raise HTTPException(404,"Операция не найдена")
         return {"ok":True}
 
     # ── Свои категории финансов ──────────────────────────────────────────────
@@ -939,30 +1040,112 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         if not cur.rowcount: raise HTTPException(404,"Категория не найдена")
         return {"ok":True}
 
+    # ── Защита сумм PIN-кодом: включение, параметры, смена PIN, сброс ────────
+    # PIN знает только пользователь. Браузер выводит из PIN ключ KEK (PBKDF2),
+    # им расшифровывает MK (wrapped_key из БД) и шлёт MK в заголовке
+    # X-Finance-Key. Сервер MK не хранит: в БД лежат соль, обёрнутый ключ
+    # и verifier. При включении защиты существующие открытые суммы перешифровываются.
+    @app.get("/api/finance/crypto/status")
+    async def crypto_status(request:Request):
+        row=await crypto_row()
+        if row is None: return {"setup":False,"unlocked":False}
+        return {"setup":True,"unlocked":await fin_key_from_request(request) is not None}
+
+    @app.get("/api/finance/crypto/params")
+    async def crypto_params():
+        row=await crypto_row()
+        if row is None: raise HTTPException(404,"Защита сумм не включена")
+        return {"salt":row["salt"],"iterations":row["iterations"],"wrapped_key":row["wrapped_key"],"verifier":row["verifier"]}
+
+    @app.post("/api/finance/crypto/setup")
+    async def crypto_setup(request:Request):
+        if await crypto_row() is not None: raise HTTPException(409,"Защита уже включена")
+        b=await request.json()
+        try: key=base64.b64decode(str(b.get("key","")),validate=True)
+        except (ValueError,TypeError): raise HTTPException(422,"Некорректный ключ")
+        if len(key)!=32: raise HTTPException(422,"Некорректный ключ")
+        salt=str(b.get("salt",""));wrapped=str(b.get("wrapped_key",""));verifier=str(b.get("verifier",""))
+        iterations=b.get("iterations")
+        if not fin_crypto.is_valid_salt(salt) or not fin_crypto.is_valid_blob(wrapped) or not fin_crypto.is_valid_blob(verifier): raise HTTPException(422,"Некорректные параметры защиты")
+        if not isinstance(iterations,int) or not (100000<=iterations<=5000000): raise HTTPException(422,"Некорректные параметры защиты")
+        if not fin_crypto.verify_key(verifier,key): raise HTTPException(422,"Ключ не проходит проверку")
+        now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            # Перешифровываем существующие открытые суммы; «lost» не трогаем.
+            for table in ("transactions","finance_accounts"):
+                async with c.execute(f"SELECT id,amount FROM {table}") as q: rows=await q.fetchall()
+                for r in rows:
+                    if isinstance(r["amount"],int):
+                        await c.execute(f"UPDATE {table} SET amount=? WHERE id=?",(fin_crypto.encrypt_amount(key,r["amount"]),r["id"]))
+            await c.execute("INSERT INTO finance_crypto(id,salt,iterations,wrapped_key,verifier,created_at) VALUES(1,?,?,?,?,?)",(salt,iterations,wrapped,verifier,now))
+        # В старых страницах файла могли остаться открытые суммы — сжимаем базу.
+        await db.vacuum()
+        return {"ok":True}
+
+    @app.post("/api/finance/crypto/change-pin")
+    async def crypto_change_pin(request:Request):
+        key=await fin_key(request)
+        if key is None: raise HTTPException(409,"Защита не включена")
+        b=await request.json()
+        salt=str(b.get("salt",""));wrapped=str(b.get("wrapped_key",""));verifier=str(b.get("verifier",""))
+        iterations=b.get("iterations")
+        if not fin_crypto.is_valid_salt(salt) or not fin_crypto.is_valid_blob(wrapped) or not fin_crypto.is_valid_blob(verifier): raise HTTPException(422,"Некорректные параметры защиты")
+        if not isinstance(iterations,int) or not (100000<=iterations<=5000000): raise HTTPException(422,"Некорректные параметры защиты")
+        # MK прежний — новый verifier обязан расшифровываться тем же ключом.
+        if not fin_crypto.verify_key(verifier,key): raise HTTPException(422,"Ключ не проходит проверку")
+        async with db.transaction() as c:
+            await c.execute("UPDATE finance_crypto SET salt=?,iterations=?,wrapped_key=?,verifier=? WHERE id=1",(salt,iterations,wrapped,verifier))
+        return {"ok":True}
+
+    @app.post("/api/finance/crypto/reset")
+    async def crypto_reset(request:Request):
+        # Сброс — для случая «забыли PIN и ключ восстановления»: работает без
+        # ключа (аутентификация — тот же Telegram admin, что и всегда),
+        # но требует явного подтверждения. Все зашифрованные суммы теряются.
+        b=await request.json()
+        if b.get("confirm")!="reset": raise HTTPException(422,"Подтвердите сброс")
+        if await crypto_row() is None: raise HTTPException(409,"Защита не включена")
+        async with db.transaction() as c:
+            await c.execute("DELETE FROM finance_crypto WHERE id=1")
+            await c.execute("UPDATE transactions SET amount=? WHERE amount LIKE 'enc:v1:%'",(fin_crypto.LOST_MARK,))
+            await c.execute("UPDATE finance_accounts SET amount=? WHERE amount LIKE 'enc:v1:%'",(fin_crypto.LOST_MARK,))
+        await db.vacuum()
+        return {"ok":True}
+
     # ── Балансы: наличные, карта и вклады ────────────────────────────────────
     # Пользователь задаёт текущий баланс в момент времени T (updated_at). Дальше
     # текущий баланс = заданная сумма + доходы − расходы, записанные ПОСЛЕ T:
     # наличные меняются от операций 'cash', карта — от операций 'cashless'.
     # Вклады ведутся вручную и операциями не меняются. Суммы хранятся в копейках.
-    async def balance_current(method, row):
+    async def balance_current(method, row, key):
+        """Текущий баланс = заданная сумма + доходы − расходы после updated_at."""
         if row is None: return None
-        async with db.conn.execute("SELECT COALESCE(SUM(CASE WHEN kind='income' THEN amount ELSE -amount END),0) d FROM transactions WHERE method=? AND created_at>?",(method,row["updated_at"])) as c: delta=(await c.fetchone())["d"]
-        return row["amount"]+delta
+        base=dec_amount(key,row["amount"])
+        if base is None: return None
+        delta=0
+        async with db.conn.execute("SELECT kind,amount FROM transactions WHERE method=? AND created_at>?",(method,row["updated_at"])) as c:
+            for r in await c.fetchall():
+                value=dec_amount(key,r["amount"])
+                if value is None: continue
+                delta+=value if r["kind"]=="income" else -value
+        return base+delta
 
     @app.get("/api/finance/balances")
-    async def get_balances():
+    async def get_balances(request:Request):
+        key=await fin_key(request)
         async with db.conn.execute("SELECT id,kind,name,amount,updated_at FROM finance_accounts ORDER BY id") as c: rows=await c.fetchall()
         cash=next((r for r in rows if r["kind"]=="cash"),None)
         card=next((r for r in rows if r["kind"]=="card"),None)
         deposits=[r for r in rows if r["kind"]=="deposit"]
-        cash_cur=await balance_current("cash",cash)
-        card_cur=await balance_current("cashless",card)
-        dep_sum=sum(r["amount"] for r in deposits)
+        cash_cur=await balance_current("cash",cash,key)
+        card_cur=await balance_current("cashless",card,key)
+        dep_list=[{"id":r["id"],"name":r["name"],"amount":dec_amount(key,r["amount"])} for r in deposits]
+        dep_sum=sum(d["amount"] or 0 for d in dep_list)
         card_total=None if card_cur is None and not deposits else (card_cur or 0)+dep_sum
         return {
-            "cash":{"set":cash is not None,"amount":cash["amount"] if cash else None,"current":cash_cur,"updated_at":cash["updated_at"] if cash else None},
-            "card":{"set":card is not None,"amount":card["amount"] if card else None,"current":card_cur,"updated_at":card["updated_at"] if card else None},
-            "deposits":[{"id":r["id"],"name":r["name"],"amount":r["amount"]} for r in deposits],
+            "cash":{"set":cash is not None,"amount":dec_amount(key,cash["amount"]) if cash else None,"current":cash_cur,"updated_at":cash["updated_at"] if cash else None},
+            "card":{"set":card is not None,"amount":dec_amount(key,card["amount"]) if card else None,"current":card_cur,"updated_at":card["updated_at"] if card else None},
+            "deposits":dep_list,
             "totals":{"cash":cash_cur,"card":card_cur,"card_total":card_total,"deposits":dep_sum,
                       "total":(cash_cur or 0)+(card_total or 0),
                       "configured":cash is not None or card is not None or bool(deposits)},
@@ -976,11 +1159,13 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
                 if b[key] in (None,""): raise HTTPException(422,"Введите сумму баланса")
                 updates[kind]=to_cents(_cents(b[key]))
         if not updates: raise HTTPException(422,"Укажите баланс наличных или карты")
+        key=await fin_key(request)
         async with db.transaction() as c:
             for kind,amount in updates.items():
+                stored=fin_crypto.encrypt_amount(key,amount)
                 async with c.execute("SELECT id FROM finance_accounts WHERE kind=?",(kind,)) as q: row=await q.fetchone()
-                if row: await c.execute("UPDATE finance_accounts SET amount=?,updated_at=? WHERE id=?",(amount,now,row["id"]))
-                else: await c.execute("INSERT INTO finance_accounts(kind,name,amount,updated_at) VALUES(?,?,?,?)",(kind,"",amount,now))
+                if row: await c.execute("UPDATE finance_accounts SET amount=?,updated_at=? WHERE id=?",(stored,now,row["id"]))
+                else: await c.execute("INSERT INTO finance_accounts(kind,name,amount,updated_at) VALUES(?,?,?,?)",(kind,"",stored,now))
         return {"ok":True}
 
     @app.post("/api/finance/deposits")
@@ -989,32 +1174,36 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         if not name or len(name)>40: raise HTTPException(422,"Название вклада: от 1 до 40 символов")
         amount=to_cents(_cents(b.get("amount",0)))
         if amount<0: raise HTTPException(422,"Сумма вклада не может быть отрицательной")
+        key=await fin_key(request)
         now=datetime.now().isoformat(timespec="seconds")
         async with db.transaction() as c:
-            cur=await c.execute("INSERT INTO finance_accounts(kind,name,amount,updated_at) VALUES('deposit',?,?,?)",(name,amount,now)); did=cur.lastrowid
+            cur=await c.execute("INSERT INTO finance_accounts(kind,name,amount,updated_at) VALUES('deposit',?,?,?)",(name,fin_crypto.encrypt_amount(key,amount),now)); did=cur.lastrowid
         return {"id":did,"name":name,"amount":amount}
 
     @app.patch("/api/finance/deposits/{did}")
     async def update_deposit(did:int,request:Request):
+        key=await fin_key(request)
         async with db.conn.execute("SELECT id,kind,name,amount FROM finance_accounts WHERE id=?",(did,)) as c: old=await c.fetchone()
         if not old or old["kind"]!="deposit": raise HTTPException(404,"Вклад не найден")
         b=await request.json(); name=" ".join(str(b.get("name",old["name"])).split())
         if not name or len(name)>40: raise HTTPException(422,"Название вклада: от 1 до 40 символов")
-        amount=old["amount"] if "amount" not in b else to_cents(_cents(b["amount"]))
-        if amount<0: raise HTTPException(422,"Сумма вклада не может быть отрицательной")
+        # Новая сумма шифруется; без суммы в запросе остаётся прежнее значение колонки.
+        stored=old["amount"] if "amount" not in b else fin_crypto.encrypt_amount(key,to_cents(_cents(b["amount"])))
+        if "amount" in b and to_cents(_cents(b["amount"]))<0: raise HTTPException(422,"Сумма вклада не может быть отрицательной")
         now=datetime.now().isoformat(timespec="seconds")
-        async with db.transaction() as c: await c.execute("UPDATE finance_accounts SET name=?,amount=?,updated_at=? WHERE id=?",(name,amount,now,did))
+        async with db.transaction() as c: await c.execute("UPDATE finance_accounts SET name=?,amount=?,updated_at=? WHERE id=?",(name,stored,now,did))
         return {"ok":True}
 
     @app.delete("/api/finance/deposits/{did}")
-    async def delete_deposit(did:int):
+    async def delete_deposit(did:int,request:Request):
+        await fin_key(request)
         async with db.transaction() as c: cur=await c.execute("DELETE FROM finance_accounts WHERE id=? AND kind='deposit'",(did,))
         if not cur.rowcount: raise HTTPException(404,"Вклад не найден")
         return {"ok":True}
 
 
     @app.get("/api/finance/stats")
-    async def finance_stats(month:str|None=None, start:str|None=None, end:str|None=None, excluded:str="", category:str|None=None, excluded_people:str=""):
+    async def finance_stats(request:Request, month:str|None=None, start:str|None=None, end:str|None=None, excluded:str="", category:str|None=None, excluded_people:str=""):
         """category — считать только одну категорию (например, printer для «Принтер → Статистика»),
         excluded_people — id клиентов принтера, чьи оплаты не учитываются."""
         month=month or datetime.now().strftime("%Y-%m")
@@ -1026,12 +1215,21 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
             date.fromisoformat(start); end_date=date.fromisoformat(end)
             if custom and end_date<date.max: end=(end_date+timedelta(days=1)).isoformat()
         except ValueError: raise HTTPException(422,"Неверный формат периода")
-        sql="SELECT kind,category,CASE WHEN category='printer' THEN '' ELSE COALESCE(custom_title,'') END title,SUM(amount) amount,COUNT(*) n FROM transactions WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<?"
+        sql="SELECT kind,category,CASE WHEN category='printer' THEN '' ELSE COALESCE(custom_title,'') END title,amount FROM transactions WHERE substr(created_at,1,10)>=? AND substr(created_at,1,10)<?"
         args=[start,end]
         if category: sql+=" AND category=?"; args.append(category)
         psql,pargs=await _people_skip_sql(excluded_people); sql+=psql; args+=pargs
-        sql+=" GROUP BY kind,category,title ORDER BY kind,amount DESC"
-        async with db.conn.execute(sql,args) as c: raw=[dict(r) for r in await c.fetchall()]
+        key=await fin_key(request)
+        # Группируем в Python: суммы могут быть зашифрованы, SQL SUM по ним не работает.
+        groups={}
+        async with db.conn.execute(sql,args) as c:
+            for r in await c.fetchall():
+                g=groups.setdefault((r["kind"],r["category"],r["title"]),{"amount":0,"n":0})
+                value=dec_amount(key,r["amount"])
+                g["amount"]+=value or 0
+                g["n"]+=1
+        raw=[{"kind":k[0],"category":k[1],"title":k[2],"amount":v["amount"],"n":v["n"]} for k,v in groups.items()]
+        raw.sort(key=lambda r:(r["kind"],-r["amount"]))
         excluded_set={x for x in excluded.split(",") if x}
         rows=[r for r in raw if f"{r['kind']}:{r['category']}:{r['title']}" not in excluded_set and r['category'] not in excluded_set]
         totals={k:sum(r['amount'] for r in rows if r['kind']==k) for k in ('income','expense')}
@@ -1114,10 +1312,12 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
             archived=await shopping_db.archive_bought(conn)
             expense_recorded=False
             if all_prices_present and amount_cents>0 and method is not None:
+                key=await fin_key(request)
                 await tx_db.add(
                     conn,kind=TransactionKind.EXPENSE,method=method,
                     category=Category.STORE,custom_title=None,
                     amount=Decimal(amount_cents)/Decimal(100),created_at=datetime.now(),
+                    finance_key=key,
                 )
                 expense_recorded=True
         return {"archived":archived,"missing_prices":missing,"all_prices_present":all_prices_present,"expense_recorded":expense_recorded,"expense_amount":amount_cents if expense_recorded else 0}
