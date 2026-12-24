@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -76,6 +76,8 @@ MIGRATIONS: dict[int, str] = {
     8: "ALTER TABLE habits ADD COLUMN min_minutes INTEGER NOT NULL DEFAULT 30",
     # v10: persistent training plans and completed session history.
     9: "SELECT 1",  # v10 tables are created by SCHEMA below after migrations.
+    # v11: managed habit linked to the union of active training plan days.
+    10: "ALTER TABLE habits ADD COLUMN system_key TEXT",
 }
 
 # ----------------------------------------------------------------------------------
@@ -328,7 +330,23 @@ CREATE TABLE IF NOT EXISTS training_history (
 CREATE INDEX IF NOT EXISTS idx_training_history_date ON training_history(date, id);
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES
+HABITS_TABLES = """
+CREATE TABLE IF NOT EXISTS habits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+    emoji TEXT NOT NULL DEFAULT '✨',
+    days_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    checks_json TEXT NOT NULL DEFAULT '{}',
+    result_mode TEXT NOT NULL DEFAULT 'check',
+    min_minutes INTEGER NOT NULL DEFAULT 30,
+    system_key TEXT
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_habits_system_key ON habits(system_key) WHERE system_key IS NOT NULL;
+"""
+
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES
 
 
 class Database:

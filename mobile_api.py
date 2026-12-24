@@ -246,6 +246,20 @@ def create_app(db, settings: Settings) -> FastAPI:
         if not cur.rowcount: raise HTTPException(404,"Задача не найдена")
         return {"ok":True}
 
+    async def sync_training_tracker(conn):
+        """Keep one managed habit whose required days are the union of active plans."""
+        async with conn.execute("SELECT days_json FROM training_plans WHERE active=1") as c:
+            rows = await c.fetchall()
+        days = sorted({int(d) for row in rows for d in json.loads(row["days_json"] or "[]") if 0 <= int(d) <= 6})
+        schedule = {str(d): "required" for d in days}
+        async with conn.execute("SELECT id FROM habits WHERE system_key='training' LIMIT 1") as c:
+            tracker = await c.fetchone()
+        now = datetime.now().isoformat(timespec="seconds")
+        if tracker:
+            await conn.execute("UPDATE habits SET days_json=?,updated_at=? WHERE id=?", (json.dumps(schedule), now, tracker["id"]))
+        else:
+            await conn.execute("INSERT INTO habits(name,emoji,days_json,created_at,updated_at,checks_json,result_mode,min_minutes,system_key) VALUES(?,?,?,?,?,?,?,?,?)", ("Тренировка", "🏋️", json.dumps(schedule), now, now, "{}", "check", 30, "training"))
+
     def training_plan_payload(row):
         d=dict(row); d["days"]=json.loads(d.pop("days_json") or "[]"); d["exercises"]=json.loads(d.pop("exercises_json") or "[]"); d["active"]=bool(d["active"]); return d
 
@@ -274,6 +288,7 @@ def create_app(db, settings: Settings) -> FastAPI:
         b=await request.json(); name,emoji,days,exercises=validate_training_plan(b); now=datetime.now().isoformat(timespec="seconds")
         async with db.transaction() as c:
             cur=await c.execute("INSERT INTO training_plans(name,emoji,days_json,active,exercises_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?)",(name,emoji,json.dumps(days,ensure_ascii=False),1,json.dumps(exercises,ensure_ascii=False),now,now)); pid=cur.lastrowid
+            await sync_training_tracker(c)
         async with db.conn.execute("SELECT * FROM training_plans WHERE id=?",(pid,)) as c: return training_plan_payload(await c.fetchone())
 
     @app.patch("/api/training/plans/{plan_id}")
@@ -281,12 +296,16 @@ def create_app(db, settings: Settings) -> FastAPI:
         async with db.conn.execute("SELECT * FROM training_plans WHERE id=?",(plan_id,)) as c: old=await c.fetchone()
         if not old: raise HTTPException(404,"План не найден")
         previous=training_plan_payload(old); b=await request.json(); merged={**previous,**b}; name,emoji,days,exercises=validate_training_plan(merged); active=int(bool(merged.get("active",True))); now=datetime.now().isoformat(timespec="seconds")
-        async with db.transaction() as c: await c.execute("UPDATE training_plans SET name=?,emoji=?,days_json=?,active=?,exercises_json=?,updated_at=? WHERE id=?",(name,emoji,json.dumps(days,ensure_ascii=False),active,json.dumps(exercises,ensure_ascii=False),now,plan_id))
+        async with db.transaction() as c:
+            await c.execute("UPDATE training_plans SET name=?,emoji=?,days_json=?,active=?,exercises_json=?,updated_at=? WHERE id=?",(name,emoji,json.dumps(days,ensure_ascii=False),active,json.dumps(exercises,ensure_ascii=False),now,plan_id))
+            await sync_training_tracker(c)
         return {"ok":True}
 
     @app.delete("/api/training/plans/{plan_id}")
     async def delete_training_plan(plan_id:int):
-        async with db.transaction() as c: cur=await c.execute("DELETE FROM training_plans WHERE id=?",(plan_id,))
+        async with db.transaction() as c:
+            cur=await c.execute("DELETE FROM training_plans WHERE id=?",(plan_id,))
+            if cur.rowcount: await sync_training_tracker(c)
         if not cur.rowcount: raise HTTPException(404,"План не найден")
         return {"ok":True}
 
@@ -303,7 +322,15 @@ def create_app(db, settings: Settings) -> FastAPI:
         except (TypeError,ValueError): raise HTTPException(422,"Проверьте длительность и подходы")
         if not name or len(name)>100 or min(minutes,done,total)<0 or minutes>1440 or done>10000 or total>10000: raise HTTPException(422,"Некорректные данные занятия")
         now=datetime.now().isoformat(timespec="seconds")
-        async with db.transaction() as c: cur=await c.execute("INSERT INTO training_history(plan_name,emoji,date,minutes,done,total,created_at) VALUES(?,?,?,?,?,?,?)",(name,str(b.get("emoji","🏋️"))[:16],date_value,minutes,done,total,now))
+        async with db.transaction() as c:
+            cur=await c.execute("INSERT INTO training_history(plan_name,emoji,date,minutes,done,total,created_at) VALUES(?,?,?,?,?,?,?)",(name,str(b.get("emoji","🏋️"))[:16],date_value,minutes,done,total,now))
+            async with c.execute("SELECT id,checks_json FROM habits WHERE system_key='training' LIMIT 1") as q: tracker=await q.fetchone()
+            if not tracker:
+                await sync_training_tracker(c)
+                async with c.execute("SELECT id,checks_json FROM habits WHERE system_key='training' LIMIT 1") as q: tracker=await q.fetchone()
+            checks=json.loads(tracker["checks_json"] or "{}")
+            checks[date_value]=True
+            await c.execute("UPDATE habits SET checks_json=?,updated_at=? WHERE id=?",(json.dumps(checks),now,tracker["id"]))
         return {"id":cur.lastrowid,"name":name,"emoji":str(b.get("emoji","🏋️"))[:16],"date":date_value,"minutes":minutes,"done":done,"total":total}
 
     def recipe_payload(row):
@@ -340,11 +367,11 @@ def create_app(db, settings: Settings) -> FastAPI:
 
     @app.get("/api/habits")
     async def list_habits():
-        async with db.conn.execute("SELECT id,name,emoji,days_json,checks_json,result_mode,min_minutes,created_at FROM habits ORDER BY id") as c:
+        async with db.conn.execute("SELECT id,name,emoji,days_json,checks_json,result_mode,min_minutes,created_at,system_key FROM habits ORDER BY id") as c:
             rows = await c.fetchall()
         return [{"id": r["id"], "name": r["name"], "emoji": r["emoji"],
                  "days": json.loads(r["days_json"] or "{}"), "checks": json.loads(r["checks_json"] or "{}"),
-                 "result_mode": r["result_mode"], "min_minutes": r["min_minutes"], "created_at": r["created_at"]} for r in rows]
+                 "result_mode": r["result_mode"], "min_minutes": r["min_minutes"], "created_at": r["created_at"], "system_key": r["system_key"]} for r in rows]
 
     def validate_habit(body):
         name = str(body.get("name", "")).strip()
@@ -370,6 +397,8 @@ def create_app(db, settings: Settings) -> FastAPI:
 
     @app.patch("/api/habits/{habit_id}")
     async def update_habit(habit_id: int, request: Request):
+        async with db.conn.execute("SELECT system_key FROM habits WHERE id=?",(habit_id,)) as c: existing=await c.fetchone()
+        if existing and existing["system_key"]: raise HTTPException(403,"Системный трекер тренировок управляется планами")
         name, emoji, days, result_mode, min_minutes = validate_habit(await request.json()); now = datetime.now().isoformat(timespec="seconds")
         async with db.transaction() as c: cur = await c.execute("UPDATE habits SET name=?,emoji=?,days_json=?,result_mode=?,min_minutes=?,updated_at=? WHERE id=?",(name,emoji,json.dumps(days,ensure_ascii=False),result_mode,min_minutes,now,habit_id))
         if not cur.rowcount: raise HTTPException(404,"Привычка не найдена")
@@ -377,6 +406,8 @@ def create_app(db, settings: Settings) -> FastAPI:
 
     @app.delete("/api/habits/{habit_id}")
     async def delete_habit(habit_id: int):
+        async with db.conn.execute("SELECT system_key FROM habits WHERE id=?",(habit_id,)) as c: existing=await c.fetchone()
+        if existing and existing["system_key"]: raise HTTPException(403,"Системный трекер тренировок управляется планами")
         async with db.transaction() as c: cur = await c.execute("DELETE FROM habits WHERE id=?",(habit_id,))
         if not cur.rowcount: raise HTTPException(404,"Привычка не найдена")
         return {"ok": True}
