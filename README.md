@@ -57,9 +57,7 @@ python main.py
 
 Mini App состоит из `mobile_app.html` и API в `mobile_api.py`. API работает в процессе бота на `SERVER_PORT` (по умолчанию `8000`) и использует ту же базу данных. Разместите его за HTTPS reverse proxy и укажите внешний адрес в `MINIAPP_URL`.
 
-В Mini App каждый запрос проверяет подписанные Telegram `initData`. Android-клиент проходит вход через Telegram Login Widget и получает подписанную HttpOnly-cookie. Оба клиента используют одну авторизацию владельца по `ADMIN_ID` и ту же SQLite-базу. Не встраивайте токен бота в HTML и не открывайте API без HTTPS. Для отдельного Android-входа задайте `BOT_USERNAME` и зарегистрируйте домен через `/setdomain` в BotFather.
-
-Сборка и установка Android APK описаны в [`ANDROID_INSTALL.md`](ANDROID_INSTALL.md).
+Каждый запрос API проверяет подписанные Telegram `initData`; доступ ограничен `ADMIN_ID`. Не встраивайте токен бота в HTML и не открывайте API без HTTPS. Для production сначала проверьте обновление на копии базы.
 
 ## Данные и резервное копирование
 
