@@ -293,7 +293,13 @@ def create_app(db, settings: Settings) -> FastAPI:
             try: sets=int(e.get("sets",1)); rest=int(e.get("restSec",0))
             except (TypeError,ValueError): raise HTTPException(422,"Подходы и отдых должны быть числами")
             if not ename or len(ename)>100 or not reps or len(reps)>40 or sets<1 or sets>100 or rest<0 or rest>86400: raise HTTPException(422,"Проверьте название упражнения, подходы, повторы и отдых")
-            clean.append({"name":ename,"sets":sets,"reps":reps,"restSec":rest})
+            raw_w=e.get("weight",None)
+            if raw_w in (None,"",0): w=0.0
+            else:
+                try: w=float(str(raw_w).replace(",","."))
+                except (TypeError,ValueError): raise HTTPException(422,"Вес должен быть числом")
+                if w<0 or w>2000: raise HTTPException(422,"Укажите вес от 0 до 2000 кг")
+            clean.append({"name":ename,"sets":sets,"reps":reps,"restSec":rest,"weight":w})
         return name,emoji,list(dict.fromkeys(days)),clean
 
     @app.get("/api/training/plans")
