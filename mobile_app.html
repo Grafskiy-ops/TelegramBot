@@ -38,7 +38,8 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stro
 .icon-btn svg.i{width:20px;height:20px}
 
 main{padding:6px 16px calc(var(--nav-h) + 100px + env(safe-area-inset-bottom))}
-#view>*{animation:none}
+#view>*{animation:rise .3s cubic-bezier(.2,.7,.2,1) both}
+#view>*:nth-child(2){animation-delay:.035s}#view>*:nth-child(3){animation-delay:.07s}#view>*:nth-child(4){animation-delay:.105s}#view>*:nth-child(5){animation-delay:.14s}
 @keyframes rise{from{opacity:0;transform:translateY(8px)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes shimmer{to{background-position:-200% 0}}
@@ -115,6 +116,7 @@ button.item:active,.item .tap:active{background:var(--soft)}
 .qa{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 14px}
 .qa button{display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 2px 11px;border-radius:18px;background:var(--panel);border:1px solid var(--line);font-size:12.5px;font-weight:650;transition:transform .12s}
 .qa button:active{transform:scale(.95)}
+@media(hover:hover) and (pointer:fine){.qa button:hover,.tile:hover,.btn:not(:disabled):hover{transform:translateY(-2px)}.icon-btn:hover{border-color:var(--accent)}}
 .qa .qi{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--glow);color:var(--ac-text)}
 
 .tile{text-align:left;padding:14px;border-radius:18px;background:var(--panel);border:1px solid var(--line);display:flex;flex-direction:column;gap:6px;min-height:84px;justify-content:space-between;transition:transform .12s}
@@ -751,7 +753,6 @@ async function home(){
       ${ENABLED_SECTIONS.tasks?`<button data-a="task-add"><span class="qi">${ico('tasks')}</span>Задача</button>`:''}
       ${ENABLED_SECTIONS.shopping?`<button data-a="qa-item"><span class="qi">${ico('cart')}</span>Товар</button>`:''}
       ${ENABLED_SECTIONS.printer?`<button data-a="qa-work"><span class="qi">${ico('printer')}</span>Работа</button>`:''}
-      ${ENABLED_SECTIONS.training?`<button data-a="training-today"><span class="qi">🏋️</span>Тренировка</button>`:''}
     </div>
     ${ENABLED_SECTIONS.tasks&&HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="big">Актуальных: ${x.tasks_active||0}</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks" data-filter="week"><span class="lbl">На неделю</span><b>${x.tasks_week||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${x.tasks_other||0}</b></button></div></section>`:''}
     ${ENABLED_SECTIONS.finance&&HOME_CARDS.finance?heroHTML('',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true}):''}
@@ -1205,7 +1206,7 @@ A['s-add']=async()=>{
   if(r.too_long?.length)toast('Слишком длинные названия пропущены: '+r.too_long.join(', '),'err');else toast('Добавлено');
   hap();render();
 };
-A['training-today']=()=>{trDate=trISO();trView='today';S.tab='training';buildTabbar();render()};A['training-add']=()=>trOpenPlan();A['tr-view']=d=>{trView=d.v;render()};A['tr-filter']=d=>{trFilter=d.v;render()};A['tr-date']=d=>{trDate=d.v;render()};A['tr-start']=d=>trStart(d.id);A['tr-complete']=()=>trMark();A['tr-pause']=()=>trTogglePause();A['tr-skip']=()=>{if(!trSession?.paused&&trSession?.pending){trSession.restUntil=0;trSession.ex=trSession.pending.ex;trSession.set=trSession.pending.set;trSession.pending=null;render()}};A['tr-exit']=()=>confirmDlg({title:'Выйти из тренировки?',text:'Текущий прогресс не будет сохранён.'}).then(ok=>{if(ok)trEnd(false)});A['tr-finish']=()=>confirmDlg({title:'Завершить тренировку?',text:'Выполненные подходы сохранятся в истории.'}).then(ok=>{if(ok)trEnd(true)});A['tr-edit']=d=>trOpenPlan(d.id);A['tr-menu']=d=>trMenu(d.id);
+A['training-add']=()=>trOpenPlan();A['tr-view']=d=>{trView=d.v;render()};A['tr-filter']=d=>{trFilter=d.v;render()};A['tr-date']=d=>{trDate=d.v;render()};A['tr-start']=d=>trStart(d.id);A['tr-complete']=()=>trMark();A['tr-pause']=()=>trTogglePause();A['tr-skip']=()=>{if(!trSession?.paused&&trSession?.pending){trSession.restUntil=0;trSession.ex=trSession.pending.ex;trSession.set=trSession.pending.set;trSession.pending=null;render()}};A['tr-exit']=()=>confirmDlg({title:'Выйти из тренировки?',text:'Текущий прогресс не будет сохранён.'}).then(ok=>{if(ok)trEnd(false)});A['tr-finish']=()=>confirmDlg({title:'Завершить тренировку?',text:'Выполненные подходы сохранятся в истории.'}).then(ok=>{if(ok)trEnd(true)});A['tr-edit']=d=>trOpenPlan(d.id);A['tr-menu']=d=>trMenu(d.id);
 A['tab']=d=>{NAV_EXPANDED=false;S.tab=d.v;S.view=null;if(d.filter)S.taskFilter=d.filter;buildTabbar();render({skeleton:true,reset:true})};
 A['qa-item']=async()=>{
   if(await form({title:'Добавить товар',fields:[{type:'textarea',name:'text',label:'Товары',placeholder:'Один товар на строку или через ; и запятую. Например: Молоко — 2 шт',rows:3,autofocus:true}],submit:'Добавить',onSubmit:async v=>{if(!v.text)throw Error('Введите название');const r=await send('shopping','POST',{text:v.text});return r.too_long?.length?'Часть названий слишком длинная и пропущена':'Добавлено в список'}}))render();
