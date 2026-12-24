@@ -29,6 +29,7 @@ from database import shopping as shopping_db
 from database import transactions as tx_db
 from database import works as works_db
 from database.models import Category, PaymentMethod, PriceMode, TransactionKind
+from database.money import to_cents
 from services import expenses as expense_service
 from services import finance as finance_service
 from services import people as people_service
@@ -936,6 +937,79 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         # Операции не удаляются: они остаются как «Другое» с прежним названием.
         async with db.transaction() as c: cur=await c.execute("DELETE FROM finance_categories WHERE id=?",(cid,))
         if not cur.rowcount: raise HTTPException(404,"Категория не найдена")
+        return {"ok":True}
+
+    # ── Балансы: наличные, карта и вклады ────────────────────────────────────
+    # Пользователь задаёт текущий баланс в момент времени T (updated_at). Дальше
+    # текущий баланс = заданная сумма + доходы − расходы, записанные ПОСЛЕ T:
+    # наличные меняются от операций 'cash', карта — от операций 'cashless'.
+    # Вклады ведутся вручную и операциями не меняются. Суммы хранятся в копейках.
+    async def balance_current(method, row):
+        if row is None: return None
+        async with db.conn.execute("SELECT COALESCE(SUM(CASE WHEN kind='income' THEN amount ELSE -amount END),0) d FROM transactions WHERE method=? AND created_at>?",(method,row["updated_at"])) as c: delta=(await c.fetchone())["d"]
+        return row["amount"]+delta
+
+    @app.get("/api/finance/balances")
+    async def get_balances():
+        async with db.conn.execute("SELECT id,kind,name,amount,updated_at FROM finance_accounts ORDER BY id") as c: rows=await c.fetchall()
+        cash=next((r for r in rows if r["kind"]=="cash"),None)
+        card=next((r for r in rows if r["kind"]=="card"),None)
+        deposits=[r for r in rows if r["kind"]=="deposit"]
+        cash_cur=await balance_current("cash",cash)
+        card_cur=await balance_current("cashless",card)
+        dep_sum=sum(r["amount"] for r in deposits)
+        card_total=None if card_cur is None and not deposits else (card_cur or 0)+dep_sum
+        return {
+            "cash":{"set":cash is not None,"amount":cash["amount"] if cash else None,"current":cash_cur,"updated_at":cash["updated_at"] if cash else None},
+            "card":{"set":card is not None,"amount":card["amount"] if card else None,"current":card_cur,"updated_at":card["updated_at"] if card else None},
+            "deposits":[{"id":r["id"],"name":r["name"],"amount":r["amount"]} for r in deposits],
+            "totals":{"cash":cash_cur,"card":card_cur,"card_total":card_total,"deposits":dep_sum,
+                      "total":(cash_cur or 0)+(card_total or 0),
+                      "configured":cash is not None or card is not None or bool(deposits)},
+        }
+
+    @app.put("/api/finance/balances")
+    async def set_balances(request:Request):
+        b=await request.json(); now=datetime.now().isoformat(timespec="seconds"); updates={}
+        for key,kind in (("cash","cash"),("card","card")):
+            if key in b:
+                if b[key] in (None,""): raise HTTPException(422,"Введите сумму баланса")
+                updates[kind]=to_cents(_cents(b[key]))
+        if not updates: raise HTTPException(422,"Укажите баланс наличных или карты")
+        async with db.transaction() as c:
+            for kind,amount in updates.items():
+                async with c.execute("SELECT id FROM finance_accounts WHERE kind=?",(kind,)) as q: row=await q.fetchone()
+                if row: await c.execute("UPDATE finance_accounts SET amount=?,updated_at=? WHERE id=?",(amount,now,row["id"]))
+                else: await c.execute("INSERT INTO finance_accounts(kind,name,amount,updated_at) VALUES(?,?,?,?)",(kind,"",amount,now))
+        return {"ok":True}
+
+    @app.post("/api/finance/deposits")
+    async def add_deposit(request:Request):
+        b=await request.json(); name=" ".join(str(b.get("name","")).split())
+        if not name or len(name)>40: raise HTTPException(422,"Название вклада: от 1 до 40 символов")
+        amount=to_cents(_cents(b.get("amount",0)))
+        if amount<0: raise HTTPException(422,"Сумма вклада не может быть отрицательной")
+        now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            cur=await c.execute("INSERT INTO finance_accounts(kind,name,amount,updated_at) VALUES('deposit',?,?,?)",(name,amount,now)); did=cur.lastrowid
+        return {"id":did,"name":name,"amount":amount}
+
+    @app.patch("/api/finance/deposits/{did}")
+    async def update_deposit(did:int,request:Request):
+        async with db.conn.execute("SELECT id,kind,name,amount FROM finance_accounts WHERE id=?",(did,)) as c: old=await c.fetchone()
+        if not old or old["kind"]!="deposit": raise HTTPException(404,"Вклад не найден")
+        b=await request.json(); name=" ".join(str(b.get("name",old["name"])).split())
+        if not name or len(name)>40: raise HTTPException(422,"Название вклада: от 1 до 40 символов")
+        amount=old["amount"] if "amount" not in b else to_cents(_cents(b["amount"]))
+        if amount<0: raise HTTPException(422,"Сумма вклада не может быть отрицательной")
+        now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c: await c.execute("UPDATE finance_accounts SET name=?,amount=?,updated_at=? WHERE id=?",(name,amount,now,did))
+        return {"ok":True}
+
+    @app.delete("/api/finance/deposits/{did}")
+    async def delete_deposit(did:int):
+        async with db.transaction() as c: cur=await c.execute("DELETE FROM finance_accounts WHERE id=? AND kind='deposit'",(did,))
+        if not cur.rowcount: raise HTTPException(404,"Вклад не найден")
         return {"ok":True}
 
 

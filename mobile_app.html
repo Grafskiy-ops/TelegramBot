@@ -303,6 +303,16 @@ select,.input select,select.input,.field select{appearance:none;-webkit-appearan
 .notify-sched-day{flex:1;min-width:0;font-size:14px;font-weight:650}
 .notify-sched-time{width:112px;flex:none;min-height:42px;padding:0 10px;text-align:center;font-size:14px}
 .notify-sched-time:disabled{opacity:.45}
+.bal-line{display:flex;align-items:center;gap:10px;min-height:48px}
+.bal-line .grow{flex:1;min-width:0}
+.bal-amt{display:block;font-size:20px}
+.bal-sub{display:block;font-size:11px;margin-top:2px}
+.bal-deps{border-top:1px solid var(--line);margin-top:10px;padding-top:8px}
+.bal-deps-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:2px 0 4px}
+.bal-deps-head .muted{font-weight:650}
+.bal-dep{min-height:42px;border-top:1px solid var(--line)}
+.bal-dep-name{font-size:14px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bal-dep-add{margin-top:12px}
 /* ── Форма плана тренировки ── */
 .tr-sheet{overflow:hidden;display:flex;flex-direction:column;max-height:92dvh}
 .tr-form{display:flex;flex:1;min-height:0;flex-direction:column}
@@ -477,10 +487,10 @@ try{const saved=localStorage.getItem('ga-tab-mode');if(['expand','rows','scroll'
 try{const saved=JSON.parse(localStorage.getItem('ga-tab-order')||'null');if(Array.isArray(saved)){const kept=saved.filter((v,i)=>TAB_IDS.includes(v)&&saved.indexOf(v)===i);NAV_ORDER=[...kept,...TAB_IDS.filter(v=>!kept.includes(v))]}}catch{}
 {const gi=NAV_ORDER.indexOf('guitar'),si=NAV_ORDER.indexOf('settings');if(gi>=0&&si>=0&&gi>si){NAV_ORDER.splice(gi,1);NAV_ORDER.splice(NAV_ORDER.indexOf('settings'),0,'guitar')}}
 S.taskFilter='all';S.taskDate='';S.taskQuery='';S.recipeCategory='Все';S.recipeQuery='';S.recipeId=null;S.recipeServings=0;S.recipeChecks={};S.recipeCooking=false;S.recipeCookStep=0;S.recipeTimer=0;S.habitWeekOffset=0;
-const HOME_CARD_DEFAULTS={tasks:true,finance:true,printer:true,habits:true};
-const HOME_CARD_KEYS=['tasks','finance','printer','habits'];
-const HOME_CARD_LABELS={tasks:'Задачи',finance:'Финансы',printer:'Принтер',habits:'Привычки'};
-const HOME_CARD_ICONS={tasks:'tasks',finance:'wallet',printer:'printer',habits:'check'};
+const HOME_CARD_DEFAULTS={tasks:true,finance:true,printer:true,habits:true,balance:false};
+const HOME_CARD_KEYS=['tasks','finance','printer','habits','balance'];
+const HOME_CARD_LABELS={tasks:'Задачи',finance:'Финансы',printer:'Принтер',habits:'Привычки',balance:'Баланс средств'};
+const HOME_CARD_ICONS={tasks:'tasks',finance:'wallet',printer:'printer',habits:'check',balance:'cash'};
 let HOME_CARDS={...HOME_CARD_DEFAULTS};try{HOME_CARDS={...HOME_CARD_DEFAULTS,...JSON.parse(localStorage.getItem('ga-home-cards')||'{}')}}catch{}
 let HOME_ORDER=HOME_CARD_KEYS.slice();
 try{const saved=JSON.parse(localStorage.getItem('ga-home-order')||'null');if(Array.isArray(saved)){const kept=saved.filter((v,i)=>HOME_CARD_KEYS.includes(v)&&saved.indexOf(v)===i);HOME_ORDER=[...kept,...HOME_CARD_KEYS.filter(v=>!kept.includes(v))]}}catch{}
@@ -927,7 +937,8 @@ async function home(){
     tasks:ENABLED_SECTIONS.tasks&&HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="big">Актуальных: ${x.tasks_active||0}</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks" data-filter="week"><span class="lbl">На неделю</span><b>${x.tasks_week||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${x.tasks_other||0}</b></button></div></section>`:'',
     finance:ENABLED_SECTIONS.finance&&HOME_CARDS.finance?heroHTML('',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true}):'',
     printer:ENABLED_SECTIONS.printer&&HOME_CARDS.printer?printerHeroHTML(x):'',
-    habits:ENABLED_SECTIONS.habits&&HOME_CARDS.habits?await habitHomeCard():''
+    habits:ENABLED_SECTIONS.habits&&HOME_CARDS.habits?await habitHomeCard():'',
+    balance:ENABLED_SECTIONS.finance&&HOME_CARDS.balance?await balanceHomeCard():''
   };
   return {title:S.me?.name?`Привет, ${S.me.name}`:'Главная',sub:cap(d),html:`
     <div class="qa">
@@ -986,8 +997,24 @@ function updateGuitarSongCard(song){const card=$$('.guitar-song-card').find(x=>S
 /* ── Финансы ── */
 async function finance(){
   await loadFinCats();
-  const seg=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'}],S.sub.finance);
-  return S.sub.finance==='ops'?financeOps(seg):financeStats(seg);
+  const seg=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'},{v:'balances',l:'Балансы'}],S.sub.finance);
+  return S.sub.finance==='ops'?financeOps(seg):S.sub.finance==='stats'?financeStats(seg):financeBalances(seg);
+}
+/* ── Финансы → Балансы: наличные, карта и вклады ── */
+async function financeBalances(seg){
+  const b=await api('finance/balances'),t=b.totals;
+  const hero=`<section class="hero"><span class="ctag">Балансы</span><div class="lbl">Общий баланс средств</div><div class="big ${t.total<0?'neg':''}">${t.configured?money(t.total):'—'}</div><div class="duo"><div><span class="lbl">Наличные</span><b>${b.cash.set?money(b.cash.current):'—'}</b></div><div><span class="lbl">На карте всего</span><b>${t.card_total!=null?money(t.card_total):'—'}</b></div></div></section>`;
+  const cashCard=`${sectionHead('Наличные')}<div class="card"><div class="bal-line"><span class="grow"><b class="bal-amt ${b.cash.current<0?'neg':''}">${b.cash.set?money(b.cash.current):'Не задано'}</b><small class="muted bal-sub">${b.cash.set?'меняется от операций «наличные»':'укажите, сколько наличных сейчас'}</small></span><button class="btn sm" data-a="bal-set" data-v="cash">${b.cash.set?'Изменить':'Задать'}</button></div></div>`;
+  const depRows=b.deposits.length?b.deposits.map(d=>`<div class="bal-line bal-dep"><span class="grow"><b class="bal-dep-name">${esc(d.name)}</b></span><b>${money(d.amount)}</b><button class="icon-btn sm" data-a="bal-dep-menu" data-id="${d.id}" aria-label="Меню вклада">${ico('dots')}</button></div>`).join(''):'';
+  const cardCard=`${sectionHead('Карта')}<div class="card"><div class="bal-line"><span class="grow"><b class="bal-amt ${b.card.current<0?'neg':''}">${b.card.set?money(b.card.current):'Не задано'}</b><small class="muted bal-sub">${b.card.set?'меняется от операций «безнал»':'укажите, сколько на карте сейчас'}</small></span><button class="btn sm" data-a="bal-set" data-v="card">${b.card.set?'Изменить':'Задать'}</button></div>${depRows?`<div class="bal-deps"><div class="bal-deps-head"><span class="muted">Вклады</span><b>${money(t.deposits)}</b></div>${depRows}</div>`:''}<button class="btn block bal-dep-add" data-a="bal-dep-add">${ico('plus')} Добавить вклад</button></div>`;
+  const hint=`<p class="meta">Укажите, сколько денег есть прямо сейчас, — дальше баланс меняется автоматически с каждым доходом и расходом: наличные — от операций «наличные», карта — от операций «безнал». Вклады ведутся вручную. Общий баланс: наличные + карта + вклады.</p>`;
+  return {title:'Финансы',sub:'Наличные, карта и вклады',html:`${seg}${hero}${cashCard}${cardCard}${hint}`};
+}
+async function balanceHomeCard(){
+  const b=await api('finance/balances'),t=b.totals;
+  if(!t.configured)return `<section class="hero"><span class="ctag">Баланс</span><div class="big">—</div><div class="habit-empty-home"><b>Баланс не задан</b><small>Укажите наличные и карту в «Финансы → Балансы».</small></div></section>`;
+  const masked=localStorage.getItem('ga-hide-home-amounts')==='on',show=v=>masked?'••••':v;
+  return `<section class="hero"><span class="ctag">Баланс</span><div class="lbl">Общий баланс средств</div><div class="big ${t.total<0?'neg':''}">${show(money(t.total))}</div><div class="duo"><div><span class="lbl">Наличные</span><b>${show(b.cash.set?money(b.cash.current):'—')}</b></div><div><span class="lbl">На карте</span><b>${show(t.card_total!=null?money(t.card_total):'—')}</b></div></div></section>`;
 }
 /* период и категории — общие для «Операций» и «Статистики» (scope: 'ops' | 'stats') */
 const DD_LABEL={ops:'Категории',stats:'Учитывать категории'};
@@ -1243,6 +1270,11 @@ async function finCatForm(edit){
     return edit?'Категория обновлена':'Категория добавлена';
   }});
 }
+/* балансы: наличные, карта, вклады */
+A['bal-set']=async d=>{const b=await api('finance/balances'),cur=d.v==='cash'?b.cash:b.card,curVal=cur.set?String(cur.amount/100).replace('.',','):'';if(await form({title:d.v==='cash'?'Баланс наличных':'Баланс карты',sub:'Сколько денег есть прямо сейчас',fields:[{type:'text',name:'amount',label:'Сумма, ₽',value:curVal,inputmode:'decimal',placeholder:'0,00',big:true,autofocus:true}],submit:'Сохранить',onSubmit:async v=>{await send('finance/balances','PUT',{[d.v]:v.amount});return 'Баланс обновлён'}}))render()};
+A['bal-dep-add']=async()=>{if(await depositForm())render()};
+A['bal-dep-menu']=async d=>{const b=await api('finance/balances'),dep=b.deposits.find(x=>String(x.id)===String(d.id));if(!dep)return;const k=await menu({title:dep.name,sub:money(dep.amount),items:[{key:'edit',label:'Изменить',icon:'edit'},{key:'del',label:'Удалить',icon:'trash',danger:true}]});if(k==='edit'){if(await depositForm(dep))render()}if(k==='del'&&await confirmDlg({title:'Удалить вклад?',text:`«${dep.name}» будет удалён, сумма исчезнет из баланса.`})){try{await send('finance/deposits/'+dep.id,'DELETE');toast('Вклад удалён');render()}catch(e){toast(e.message,'err')}}};
+async function depositForm(edit){return form({title:edit?'Изменить вклад':'Новый вклад',sub:'Деньги на вкладе учитываются в балансе карты',fields:[{type:'text',name:'name',label:'Название',value:edit?.name||'',placeholder:'Например: Накопительный',autofocus:!edit},{type:'text',name:'amount',label:'Сумма, ₽',value:edit?String(edit.amount/100).replace('.',','):'',inputmode:'decimal',placeholder:'0,00'}],submit:edit?'Сохранить':'Добавить',onSubmit:async v=>{if(edit)await send('finance/deposits/'+edit.id,'PATCH',{name:v.name,amount:v.amount});else await send('finance/deposits','POST',{name:v.name,amount:v.amount});return edit?'Вклад обновлён':'Вклад добавлен'}})}
 /* утренняя сводка */
 A['notify-toggle']=async()=>{try{const cur=await api('notify/summary');await send('notify/summary','PATCH',{enabled:!cur.enabled});render()}catch(e){toast(e.message,'err')}};
 A['notify-day-toggle']=async d=>{try{const cur=await api('notify/summary'),k=String(d.v),schedule={...(cur.schedule||{})};if(schedule[k])delete schedule[k];else schedule[k]=$(`.notify-sched-time[data-day="${k}"]`)?.value||'08:00';await send('notify/summary','PATCH',{schedule});render()}catch(e){toast(e.message,'err')}};

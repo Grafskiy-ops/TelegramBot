@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 13
+SCHEMA_VERSION = 14
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -82,6 +82,8 @@ MIGRATIONS: dict[int, str] = {
     11: "SELECT 1",  # v12 tables are created by SCHEMA below after migrations.
     # v13: своё время утренней сводки для каждого дня недели.
     12: "ALTER TABLE notify_settings ADD COLUMN times_json TEXT NOT NULL DEFAULT '{}'",
+    # v14: балансы средств (наличные, карта, вклады).
+    13: "SELECT 1",  # v14 tables are created by SCHEMA below after migrations.
 }
 
 # ----------------------------------------------------------------------------------
@@ -374,7 +376,17 @@ CREATE TABLE IF NOT EXISTS notify_settings (
 );
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES
+BALANCE_TABLES = """
+CREATE TABLE IF NOT EXISTS finance_accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK(kind IN ('cash','card','deposit')),
+    name TEXT NOT NULL DEFAULT '',
+    amount INTEGER NOT NULL DEFAULT 0 CHECK(amount >= 0),
+    updated_at TEXT NOT NULL
+);
+"""
+
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES + BALANCE_TABLES
 
 
 class Database:
