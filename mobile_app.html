@@ -315,6 +315,7 @@ body.tr-mode .tr-rest,body.tr-mode .tr-complete{animation:mode-arrive .3s .1s cu
   <header class="topbar hide" id="topbar">
     <button class="icon-btn hide" id="backBtn" data-a="back" aria-label="Назад"></button>
     <div class="tb-title"><h1 id="tbTitle">GhostAssistant</h1><p id="tbSub" class="hide"></p></div>
+    <button class="icon-btn" id="syncStatus" data-a="sync-now" aria-label="Статус синхронизации" style="width:auto;min-width:54px;padding:0 8px;font-size:10px">Офлайн</button>
     <button class="icon-btn" id="themeBtn" data-a="theme" aria-label="Сменить тему"></button>
   </header>
   <main>
@@ -423,34 +424,54 @@ let ENABLED_SECTIONS={...SECTION_DEFAULTS};try{ENABLED_SECTIONS={...SECTION_DEFA
 /* ═════════ Сеть ═════════ */
 const apiReadCache=new Map();let apiCacheRevision=0;
 const cloneApiValue=v=>v==null?v:JSON.parse(JSON.stringify(v));
-async function api(path,opt={}){
-  const method=String(opt.method||'GET').toUpperCase(),key=path;
-  if(method!=='GET'){apiCacheRevision++;apiReadCache.clear()}
-  if(method==='GET'){
-    const cached=apiReadCache.get(key);
-    if(cached?.value!==undefined&&cached.until>Date.now())return cloneApiValue(cached.value);
-    if(cached?.promise)return cached.promise.then(cloneApiValue);
-  }
-  const revision=apiCacheRevision;
-  const request=(async()=>{
-    const h=new Headers(opt.headers||{});h.set('X-Telegram-Init-Data',tg?.initData||'');
-    if(!(opt.body instanceof FormData))h.set('Content-Type','application/json');
-    const ac=new AbortController(),to=setTimeout(()=>ac.abort(),20000);let r;
-    try{r=await fetch('/api/'+path,{...opt,headers:h,credentials:'same-origin',signal:ac.signal})}
-    catch(e){throw Error(e.name==='AbortError'?'Сервер не отвечает':'Нет соединения с сервером')}
-    finally{clearTimeout(to)}
-    const d=await r.json().catch(()=>({}));
-    if(!r.ok)throw Error(typeof d.detail==='string'?d.detail:Array.isArray(d.detail)?'Проверьте введённые данные':'Ошибка запроса '+r.status);
-    return d;
-  })();
-  if(method==='GET'){
-    apiReadCache.set(key,{promise:request});
-    request.then(value=>{if(revision===apiCacheRevision)apiReadCache.set(key,{value:cloneApiValue(value),until:Date.now()+12000})},()=>{if(apiReadCache.get(key)?.promise===request)apiReadCache.delete(key)});
-    return request.then(cloneApiValue);
-  }
-  return request;
-}
+const OFFLINE_DB='ghostassistant-offline-v2';
+let offlineDbPromise=null,offlineClientId='',offlineRevision=0,offlineSyncing=false,offlineConflictOpen=false;
+function openOfflineDb(){if(offlineDbPromise)return offlineDbPromise;offlineDbPromise=new Promise((resolve,reject)=>{const r=indexedDB.open(OFFLINE_DB,1);r.onupgradeneeded=()=>{const d=r.result;for(const n of ['responses','outbox','meta','idmap'])if(!d.objectStoreNames.contains(n))d.createObjectStore(n,{keyPath:n==='responses'?'key':n==='outbox'?'id':'key'})};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});return offlineDbPromise}
+async function offlineTx(store,mode,fn){const db=await openOfflineDb();return new Promise((resolve,reject)=>{const tx=db.transaction(store,mode),s=tx.objectStore(store);let result;try{result=fn(s)}catch(e){reject(e);return}tx.oncomplete=()=>resolve(result?.result);tx.onerror=()=>reject(tx.error)})}
+const offlineGet=(store,key)=>offlineTx(store,'readonly',s=>s.get(key));
+const offlinePut=(store,value)=>offlineTx(store,'readwrite',s=>s.put(value));
+const offlineDel=(store,key)=>offlineTx(store,'readwrite',s=>s.delete(key));
+const offlineAll=store=>offlineTx(store,'readonly',s=>s.getAll());
+async function initOffline(){try{await openOfflineDb();let c=await offlineGet('meta','client');if(!c){c={key:'client',value:crypto.randomUUID?.()||('ga-'+Date.now()+'-'+Math.random().toString(36).slice(2))};await offlinePut('meta',c)}offlineClientId=c.value;const v=await offlineGet('meta','revision');offlineRevision=Number(v?.value||0);const user=await offlineGet('meta','user');if(user)S.me=user.value;renderOfflineStatus()}catch(e){console.warn('Offline storage unavailable',e)}}
+function serialiseRequestBody(body){if(body instanceof FormData)return Promise.all([...body.entries()].map(async([k,v])=>v instanceof Blob?({k,blob:v,name:v.name||'file',type:v.type||'application/octet-stream'}):({k,value:String(v)}))).then(entries=>({kind:'form',entries}));return Promise.resolve({kind:'text',value:typeof body==='string'?body:''})}
+function restoreRequestBody(saved){if(saved?.kind==='form'){const f=new FormData();for(const x of saved.entries||[])x.blob?f.append(x.k,new File([x.blob],x.name,{type:x.type})):f.append(x.k,x.value);return f}return saved?.value||undefined}
+function offlineType(path){const p=path.split('?')[0].replace(/^\/+|\/+$/g,'');if(p==='training/plans'||p.startsWith('training/plans/'))return'training/plans';if(p==='training/history')return'training/history';if(p==='guitar/songs'||p.startsWith('guitar/songs/'))return'guitar/songs';if(p==='printer/expenses'||p.startsWith('printer/expenses/'))return'printer/expenses';for(const x of ['transactions','people','works','tasks','recipes','habits','shopping/cards'])if(p===x||p.startsWith(x+'/'))return x;return''}
+function offlinePreview(path,method,body,localId){const type=offlineType(path),now=new Date().toISOString().slice(0,19);let b={};try{if(typeof body==='string')b=JSON.parse(body||'{}')}catch{};if(body?.kind==='form'){b={};for(const x of body.entries||[])if(!x.blob)b[x.k]=x.value}
+ if(method==='POST'&&type==='transactions'&&path.split('?')[0]==='transactions')return {id:localId,kind:b.kind,method:b.method,category:b.category,custom_title:b.title||null,amount:Math.round(Number(String(b.amount||0).replace(',','.'))*100),created_at:now,offline:true};
+ if(method==='POST'&&['tasks','recipes','habits','people','training/plans','training/history','guitar/songs'].includes(type)&&path.split('?')[0]===type)return {id:localId,...b,created_at:now,updated_at:now,offline:true};
+ if(method==='POST'&&type==='works')return {id:localId,title:b.title||'PDF в очереди',person_id:Number(b.person_id),pages:0,price:0,is_paid:false,is_printed:false,offline:true,created_at:now};
+ if(method==='POST'&&type==='shopping/cards')return {id:localId,name:b.name||'Карта',file_type:'photo',offline:true};
+ return null}
+async function queueOffline(path,method,opt){const id=crypto.randomUUID?.()||('op-'+Date.now()+'-'+Math.random().toString(36).slice(2)),savedBody=await serialiseRequestBody(opt.body),type=offlineType(path),localId=method==='POST'&&type&&path.split('?')[0]===type?-Math.max(1,Date.now()%2000000000):null,preview=localId?offlinePreview(path,method,savedBody,localId):null;await offlinePut('outbox',{id,path,method,body:savedBody,createdAt:Date.now(),baseRevision:offlineRevision,type,localId,preview});apiReadCache.clear();renderOfflineStatus();toast('Сохранено на устройстве · синхронизируем при появлении сети');return preview||{ok:true,offline:true,pending:true}}
+function overlayOffline(path,value,ops){if(!Array.isArray(value))return value;let list=cloneApiValue(value),base=path.split('?')[0].replace(/^\/api\//,'');for(const op of ops){const p=op.path.split('?')[0],type=offlineType(p);if(!type||type!==base)continue;const seg=p.split('/');const b=op.preview||{};if(op.method==='POST'&&p===type&&b.id!=null){if(!list.some(x=>String(x.id)===String(b.id)))list.unshift(b);continue}if(seg.length>type.split('/').length){const id=seg.at(-1),body=op.preview||{};if(op.method==='DELETE')list=list.filter(x=>String(x.id)!==id);else if(['PATCH','PUT'].includes(op.method))list=list.map(x=>String(x.id)===id?{...x,...(op.body?.kind==='text'?(()=>{try{return JSON.parse(op.body.value||'{}')}catch{return {}}})():{}),...(body.id?{id:body.id}:{})}:x)}}return list}
+async function cachedApi(path){const hit=await offlineGet('responses',path);if(!hit)throw Error('Нет сети и нет сохранённых данных для этого раздела');const q=await offlineAll('outbox');return overlayOffline(path,hit.value,q||[])}
+async function requestApi(path,opt={},extraHeaders={}){const h=new Headers(opt.headers||{});h.set('X-Telegram-Init-Data',tg?.initData||'');for(const[k,v]of Object.entries(extraHeaders))h.set(k,String(v));if(!(opt.body instanceof FormData))h.set('Content-Type','application/json');const ac=new AbortController(),to=setTimeout(()=>ac.abort(),12000);let r;try{r=await fetch('/api/'+path,{...opt,headers:h,credentials:'same-origin',signal:ac.signal})}finally{clearTimeout(to)}const d=await r.json().catch(()=>({}));if(!r.ok){const e=Error(typeof d.detail==='string'?d.detail:'Ошибка запроса '+r.status);e.status=r.status;e.data=d;throw e}const rev=r.headers.get('X-Sync-Revision');if(rev){offlineRevision=Number(rev)||offlineRevision;await offlinePut('meta',{key:'revision',value:offlineRevision})}return d}
+async function api(path,opt={}){const method=String(opt.method||'GET').toUpperCase(),key=path;if(method!=='GET'){apiCacheRevision++;apiReadCache.clear()}if(method==='GET'){const c=apiReadCache.get(key);if(c?.value!==undefined&&c.until>Date.now())return cloneApiValue(c.value);if(c?.promise)return c.promise.then(cloneApiValue)}const rev=apiCacheRevision;const request=(async()=>{try{const d=await requestApi(path,opt);if(method==='GET')await offlinePut('responses',{key:path,value:cloneApiValue(d),updatedAt:Date.now()});return d}catch(e){if(method==='GET'){if(e.status===401)throw e;return cachedApi(path)}if(!e.status||e.status>=500) return queueOffline(path,method,opt);throw e}})();if(method==='GET'){apiReadCache.set(key,{promise:request});request.then(value=>{if(rev===apiCacheRevision)apiReadCache.set(key,{value:cloneApiValue(value),until:Date.now()+12000})},()=>{if(apiReadCache.get(key)?.promise===request)apiReadCache.delete(key)});return request.then(cloneApiValue)}return request}
 const send=(path,method,body)=>api(path,{method,body:body===undefined?undefined:JSON.stringify(body)});
+async function rawSyncState(){const r=await fetch('/api/sync/state',{credentials:'same-origin',headers:{'X-Telegram-Init-Data':tg?.initData||''},cache:'no-store'});if(!r.ok)throw Error('Не удалось проверить синхронизацию');const d=await r.json();offlineRevision=Number(d.revision)||0;await offlinePut('meta',{key:'revision',value:offlineRevision});return offlineRevision}
+function resolveOfflineConflict(pending){return new Promise(resolve=>{const el=openSheet({title:'Данные изменились на сервере',html:`<p class="sheet-text">Пока телефон был офлайн, на сервере тоже появились изменения. На устройстве ожидают синхронизации действий: ${pending}. Выберите, какие данные оставить.</p><div class="btn-row"><button class="btn" data-sync-server>Версия сервера</button><button class="btn primary" data-sync-phone>Версия телефона</button></div>`});el.querySelector('[data-sync-server]').onclick=()=>{closeSheet();resolve('server')};el.querySelector('[data-sync-phone]').onclick=()=>{closeSheet();resolve('phone')}})}
+async function rewriteOfflineOp(op){let path=op.path.split('?')[0],query=op.path.includes('?')?'?'+op.path.split('?').slice(1).join('?'):'';const seg=path.split('/'),type=offlineType(path);for(let i=0;i<seg.length;i++){if(!/^-\d+$/.test(seg[i]))continue;const key=`${type}:${seg[i]}`,m=await offlineGet('idmap',key);if(m)seg[i]=String(m.value)}let body=restoreRequestBody(op.body);if(body instanceof FormData){for(const[k,t]of [['person_id','people']]){const v=body.get(k);if(v&&String(v).startsWith('-')){const m=await offlineGet('idmap',`${t}:${v}`);if(m)body.set(k,String(m.value))}}}else if(typeof body==='string'){try{const o=JSON.parse(body);for(const[k,t]of Object.entries({person_id:'people',personId:'people',transaction_id:'transactions',transactionId:'transactions'})){if(o[k]!=null&&String(o[k]).startsWith('-')){const m=await offlineGet('idmap',`${t}:${o[k]}`);if(m)o[k]=Number(m.value)}}body=JSON.stringify(o)}catch{}}return {path:seg.join('/')+query,body}}
+async function renderOfflineStatus(){const el=$('#syncStatus');if(!el)return;let q=[];try{q=await offlineAll('outbox')||[]}catch{}const offline=!navigator.onLine;el.textContent=offline?`Офлайн${q.length?` · ${q.length} в очереди`:''}`:q.length?`Синхр. · ${q.length}`:'Онлайн';el.dataset.state=offline?'offline':q.length?'pending':'online';el.title=q.length?'Нажмите, чтобы синхронизировать ожидающие изменения':'';}
+async function syncOfflineQueue(){
+ if(offlineSyncing||!navigator.onLine)return;offlineSyncing=true;await renderOfflineStatus();
+ try{
+  let queue=(await offlineAll('outbox')||[]).sort((a,b)=>a.createdAt-b.createdAt);if(!queue.length){await rawSyncState();return}
+  let serverRevision=await rawSyncState(),force=false;const firstBase=Number(queue[0].baseRevision??serverRevision);
+  if(firstBase!==serverRevision){const choice=await resolveOfflineConflict(queue.length);if(choice!=='phone'){for(const op of queue)await offlineDel('outbox',op.id);apiReadCache.clear();toast('Оставлены данные сервера; очередь телефона очищена');return}force=true}
+  for(const op of queue){let complete=false;for(let attempt=0;attempt<2&&!complete;attempt++){
+    const rewritten=await rewriteOfflineOp(op),expected=force||op!==queue[0]?serverRevision:firstBase;
+    const headers={'X-Idempotency-Key':`${offlineClientId}:${op.id}`,'X-Offline-Base-Revision':expected};
+    try{const result=await requestApi(rewritten.path,{method:op.method,body:rewritten.body,headers},headers);serverRevision=offlineRevision||serverRevision;
+      if(op.localId!=null&&result?.id!=null)await offlinePut('idmap',{key:`${op.type}:${op.localId}`,value:result.id});
+      await offlineDel('outbox',op.id);apiReadCache.clear();complete=true;
+    }catch(e){if(e.status===409&&attempt===0){const choice=await resolveOfflineConflict((await offlineAll('outbox')||[]).length);if(choice!=='phone'){for(const pending of await offlineAll('outbox'))await offlineDel('outbox',pending.id);apiReadCache.clear();toast('Оставлены данные сервера; ожидающие изменения удалены');return}force=true;serverRevision=Number(e.data?.revision)||await rawSyncState();continue}op.error=e.message;await offlinePut('outbox',op);throw e}
+  }}
+  await rawSyncState();apiReadCache.clear();toast('Изменения синхронизированы');
+ }catch(e){console.warn('Offline sync:',e);toast('Не удалось синхронизировать: '+e.message,'err')}
+ finally{offlineSyncing=false;await renderOfflineStatus();if(S?.tab)render()}
+}
+async function warmOfflineCache(){if(!navigator.onLine)return;const m=curMonth(),start=m+'-01',end=m+'-'+new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate();const paths=['me','overview','people','works?status=all','works?status=unpaid','works?status=unprinted','transactions?start='+start+'&end='+end,'finance/stats?start='+start+'&end='+end,'printer/settings','printer/expenses','shopping','shopping/catalog','shopping/history','shopping/cards','receipts','tasks?status=all','habits','recipes','training/plans','training/history','guitar/songs'];await Promise.allSettled(paths.map(p=>api(p)));await renderOfflineStatus()}
+window.addEventListener('online',()=>{renderOfflineStatus();syncOfflineQueue();warmOfflineCache()});window.addEventListener('offline',renderOfflineStatus);setTimeout(()=>{syncOfflineQueue();warmOfflineCache()},1500);
 async function blobOf(path){
   const r=await fetch('/api/'+path,{headers:{'X-Telegram-Init-Data':tg?.initData||''}});
   if(!r.ok)throw Error('Не удалось загрузить файл');
@@ -544,6 +565,7 @@ function closeSheet(){
   el.classList.remove('in');setTimeout(()=>el.remove(),230);document.body.classList.remove('lock');onClose?.();
 }
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+document.addEventListener('click',e=>{if(e.target.closest('#syncStatus'))syncOfflineQueue()});
 
 function menu({title,sub,items}){
   return new Promise(res=>{
@@ -1297,10 +1319,14 @@ try{tg?.BackButton?.onClick(()=>A.back())}catch{}
 
 /* ═════════ Старт ═════════ */
 async function init(){
+  await initOffline();
   // В десктопном Telegram initData иногда появляется чуть позже загрузки скрипта.
   for(let i=0;i<10&&!tg?.initData;i++)await new Promise(r=>setTimeout(r,150));
-  try{S.me=await api('me')}
-  catch(e){if(!tg?.initData&&e.message==='Войдите через Telegram'){location.replace('/auth/login');return}$('#loading').innerHTML=`<div class="si">🔒</div><b>Нет доступа</b>${esc(e.message)} — откройте Mini App из меню бота.`;return}
+  try{S.me=await api('me');await offlinePut('meta',{key:'user',value:S.me})}
+  catch(e){if(e.status===401&&!tg?.initData&&!location.pathname.startsWith('/auth/')){location.replace('/auth/login');return}
+    if(e.status!==401&&navigator.onLine===false){const savedUser=await offlineGet('meta','user');if(!savedUser){$('#loading').innerHTML='<b>Откройте приложение онлайн один раз для входа владельца, чтобы подготовить офлайн-данные.</b>';return}S.me=savedUser.value;}
+    else if(e.status===401){$('#loading').innerHTML=`<div class="si">🔒</div><b>Нет доступа</b>${esc(e.message)} — откройте Mini App из меню бота.`;return}
+    else if(e.message.includes('Нет сети'))S.me={offline:true};else {$('#loading').innerHTML=`<div class="si">⚠️</div><b>Не удалось открыть данные</b>${esc(e.message)}`;return}}
   $('#loading').classList.add('hide');
   buildTabbar();
   $('#backBtn').innerHTML=ico('back');$('#themeBtn').innerHTML=ico(document.documentElement.dataset.theme==='dark'?'sun':'moon');

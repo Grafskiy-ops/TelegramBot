@@ -1,5 +1,12 @@
 plugins { id 'com.android.application' }
 
+tasks.register('copyMiniApp', Copy) {
+    from(new File(rootProject.projectDir.parentFile, 'mobile_app.html'))
+    into(layout.projectDirectory.dir('src/main/assets'))
+    rename { 'mobile_app.html' }
+}
+tasks.named('preBuild').configure { dependsOn('copyMiniApp') }
+
 android {
     namespace 'cloud.bot_hosting.apps.ghostassistant'
     compileSdk 35
