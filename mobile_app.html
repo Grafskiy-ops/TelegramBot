@@ -1300,7 +1300,7 @@ async function init(){
   // В десктопном Telegram initData иногда появляется чуть позже загрузки скрипта.
   for(let i=0;i<10&&!tg?.initData;i++)await new Promise(r=>setTimeout(r,150));
   try{S.me=await api('me')}
-  catch(e){$('#loading').innerHTML=`<div class="si">🔒</div><b>Нет доступа</b>${esc(e.message)} — откройте Mini App из меню бота.`;return}
+  catch(e){if(!tg?.initData&&e.message==='Войдите через Telegram'){location.replace('/auth/login');return}$('#loading').innerHTML=`<div class="si">🔒</div><b>Нет доступа</b>${esc(e.message)} — откройте Mini App из меню бота.`;return}
   $('#loading').classList.add('hide');
   buildTabbar();
   $('#backBtn').innerHTML=ico('back');$('#themeBtn').innerHTML=ico(document.documentElement.dataset.theme==='dark'?'sun':'moon');

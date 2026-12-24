@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import html
 import json
 import os
 import re
@@ -14,7 +15,7 @@ from decimal import Decimal, InvalidOperation
 from io import BytesIO
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, quote
+from urllib.parse import parse_qsl, quote, urlsplit
 
 from aiogram import Bot
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -58,6 +59,45 @@ def validate_init_data(init_data: str, bot_token: str, admin_id: int) -> dict[st
         if int(user.get("id", 0)) != admin_id:
             return None
         return user
+    except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def validate_telegram_login(data: dict[str, str], bot_token: str, admin_id: int) -> dict[str, Any] | None:
+    """Verify Telegram Login Widget data and restrict login to the configured owner."""
+    try:
+        supplied_hash = data.get("hash", "")
+        auth_date = int(data.get("auth_date", "0"))
+        user_id = int(data.get("id", "0"))
+        now = int(time.time())
+        if not supplied_hash or user_id != admin_id or auth_date > now + 30 or now - auth_date > 86400:
+            return None
+        check = "\n".join(f"{key}={value}" for key, value in sorted(data.items()) if key != "hash")
+        secret = hashlib.sha256(bot_token.encode()).digest()
+        expected = hmac.new(secret, check.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, supplied_hash):
+            return None
+        return {"id": user_id, "first_name": str(data.get("first_name", ""))[:128]}
+    except (TypeError, ValueError):
+        return None
+
+
+def make_login_session(user: dict[str, Any], secret: bytes, ttl: int = 30 * 86400) -> str:
+    payload = base64.urlsafe_b64encode(json.dumps({"id": user["id"], "first_name": user.get("first_name", ""), "exp": int(time.time()) + ttl}, separators=(",", ":")).encode()).decode().rstrip("=")
+    signature = hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()
+    return f"{payload}.{signature}"
+
+
+def verify_login_session(token: str, secret: bytes, admin_id: int) -> dict[str, Any] | None:
+    try:
+        payload, signature = token.split(".", 1)
+        expected = hmac.new(secret, payload.encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected, signature):
+            return None
+        data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+        if int(data["id"]) != admin_id or int(data["exp"]) < int(time.time()):
+            return None
+        return {"id": admin_id, "first_name": str(data.get("first_name", ""))[:128]}
     except (ValueError, KeyError, TypeError, json.JSONDecodeError):
         return None
 
@@ -124,22 +164,57 @@ def _row(row):
 def create_app(db, settings: Settings) -> FastAPI:
     app = FastAPI(title="GhostAssistant Mini App", docs_url=None, redoc_url=None)
     dl_secret = hmac.new(b"GhostAssistant-download", settings.bot_token.encode(), hashlib.sha256).digest()
+    session_secret = hmac.new(b"GhostAssistant-mobile-session", settings.bot_token.encode(), hashlib.sha256).digest()
+    session_cookie = "ghostassistant_session"
 
     @app.middleware("http")
     async def telegram_auth(request: Request, call_next):
-        if request.url.path in ("/", "/health") or request.url.path.startswith("/dl/"):
+        path = request.url.path
+        if path in ("/", "/health", "/auth/login", "/auth/telegram/callback", "/auth/logout") or path.startswith("/dl/"):
             return await call_next(request)
         init_data = request.headers.get("X-Telegram-Init-Data", "")
         user = validate_init_data(init_data, settings.bot_token, settings.admin_id)
         if user is None:
+            user = verify_login_session(request.cookies.get(session_cookie, ""), session_secret, settings.admin_id)
+        if user is None:
             from starlette.responses import JSONResponse
-            return JSONResponse({"detail": "Откройте приложение из Telegram"}, status_code=401)
+            return JSONResponse({"detail": "Войдите через Telegram"}, status_code=401)
         request.state.telegram_user = user
         return await call_next(request)
 
     @app.get("/health")
     async def health():
         return {"ok": True}
+
+    @app.get("/auth/login", response_class=HTMLResponse)
+    async def mobile_login(request: Request):
+        username = os.getenv("BOT_USERNAME", "").strip().lstrip("@")
+        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{4,31}", username):
+            return HTMLResponse("<h2>Вход пока не настроен</h2><p>Добавьте BOT_USERNAME в .env и зарегистрируйте домен в BotFather.</p>", status_code=503)
+        public_host = urlsplit(settings.miniapp_url).netloc
+        if not public_host:
+            return HTMLResponse("<h2>Вход пока не настроен</h2><p>Укажите публичный HTTPS-адрес в MINIAPP_URL.</p>", status_code=503)
+        callback = html.escape(f"https://{public_host}/auth/telegram/callback", quote=True)
+        title = "GhostAssistant — вход"
+        return HTMLResponse(f'''<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a16"><title>{title}</title><style>*{{box-sizing:border-box}}body{{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at top,#173629,#101a16 60%);color:#eef8f2;font:16px system-ui,sans-serif}}main{{width:min(100%,400px);padding:30px 24px;border:1px solid #29483a;border-radius:26px;background:#17251f;text-align:center;box-shadow:0 24px 80px #0005}}.mark{{font-size:44px}}h1{{font-size:23px;margin:12px 0 8px}}p{{color:#a8bdb2;line-height:1.55;margin:0 0 22px}}.widget{{min-height:48px;display:grid;place-items:center}}</style><main><div class="mark">🌿</div><h1>GhostAssistant</h1><p>Войдите через Telegram, чтобы открыть приложение и общую базу бота.</p><div class="widget"><script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="{html.escape(username, quote=True)}" data-size="large" data-auth-url="{callback}" data-request-access="write"></script></div><p style="font-size:12px;margin:20px 0 0">Доступ разрешён только владельцу, заданному в настройках бота.</p></main></html>''', headers={"Cache-Control": "no-store"})
+
+    @app.get("/auth/telegram/callback", name="telegram_login_callback")
+    async def telegram_login_callback(request: Request):
+        user = validate_telegram_login(dict(request.query_params), settings.bot_token, settings.admin_id)
+        if user is None:
+            raise HTTPException(401, "Не удалось проверить вход Telegram. Попробуйте ещё раз.")
+        from fastapi.responses import RedirectResponse
+        response = RedirectResponse(url="/", status_code=303, headers={"Cache-Control": "no-store"})
+        response.set_cookie(session_cookie, make_login_session(user, session_secret), max_age=30 * 86400,
+                            httponly=True, secure=True, samesite="lax", path="/")
+        return response
+
+    @app.get("/auth/logout")
+    async def mobile_logout():
+        from fastapi.responses import RedirectResponse
+        response = RedirectResponse(url="/auth/login", status_code=303)
+        response.delete_cookie(session_cookie, path="/", secure=True, httponly=True, samesite="lax")
+        return response
 
     async def _backup_response() -> FileResponse:
         settings.backups_dir.mkdir(parents=True, exist_ok=True)
