@@ -20,6 +20,7 @@ from middlewares.access import AdminOnlyMiddleware
 from mobile_api import create_app
 from services.backup import create_daily_backup
 from services.notify import notify_error, notify_shutdown
+from services.summary import morning_summary_loop
 from utils.memory import release_memory
 
 logger = logging.getLogger(__name__)
@@ -139,15 +140,25 @@ async def run(bot: Bot, settings: Settings) -> None:
     # this process and the existing Database connection with Telegram handlers.
     port = int(os.getenv("SERVER_PORT", "8000"))
     api_config = uvicorn.Config(
-        create_app(db, settings), host="0.0.0.0", port=port, log_level="warning"
+        create_app(db, settings, bot), host="0.0.0.0", port=port, log_level="warning"
     )
     api_server = uvicorn.Server(api_config)
     api_task = asyncio.create_task(api_server.serve(), name="mobile-api")
     api_task.add_done_callback(lambda t: _watch_api_task(t, bot, settings))
+    # Утренняя сводка: в назначенное время бот отправляет (или редактирует)
+    # сообщение с планами на сегодня и задачами на сегодня и завтра.
+    summary_task = asyncio.create_task(
+        morning_summary_loop(bot, db, settings), name="morning-summary"
+    )
     try:
         await dp.start_polling(bot)
     finally:
         api_server.should_exit = True
+        summary_task.cancel()
+        try:
+            await summary_task
+        except (asyncio.CancelledError, Exception):
+            pass
         try:
             await api_task
         except Exception:

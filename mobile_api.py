@@ -33,6 +33,7 @@ from services import expenses as expense_service
 from services import finance as finance_service
 from services import people as people_service
 from services import shopping as shop_service
+from services import summary as summary_service
 from services import works as work_service
 from services.numbers import parse_money
 
@@ -121,9 +122,18 @@ def _row(row):
     return dict(row) if row is not None else None
 
 
-def create_app(db, settings: Settings) -> FastAPI:
+def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
     app = FastAPI(title="GhostAssistant Mini App", docs_url=None, redoc_url=None)
     dl_secret = hmac.new(b"GhostAssistant-download", settings.bot_token.encode(), hashlib.sha256).digest()
+
+    # Выполненные задачи старше этого срока удаляются автоматически при чтении списка.
+    TASK_DONE_TTL_DAYS = 10
+
+    async def cleanup_done_tasks():
+        """Удаляет задачи, выполненные больше TASK_DONE_TTL_DAYS дней назад."""
+        cutoff = (datetime.now() - timedelta(days=TASK_DONE_TTL_DAYS)).isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            await c.execute("DELETE FROM tasks WHERE is_done=1 AND updated_at<?", (cutoff,))
 
     @app.middleware("http")
     async def telegram_auth(request: Request, call_next):
@@ -189,6 +199,7 @@ def create_app(db, settings: Settings) -> FastAPI:
 
     @app.get("/api/overview")
     async def overview():
+        await cleanup_done_tasks()
         async with db.conn.execute("SELECT COUNT(*) n,COALESCE(SUM(debt),0) debt FROM people") as c: p=_row(await c.fetchone())
         async with db.conn.execute("SELECT COUNT(*) n,COALESCE(SUM(price),0) amount FROM works WHERE is_paid=0") as c: w=_row(await c.fetchone())
         month=datetime.now().strftime("%Y-%m")
@@ -206,6 +217,7 @@ def create_app(db, settings: Settings) -> FastAPI:
     @app.get("/api/tasks")
     async def list_tasks(status:str="all", due_date:str|None=None, q:str|None=None):
         if status not in {"all","today","tomorrow","week","active","overdue","done"}: raise HTTPException(422,"Неизвестный фильтр задач")
+        await cleanup_done_tasks()
         where=[];args=[];today=date.today().isoformat()
         if status=="today": where.append("is_done=0 AND due_date=?");args.append(today)
         elif status=="tomorrow": where.append("is_done=0 AND due_date=?");args.append((date.today()+timedelta(days=1)).isoformat())
@@ -458,6 +470,36 @@ def create_app(db, settings: Settings) -> FastAPI:
             checks.pop(day, None); outcome = None
         async with db.transaction() as c: await c.execute("UPDATE habits SET checks_json=?,updated_at=? WHERE id=?",(json.dumps(checks),datetime.now().isoformat(timespec="seconds"),habit_id))
         return {"ok": True, "result": outcome, "minutes": minutes}
+
+    # ── Утренняя сводка в Telegram ───────────────────────────────────────────
+    @app.get("/api/notify/summary")
+    async def get_summary_settings():
+        cfg = await summary_service.get_notify_settings(db.conn)
+        cfg["bot_available"] = bot is not None
+        return cfg
+
+    @app.patch("/api/notify/summary")
+    async def update_summary_settings(request: Request):
+        b = await request.json()
+        cfg = await summary_service.get_notify_settings(db.conn)
+        enabled = bool(b.get("enabled", cfg["enabled"]))
+        time_value = str(b.get("time", cfg["time"])).strip()
+        if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", time_value): raise HTTPException(422, "Время укажите в формате ЧЧ:ММ")
+        days = b.get("days", cfg["days"])
+        if not isinstance(days, list) or any(type(x) is not int or x < 0 or x > 6 for x in days): raise HTTPException(422, "Дни недели должны быть числами от 0 до 6")
+        async with db.transaction() as c:
+            await summary_service.save_notify_settings(c, enabled=enabled, time=time_value, days=sorted(set(days)))
+        return {"ok": True}
+
+    @app.post("/api/notify/summary/test")
+    async def test_summary():
+        """Отправляет сводку прямо сейчас (или обновляет уже отправленную)."""
+        if bot is None: raise HTTPException(503, "Бот сейчас недоступен — сводка отправится по расписанию, когда он будет запущен")
+        try:
+            await summary_service.send_or_update_summary(bot, db.conn, settings.admin_id)
+        except Exception:
+            raise HTTPException(502, "Не удалось отправить сообщение в Telegram")
+        return {"ok": True}
 
     @app.get("/api/recipes")
     async def list_recipes():
@@ -824,6 +866,61 @@ def create_app(db, settings: Settings) -> FastAPI:
         r=await finance_service.delete_record(db,tid)
         if r is None:raise HTTPException(404,"Операция не найдена")
         return {"ok":True}
+
+    # ── Свои категории финансов ──────────────────────────────────────────────
+    # Операция с своей категорией хранится как category='other' и custom_title=<название
+    # категории>: так не нужно менять жёсткое CHECK-ограничение в таблице transactions,
+    # а статистика уже умеет различать «Другое» по названию.
+    BUILTIN_CATEGORY_NAMES={"Магазины","Квартира","Подписки","Стипендия","Пенсия","Ozon папа","Ozon мама","Принтер","Другое"}
+
+    def finance_category_payload(row):
+        return {"id":row["id"],"name":row["name"],"emoji":row["emoji"],"kind":row["kind"]}
+
+    def validate_finance_category(b):
+        name=" ".join(str(b.get("name","")).split()); emoji=str(b.get("emoji","🏷️")).strip()[:8] or "🏷️"; kind=str(b.get("kind","both"))
+        if not name or len(name)>30: raise HTTPException(422,"Название категории: от 1 до 30 символов")
+        if kind not in {"expense","income","both"}: raise HTTPException(422,"Тип категории: expense, income или both")
+        return name,emoji,kind
+
+    async def ensure_category_name_free(name, exclude_id=None):
+        # SQLite NOCASE складывает только латиницу, поэтому сравниваем регистр сами.
+        lowered=name.lower()
+        if lowered in {n.lower() for n in BUILTIN_CATEGORY_NAMES}: raise HTTPException(422,"Такая категория уже есть среди встроенных")
+        async with db.conn.execute("SELECT id,name FROM finance_categories") as c: rows=await c.fetchall()
+        if any(r["name"].lower()==lowered and r["id"]!=exclude_id for r in rows): raise HTTPException(422,"Категория с таким названием уже существует")
+
+    @app.get("/api/finance/categories")
+    async def list_finance_categories():
+        async with db.conn.execute("SELECT id,name,emoji,kind FROM finance_categories ORDER BY id") as c: return [finance_category_payload(r) for r in await c.fetchall()]
+
+    @app.post("/api/finance/categories")
+    async def create_finance_category(request:Request):
+        b=await request.json(); name,emoji,kind=validate_finance_category(b)
+        await ensure_category_name_free(name)
+        now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            cur=await c.execute("INSERT INTO finance_categories(name,emoji,kind,created_at) VALUES(?,?,?,?)",(name,emoji,kind,now)); cid=cur.lastrowid
+        async with db.conn.execute("SELECT id,name,emoji,kind FROM finance_categories WHERE id=?",(cid,)) as c: return finance_category_payload(await c.fetchone())
+
+    @app.patch("/api/finance/categories/{cid}")
+    async def update_finance_category(cid:int,request:Request):
+        async with db.conn.execute("SELECT id,name,emoji,kind FROM finance_categories WHERE id=?",(cid,)) as c: old=await c.fetchone()
+        if not old: raise HTTPException(404,"Категория не найдена")
+        b=await request.json(); merged={**finance_category_payload(old),**b}; name,emoji,kind=validate_finance_category(merged)
+        await ensure_category_name_free(name,exclude_id=cid)
+        async with db.transaction() as c:
+            await c.execute("UPDATE finance_categories SET name=?,emoji=?,kind=? WHERE id=?",(name,emoji,kind,cid))
+            # Переименование категории обновляет и названия уже записанных операций.
+            if name!=old["name"]: await c.execute("UPDATE transactions SET custom_title=? WHERE category='other' AND custom_title=?",(name,old["name"]))
+        return {"ok":True}
+
+    @app.delete("/api/finance/categories/{cid}")
+    async def delete_finance_category(cid:int):
+        # Операции не удаляются: они остаются как «Другое» с прежним названием.
+        async with db.transaction() as c: cur=await c.execute("DELETE FROM finance_categories WHERE id=?",(cid,))
+        if not cur.rowcount: raise HTTPException(404,"Категория не найдена")
+        return {"ok":True}
+
 
     @app.get("/api/finance/stats")
     async def finance_stats(month:str|None=None, start:str|None=None, end:str|None=None, excluded:str="", category:str|None=None, excluded_people:str=""):

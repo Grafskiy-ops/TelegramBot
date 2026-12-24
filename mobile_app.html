@@ -291,6 +291,13 @@ select,.input select,select.input,.field select{appearance:none;-webkit-appearan
 .tr-date-strip{display:flex;gap:7px;overflow:auto;margin:10px -16px 16px;padding:2px 16px 7px;scrollbar-width:none}.tr-date{flex:1 0 48px;max-width:76px;min-height:67px;border:1px solid var(--line);border-radius:14px;background:var(--panel);display:flex;align-items:center;justify-content:center;flex-direction:column;color:var(--muted)}.tr-date small,.tr-date i{font-size:10px}.tr-date i{font-style:normal}.tr-date b{font-size:17px;color:var(--text)}.tr-date.on{background:var(--glow);border-color:var(--accent);color:var(--good)}.tr-date.on b{color:var(--good)}.tr-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border:1px solid var(--line);border-radius:16px;background:var(--panel);margin:5px 0 14px}.tr-tabs button{min-height:39px;border-radius:12px;color:var(--muted);font-size:13px;font-weight:650}.tr-tabs button.on{background:var(--glow);color:var(--good)}.tr-plan-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:0 0 13px}.tr-plan-filters button{min-height:42px;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--line);border-radius:13px;background:var(--panel);color:var(--muted);font-size:12px;font-weight:700}.tr-plan-filters button.on{border-color:var(--accent);background:var(--glow);color:var(--ac-text)}.tr-plan-filters i{font-style:normal;font-size:10px;opacity:.8}.tr-plan-list{display:grid;gap:10px}.tr-plan{position:relative;padding:14px}.tr-plan-head{display:flex;align-items:center;gap:11px}.tr-plan-icon{width:44px;height:44px;border-radius:15px;background:var(--soft);display:grid;place-items:center;font-size:23px}.tr-plan-title{flex:1;min-width:0}.tr-plan-title b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tr-plan-title small{color:var(--muted);font-size:12px}.tr-plan-menu{width:36px;height:36px;border-radius:11px;color:var(--muted);font-size:22px}.tr-days{display:flex;gap:5px;margin:12px 0}.tr-day{min-width:28px;height:25px;padding:0 7px;border-radius:8px;background:var(--soft);color:var(--muted);display:grid;place-items:center;font-size:10px}.tr-day.on{background:var(--glow);color:var(--good);border:1px solid color-mix(in srgb,var(--accent) 40%,transparent)}.tr-exercise{padding:9px 1px 0;display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);margin-top:8px;font-size:12px}.tr-exercise span:last-child{white-space:nowrap;color:var(--muted)}.tr-mode .topbar,.tr-mode #tabbar{display:none!important}.tr-mode main{padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:calc(16px + env(safe-area-inset-bottom))}.tr-session{min-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px);display:flex;flex-direction:column}.tr-session-head{display:flex;align-items:center;gap:10px}.tr-session-head .grow{flex:1}.tr-progress{height:5px;border-radius:8px;background:var(--line);overflow:hidden;margin:16px 0}.tr-progress i{display:block;height:100%;background:var(--accent);transition:width .3s ease}.tr-focus{text-align:center;padding:22px 17px;margin:10px 0 12px}.tr-focus h2{font-size:24px}.tr-reps{font-size:42px;font-weight:850;margin-top:10px}.tr-clock{display:flex;justify-content:space-between;align-items:center;padding:12px 14px}.tr-clock small{display:block;color:var(--muted);font-size:11px}.tr-clock b{font-size:21px;font-variant-numeric:tabular-nums}.tr-rest{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px;margin:0 0 12px;background:color-mix(in srgb,#ffad5c 8%,var(--panel));border-color:color-mix(in srgb,#ffad5c 45%,var(--line))}.tr-rest span{flex:1;min-width:0}.tr-rest small{display:block;line-height:1.45;margin-bottom:5px}.tr-rest b{display:block;font-size:25px;line-height:1.2;color:#ffad5c;margin-top:3px}.tr-complete{min-height:54px;margin-top:4px}.tr-cancel{margin-top:auto;color:var(--muted);background:transparent;border-color:transparent}.tr-history{display:flex;align-items:center;gap:12px;padding:13px}.tr-history+.tr-history{border-top:1px solid var(--line)}.tr-history-icon{width:40px;height:40px;border-radius:13px;background:var(--soft);display:grid;place-items:center;font-size:20px}.tr-history-main{flex:1}.tr-history-main b,.tr-history-main small{display:block}.tr-history-main small{font-size:11px;color:var(--muted)}.tr-history-time{color:var(--good);font-weight:750}
 .tr-plan.inactive{opacity:.62}
 .plan-actions{margin-top:16px;padding-top:13px;border-top:1px solid var(--line)}
+.fincat-row{display:flex;align-items:center;gap:10px;min-height:48px;padding:5px 0;border-top:1px solid var(--line)}
+.fincat-row:first-child{border-top:none}
+.fincat-emoji{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;background:var(--soft);font-size:17px}
+.fincat-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fincat-empty{padding:4px 0 8px}
+.fincat-add{margin-top:10px}
+.task-autoclean{margin:12px 2px}
 /* ── Форма плана тренировки ── */
 .tr-sheet{overflow:hidden;display:flex;flex-direction:column;max-height:92dvh}
 .tr-form{display:flex;flex:1;min-height:0;flex-direction:column}
@@ -411,6 +418,14 @@ function dayLabel(k){const d=new Date(k+'T00:00:00');if(isNaN(d))return k;const 
 const cats={store:'Магазины',flat:'Квартира',subscriptions:'Подписки',scholarship:'Стипендия',pension:'Пенсия',ozon_dad:'Ozon папа',ozon_mom:'Ozon мама',printer:'Принтер',other:'Другое'};
 const catIcon={store:'🛒',flat:'🏠',subscriptions:'🔁',scholarship:'🎓',pension:'🧓',ozon_dad:'📦',ozon_mom:'📦',printer:'🖨️',other:'✨'};
 const methods={cash:'Наличные',cashless:'Безнал'};
+/* Свои категории (Настройки → Финансы → Категории). Операция с такой категорией
+   хранится на сервере как «Другое» с названием категории в custom_title. */
+let FIN_CATS=[];
+async function loadFinCats(){try{FIN_CATS=await api('finance/categories')}catch{FIN_CATS=[]}}
+const finCatByName=n=>FIN_CATS.find(c=>c.name===n);
+const finCatById=v=>FIN_CATS.find(c=>'c'+c.id===String(v));
+const txCatOptions=()=>[...Object.entries(cats).map(([v,l])=>({v,l,icon:catIcon[v]})),...FIN_CATS.map(c=>({v:'c'+c.id,l:c.name,icon:c.emoji}))];
+const txCatValue=t=>{if(!t)return 'store';if(t.category==='other'){const fc=finCatByName(t.custom_title);if(fc)return 'c'+fc.id}return t.category};
 const modes={auto:['Автоматически','Страницы × цена за страницу'],work:['Цена работы вручную','Цену вводите при добавлении работы'],sheet:['Цена листа вручную','Цена листа умножается на страницы']};
 
 const P={
@@ -437,7 +452,9 @@ const P={
   cash:'<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
   guitar:'<path d="M4 20l5-5m-2-2 3 3m-6 4-2-2 5-5-2-2 3-3 2 2 4-4a3 3 0 0 1 4 4l-4 4 2 2-3 3-2-2-5 5z"/><circle cx="16.5" cy="7.5" r="1"/>',
   eraser:'<path d="M7 21h13M5.5 14.5l8-8a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8l-2.5-2.5a2 2 0 0 1 0-2z"/>',
-  dumbbell:'<path d="m3 3 1 1M2 6l4-4M3 10l7-7M14 21l7-7M18 22l4-4M21 21l-1-1M6.5 6.5l11 11"/>'
+  dumbbell:'<path d="m3 3 1 1M2 6l4-4M3 10l7-7M14 21l7-7M18 22l4-4M21 21l-1-1M6.5 6.5l11 11"/>',
+  contrast:'<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none"/>',
+  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6"/><path d="M10 19a2 2 0 0 0 4 0"/>'
 };
 const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]||''}</svg>`;
 
@@ -455,7 +472,12 @@ try{const saved=JSON.parse(localStorage.getItem('ga-tab-order')||'null');if(Arra
 {const gi=NAV_ORDER.indexOf('guitar'),si=NAV_ORDER.indexOf('settings');if(gi>=0&&si>=0&&gi>si){NAV_ORDER.splice(gi,1);NAV_ORDER.splice(NAV_ORDER.indexOf('settings'),0,'guitar')}}
 S.taskFilter='all';S.taskDate='';S.taskQuery='';S.recipeCategory='Все';S.recipeQuery='';S.recipeId=null;S.recipeServings=0;S.recipeChecks={};S.recipeCooking=false;S.recipeCookStep=0;S.recipeTimer=0;S.habitWeekOffset=0;
 const HOME_CARD_DEFAULTS={tasks:true,finance:true,printer:true,habits:true};
+const HOME_CARD_KEYS=['tasks','finance','printer','habits'];
+const HOME_CARD_LABELS={tasks:'Задачи',finance:'Финансы',printer:'Принтер',habits:'Привычки'};
+const HOME_CARD_ICONS={tasks:'tasks',finance:'wallet',printer:'printer',habits:'check'};
 let HOME_CARDS={...HOME_CARD_DEFAULTS};try{HOME_CARDS={...HOME_CARD_DEFAULTS,...JSON.parse(localStorage.getItem('ga-home-cards')||'{}')}}catch{}
+let HOME_ORDER=HOME_CARD_KEYS.slice();
+try{const saved=JSON.parse(localStorage.getItem('ga-home-order')||'null');if(Array.isArray(saved)){const kept=saved.filter((v,i)=>HOME_CARD_KEYS.includes(v)&&saved.indexOf(v)===i);HOME_ORDER=[...kept,...HOME_CARD_KEYS.filter(v=>!kept.includes(v))]}}catch{}
 let ALLOW_PAST_HABIT_EDITS=false;try{ALLOW_PAST_HABIT_EDITS=localStorage.getItem('ga-habits-edit-past')==='1'}catch{}
 const SECTION_DEFAULTS={finance:true,printer:true,shopping:true,tasks:true,recipes:true,guitar:true,training:true,habits:true};
 let ENABLED_SECTIONS={...SECTION_DEFAULTS};try{ENABLED_SECTIONS={...SECTION_DEFAULTS,...JSON.parse(localStorage.getItem('ga-enabled-sections')||'{}')}}catch{}
@@ -550,19 +572,27 @@ function syncAccentUI(h,setText){
 }
 
 /* ═════════ Тема ═════════ */
-function applyTheme(t){
-  if(!['dark','light'].includes(t))t='dark';
+/* mode: 'dark' | 'light' | 'auto' — «Как в Telegram»: повторяет тему мессенджера
+   (tg.colorScheme), а вне Telegram — тему системы (prefers-color-scheme). */
+const sysTheme=()=>{const cs=tgTry(()=>tg?.colorScheme);if(cs==='dark'||cs==='light')return cs;try{return window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'}catch{}return 'dark'};
+let themeMode='dark';try{themeMode=localStorage.getItem('ga-theme')||'dark'}catch{}
+if(!['dark','light','auto'].includes(themeMode))themeMode='dark';
+function applyTheme(mode,save=true){
+  if(!['dark','light','auto'].includes(mode))mode='dark';
+  themeMode=mode;
+  const t=mode==='auto'?sysTheme():mode;
   document.documentElement.dataset.theme=t;
   applyAccent(accent,false);
-  try{localStorage.setItem('ga-theme',t)}catch{}
+  if(save)try{localStorage.setItem('ga-theme',mode)}catch{}
   const b=$('#themeBtn');if(b){b.innerHTML=ico(t==='dark'?'sun':'moon');b.title=t==='dark'?'Включить светлую тему':'Включить тёмную тему'}
   const bg=t==='dark'?'#0e1715':'#f3f7f4';
   $('meta[name=theme-color]').content=bg;
   tgTry(()=>tg?.setHeaderColor?.(bg));tgTry(()=>tg?.setBackgroundColor?.(bg));
-  $$('[data-a=set-theme]').forEach(x=>x.classList.toggle('on',x.dataset.v===t));
+  $$('[data-a=set-theme]').forEach(x=>x.classList.toggle('on',x.dataset.v===mode));
 }
-let savedTheme='dark';try{savedTheme=localStorage.getItem('ga-theme')||'dark'}catch{}
-applyTheme(savedTheme);
+applyTheme(themeMode,false);
+try{tg?.onEvent?.('themeChanged',()=>{if(themeMode==='auto')applyTheme('auto',false)})}catch{}
+try{window.matchMedia?.('(prefers-color-scheme: dark)')?.addEventListener?.('change',()=>{if(themeMode==='auto')applyTheme('auto',false)})}catch{}
 
 /* ═════════ Уведомления и шторки ═════════ */
 function toast(msg,type){
@@ -849,7 +879,7 @@ async function tasks(){
  const filters=[{v:'all',l:'Все'},{v:'active',l:'Активные'},{v:'overdue',l:'Просрочены'},{v:'done',l:'Готово'}];
  const list=rows.length?rows.map(t=>{const late=!t.is_done&&t.due_date&&t.due_date<trISO();return `<article class="task-row"><button class="task-check ${t.is_done?'done':''}" data-a="task-toggle" data-id="${t.id}" data-v="${t.is_done?0:1}">${t.is_done?ico('check'):''}</button><div class="task-copy"><div class="task-name ${t.is_done?'done':''}">${esc(t.title)}</div>${t.description?`<div class="task-desc">${esc(t.description)}</div>`:''}<div class="task-meta"><span class="task-tag">${t.category==='study'?'Учёба':'Личное'}</span>${t.due_date?`<span class="task-due ${late?'late':''}">${late?'Просрочено · ':''}${shortDate(t.due_date)}</span>`:''}<span class="task-due"><i class="task-pri ${t.priority==='high'?'high':t.priority==='normal'?'normal':''}"></i>${t.priority==='high'?'Высокий':t.priority==='normal'?'Средний':'Низкий'}</span></div></div><button class="task-menu" data-a="task-menu" data-id="${t.id}">${ico('dots')}</button></article>`}).join(''):emptyHTML('✓','Задач нет','Добавьте первую задачу.');
  const done=allTasks.filter(t=>t.is_done).length,pct=allTasks.length?Math.round(done*100/allTasks.length):0;
- return {title:'Задачи',sub:'Планируйте день без спешки',fab:{label:'Задача',act:'task-add'},html:`<div class="task-title-head"><b>Даты с задачами</b><span class="muted">Выберите дату</span></div><div class="task-dates">${dates||'<span class="task-due">Нет задач со сроком</span>'}</div><section class="hero task-summary"><div class="task-ring" style="--p:${pct}%"><b>${pct}%</b></div><div><b>${done?done+' выполнено':'Ваш план на день'}</b><div class="task-due">Осталось ${allTasks.length-done} из ${allTasks.length} задач</div></div></section><input class="input task-search" placeholder="Найти задачу" value="${esc(S.taskQuery)}" data-task-search>${chipsHTML('task-filter',filters,S.taskFilter,'task-filters')}<div class="task-list">${list}</div>`};
+ return {title:'Задачи',sub:'Планируйте день без спешки',fab:{label:'Задача',act:'task-add'},html:`<div class="task-title-head"><b>Даты с задачами</b><span class="muted">Выберите дату</span></div><div class="task-dates">${dates||'<span class="task-due">Нет задач со сроком</span>'}</div><section class="hero task-summary"><div class="task-ring" style="--p:${pct}%"><b>${pct}%</b></div><div><b>${done?done+' выполнено':'Ваш план на день'}</b><div class="task-due">Осталось ${allTasks.length-done} из ${allTasks.length} задач</div></div></section><input class="input task-search" placeholder="Найти задачу" value="${esc(S.taskQuery)}" data-task-search>${chipsHTML('task-filter',filters,S.taskFilter,'task-filters')}<div class="task-list">${list}</div>${S.taskFilter==='done'?'<p class="meta task-autoclean">Выполненные задачи старше 10 дней удаляются автоматически.</p>':''}`};
 }
 
 const HABIT_DAYS=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
@@ -873,6 +903,13 @@ async function habitHomeCard(){const list=await api('habits'),today=new Date();t
 async function home(){
   const x=await api('overview');
   const d=new Date().toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  // Панели главной собираются заранее и выводятся в порядке HOME_ORDER (настраивается в «Настройки → Главная»).
+  const cards={
+    tasks:ENABLED_SECTIONS.tasks&&HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="big">Актуальных: ${x.tasks_active||0}</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks" data-filter="week"><span class="lbl">На неделю</span><b>${x.tasks_week||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${x.tasks_other||0}</b></button></div></section>`:'',
+    finance:ENABLED_SECTIONS.finance&&HOME_CARDS.finance?heroHTML('',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true}):'',
+    printer:ENABLED_SECTIONS.printer&&HOME_CARDS.printer?printerHeroHTML(x):'',
+    habits:ENABLED_SECTIONS.habits&&HOME_CARDS.habits?await habitHomeCard():''
+  };
   return {title:S.me?.name?`Привет, ${S.me.name}`:'Главная',sub:cap(d),html:`
     <div class="qa">
       ${ENABLED_SECTIONS.finance?`<button data-a="qa-tx" data-kind="expense"><span class="qi">${ico('down')}</span>Расход</button><button data-a="qa-tx" data-kind="income"><span class="qi">${ico('up')}</span>Доход</button>`:''}
@@ -880,10 +917,7 @@ async function home(){
       ${ENABLED_SECTIONS.shopping?`<button data-a="qa-item"><span class="qi">${ico('cart')}</span>Товар</button>`:''}
       ${ENABLED_SECTIONS.printer?`<button data-a="qa-work"><span class="qi">${ico('printer')}</span>Работа</button>`:''}
     </div>
-    ${ENABLED_SECTIONS.tasks&&HOME_CARDS.tasks?`<section class="hero hero-tasks"><span class="ctag">Задачи</span><div class="big">Актуальных: ${x.tasks_active||0}</div><div class="duo"><button data-a="tab" data-v="tasks" data-filter="tomorrow"><span class="lbl">На завтра</span><b>${x.tasks_tomorrow||0}</b></button><button data-a="tab" data-v="tasks" data-filter="week"><span class="lbl">На неделю</span><b>${x.tasks_week||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Задач по учёбе</span><b>${x.tasks_study||0}</b></button><button data-a="tab" data-v="tasks"><span class="lbl">Остальные задачи</span><b>${x.tasks_other||0}</b></button></div></section>`:''}
-    ${ENABLED_SECTIONS.finance&&HOME_CARDS.finance?heroHTML('',x.income,x.expense,x.income-x.expense,{tag:'Финансы',nav:true}):''}
-    ${ENABLED_SECTIONS.printer&&HOME_CARDS.printer?printerHeroHTML(x):''}
-    ${ENABLED_SECTIONS.habits&&HOME_CARDS.habits?await habitHomeCard():''}`};
+    ${HOME_ORDER.map(k=>cards[k]||'').join('')}`};
 }
 
 /* ── Гитара: каталог пользователя хранится в Mini App ── */
@@ -932,6 +966,7 @@ function updateGuitarSongCard(song){const card=$$('.guitar-song-card').find(x=>S
 
 /* ── Финансы ── */
 async function finance(){
+  await loadFinCats();
   const seg=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'}],S.sub.finance);
   return S.sub.finance==='ops'?financeOps(seg):financeStats(seg);
 }
@@ -968,9 +1003,9 @@ function syncCategoryDropdown(sc){const root=$('#dd-'+sc);if(!root)return;const 
 function txGroupsHTML(list){
   const groups={};list.forEach(t=>{const k=dayKey(t.created_at);(groups[k]||(groups[k]=[])).push(t)});
   const row=t=>{
-    const inc=t.kind==='income',name=t.custom_title||cats[t.category]||t.category;
-    const sub=[t.custom_title?cats[t.category]:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · ');
-    return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${catIcon[t.category]||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${inc?'+':'−'}${money(t.amount)}</span></button>`;
+    const inc=t.kind==='income',fc=t.category==='other'?finCatByName(t.custom_title):null,name=t.custom_title||cats[t.category]||t.category;
+    const sub=[t.custom_title&&!fc?cats[t.category]:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · ');
+    return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${fc?fc.emoji:catIcon[t.category]||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${inc?'+':'−'}${money(t.amount)}</span></button>`;
   };
   return Object.keys(groups).sort().reverse().map(k=>`<div class="day"><span>${esc(dayLabel(k))}</span></div><div class="card list">${groups[k].map(row).join('')}</div>`).join('');
 }
@@ -993,7 +1028,8 @@ async function financeStats(seg){
     const tot=kind==='income'?s.income:s.expense;
     return sectionHead(label,`<span class="muted">${money(tot)}</span>`)+`<div class="card list">${rows.map(r=>{
       const pc=tot?Math.round(r.amount/tot*100):0;
-      return `<div class="stat" role="button" tabindex="0" data-a="stat-open" data-kind="${kind}" data-cat="${esc(r.category)}" data-title="${esc(r.title||'')}"><div class="stat-top"><span class="nm">${catIcon[r.category]||''} ${esc(r.title||cats[r.category]||r.category)}</span><b class="amt">${money(r.amount)}</b></div><div class="bar ${kind==='expense'?'bad':''}"><i style="width:${Math.max(2,pc)}%"></i></div><div class="stat-go"><span class="meta">${r.title?esc(cats[r.category]||r.category)+' · ':''}${r.n} опер. · ${pc}%</span>${ico('chev')}</div></div>`}).join('')}</div>`;
+      const fc=r.category==='other'&&r.title?finCatByName(r.title):null;
+      return `<div class="stat" role="button" tabindex="0" data-a="stat-open" data-kind="${kind}" data-cat="${esc(r.category)}" data-title="${esc(r.title||'')}"><div class="stat-top"><span class="nm">${fc?fc.emoji:catIcon[r.category]||''} ${esc(r.title||cats[r.category]||r.category)}</span><b class="amt">${money(r.amount)}</b></div><div class="bar ${kind==='expense'?'bad':''}"><i style="width:${Math.max(2,pc)}%"></i></div><div class="stat-go"><span class="meta">${r.title&&!fc?esc(cats[r.category]||r.category)+' · ':''}${r.n} опер. · ${pc}%</span>${ico('chev')}</div></div>`}).join('')}</div>`;
   };
   return {title:'Финансы',sub:'Статистика',html:`${seg}${perModeHTML('stats')}${periodHTML('stats')}${catDropdown('stats')}
     <div id="finance-results">${s?heroHTML(month?monthLabel(S.month):perTitle('stats'),s.income,s.expense,s.balance)+(block('expense','Расходы')+block('income','Доходы')||emptyHTML('📊','Нет данных','За выбранный период операций нет.')):emptyHTML('📅','Выберите даты','Укажите начало и/или конец периода.')}</div>`};
@@ -1112,18 +1148,28 @@ const printerSettingsFields=s=>[
 const savePrinterSettings=v=>send('printer/settings','PATCH',{price_per_page:v.price_per_page,mode:v.mode});
 let settingsTab=localStorage.getItem('ga-settings-tab')||'app';
 async function settings(){
-  const s=await api('printer/settings'),th=document.documentElement.dataset.theme,fields=printerSettingsFields(s);
-  const groups=[['app','Приложение'],['home','Главная'],['sections','Разделы'],['printer','Принтер'],['habits','Привычки'],['training','Тренировки'],['guitar','Гитара'],['data','Данные']];
+  const s=await api('printer/settings'),th=themeMode,fields=printerSettingsFields(s);
+  const groups=[['app','Приложение'],['home','Главная'],['sections','Разделы'],['finance','Финансы'],['printer','Принтер'],['habits','Привычки'],['training','Тренировки'],['guitar','Гитара'],['notify','Уведомления'],['data','Данные']];
+  if(settingsTab==='finance')await loadFinCats();
+  let ns=null;if(settingsTab==='notify'){try{ns=await api('notify/summary')}catch{ns=null}}
   let body='';
-  if(settingsTab==='app')body=`${sectionHead('Оформление')}<div class="seg"><button class="${th==='dark'?'on':''}" data-a="set-theme" data-v="dark">${ico('moon')} Тёмная</button><button class="${th==='light'?'on':''}" data-a="set-theme" data-v="light">${ico('sun')} Светлая</button></div>${sectionHead('Основной цвет')}<div class="card" id="accCard"><div class="nm">Цвет приложения</div><div class="meta settings-copy">Выберите из палитры или введите HEX-код.</div><div class="swatches">${ACC_PRESETS.map(c=>`<button class="sw ${c===(accent||ACC_DEF)?'on':''}" style="--c:${c}" data-a="accent-set" data-v="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div><div class="field"><label for="accHex">HEX-код</label><div class="hexrow"><input type="color" id="accPick" value="${accent||ACC_DEF}" aria-label="Выбрать цвет"><input class="input" id="accHex" value="${(accent||ACC_DEF).toUpperCase()}" maxlength="7" placeholder="#00B300"></div></div></div><div class="card home-settings"><button class="home-setting-row" data-a="privacy-toggle" aria-pressed="${localStorage.getItem('ga-hide-home-amounts')==='on'}"><span>Скрывать суммы на главной</span><i class="home-switch ${localStorage.getItem('ga-hide-home-amounts')==='on'?'on':''}"></i></button></div>`;
-  if(settingsTab==='home')body=`${sectionHead('Панели на главной')}<div class="card home-settings">${[['tasks','Задачи'],['finance','Финансы'],['printer','Принтер'],['habits','Привычки']].map(([k,label])=>`<button class="home-setting-row" data-a="home-card-toggle" data-v="${k}" aria-pressed="${HOME_CARDS[k]}"><span>${label}</span><i class="home-switch ${HOME_CARDS[k]?'on':''}"></i></button>`).join('')}</div><p class="meta">Выберите, какие сводки показывать на главной.</p>`;
+  if(settingsTab==='app')body=`${sectionHead('Оформление')}<div class="seg theme-seg"><button class="${th==='auto'?'on':''}" data-a="set-theme" data-v="auto">${ico('contrast')} Авто</button><button class="${th==='dark'?'on':''}" data-a="set-theme" data-v="dark">${ico('moon')} Тёмная</button><button class="${th==='light'?'on':''}" data-a="set-theme" data-v="light">${ico('sun')} Светлая</button></div><p class="meta">«Авто» повторяет тему Telegram, а вне мессенджера — тему системы.</p>${sectionHead('Основной цвет')}<div class="card" id="accCard"><div class="nm">Цвет приложения</div><div class="meta settings-copy">Выберите из палитры или введите HEX-код.</div><div class="swatches">${ACC_PRESETS.map(c=>`<button class="sw ${c===(accent||ACC_DEF)?'on':''}" style="--c:${c}" data-a="accent-set" data-v="${c}" aria-label="Цвет ${c}"></button>`).join('')}</div><div class="field"><label for="accHex">HEX-код</label><div class="hexrow"><input type="color" id="accPick" value="${accent||ACC_DEF}" aria-label="Выбрать цвет"><input class="input" id="accHex" value="${(accent||ACC_DEF).toUpperCase()}" maxlength="7" placeholder="#00B300"></div></div></div><div class="card home-settings"><button class="home-setting-row" data-a="privacy-toggle" aria-pressed="${localStorage.getItem('ga-hide-home-amounts')==='on'}"><span>Скрывать суммы на главной</span><i class="home-switch ${localStorage.getItem('ga-hide-home-amounts')==='on'?'on':''}"></i></button></div>`;
+  if(settingsTab==='home')body=`${sectionHead('Панели на главной')}<div class="card nav-order">${HOME_ORDER.map((k,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(HOME_CARD_ICONS[k])}</span><b>${HOME_CARD_LABELS[k]}</b><span class="nav-order-actions"><button data-a="home-move" data-v="${k}" data-d="-1" ${i===0?'disabled':''} aria-label="Выше">↑</button><button data-a="home-move" data-v="${k}" data-d="1" ${i===HOME_ORDER.length-1?'disabled':''} aria-label="Ниже">↓</button><button class="home-switch ${HOME_CARDS[k]?'on':''}" data-a="home-card-toggle" data-v="${k}" aria-pressed="${HOME_CARDS[k]}" aria-label="Показывать панель «${HOME_CARD_LABELS[k]}»"></button></span></div>`).join('')}</div><p class="meta">Стрелки меняют порядок панелей, переключатель показывает или скрывает панель на главной.</p>`;
   if(settingsTab==='sections')body=`${sectionHead('Отображение разделов')}<div class="card home-settings">${[['finance','Финансы'],['printer','Принтер'],['shopping','Покупки'],['tasks','Задачи'],['recipes','Рецепты'],['guitar','Гитара'],['training','Тренировки'],['habits','Привычки']].map(([k,label])=>`<button class="home-setting-row" data-a="section-toggle" data-v="${k}" aria-pressed="${ENABLED_SECTIONS[k]}"><span>${label}</span><i class="home-switch ${ENABLED_SECTIONS[k]?'on':''}"></i></button>`).join('')}</div>${sectionHead('Навигация')}<div class="card nav-mode-list">${[['expand','Раскрывать по «Ещё»'],['rows','Несколько строк'],['scroll','Прокрутка по горизонтали']].map(([v,l])=>`<button class="nav-mode-option ${NAV_MODE===v?'on':''}" data-a="nav-mode" data-v="${v}"><span><b>${l}</b></span><i>${NAV_MODE===v?'✓':''}</i></button>`).join('')}</div><div class="card nav-order">${NAV_ORDER.map((v,i)=>`<div class="nav-order-row"><span class="nav-order-icon">${ico(TABS.find(t=>t[0]===v)?.[2])}</span><b>${esc(TAB_LABELS[v])}</b><span class="nav-order-actions"><button data-a="nav-move" data-v="${v}" data-d="-1" ${i===0?'disabled':''}>↑</button><button data-a="nav-move" data-v="${v}" data-d="1" ${i===NAV_ORDER.length-1?'disabled':''}>↓</button></span></div>`).join('')}</div>`;
+  if(settingsTab==='finance')body=`${sectionHead('Свои категории')}<div class="card">${FIN_CATS.length?FIN_CATS.map(c=>`<div class="fincat-row"><span class="fincat-emoji">${esc(c.emoji)}</span><b class="fincat-name">${esc(c.name)}</b><small class="muted">${c.kind==='income'?'Доход':c.kind==='expense'?'Расход':'Доход и расход'}</small><button class="icon-btn sm" data-a="fincat-edit" data-id="${c.id}" aria-label="Изменить">${ico('edit')}</button><button class="icon-btn sm" data-a="fincat-del" data-id="${c.id}" aria-label="Удалить">${ico('trash')}</button></div>`).join(''):'<div class="meta fincat-empty">Своих категорий пока нет.</div>'}<button class="btn block fincat-add" data-a="fincat-add">${ico('plus')} Добавить категорию</button></div><p class="meta">Свои категории появляются в форме добавления операции и в статистике. Операции с ними хранятся как «Другое» с названием категории, поэтому при переименовании категории названия операций обновляются автоматически, а при удалении — остаются в истории.</p>`;
   if(settingsTab==='printer')body=`${sectionHead('Цена и режим печати')}<form class="card" id="setForm" novalidate>${fields.map(fieldHTML).join('')}<div class="form-err hide" role="alert"></div><button class="btn primary block" type="submit">Сохранить настройки принтера</button></form>`;
   if(settingsTab==='habits')body=`${sectionHead('Отслеживание привычек')}<div class="card home-settings"><button class="home-setting-row" data-a="habit-past-toggle" aria-pressed="${ALLOW_PAST_HABIT_EDITS}"><span>Разрешить менять прошедшие дни</span><i class="home-switch ${ALLOW_PAST_HABIT_EDITS?'on':''}"></i></button></div>`;
   if(settingsTab==='training')body=`${sectionHead('Тренировки')}<div class="card"><div class="field"><label for="trDefaultRest">Отдых по умолчанию, секунд</label><input id="trDefaultRest" class="input" type="number" min="0" max="600" value="${Number(localStorage.getItem('ga-training-rest')||60)}"></div><button class="home-setting-row" data-a="tr-sound-toggle" aria-pressed="${localStorage.getItem('ga-training-sound')!=='off'}"><span>Звуковой сигнал отдыха</span><i class="home-switch ${localStorage.getItem('ga-training-sound')==='off'?'':'on'}"></i></button></div>`;
   if(settingsTab==='guitar')body=`${sectionHead('Гитара')}<div class="card"><div class="field"><label>Темп метронома по умолчанию, BPM</label><input class="input" type="number" min="40" max="220" value="${guitarBpm}" id="setGuitarBpm"></div><div class="field"><label>Размер по умолчанию</label>${styledSelect("guitarMeter",guitarMeter,['2/4','3/4','4/4','5/4','6/8','7/8'].map(x=>({v:x,l:x})),"setGuitarMeter")}</div><p class="meta">Эти значения применяются к метрономe в разделе «Гитара».</p></div>`;
+  if(settingsTab==='notify')body=`${sectionHead('Утренняя сводка')}<div class="card home-settings">
+    ${ns?`<button class="home-setting-row" data-a="notify-toggle" aria-pressed="${!!ns.enabled}"><span>Присылать сводку в Telegram</span><i class="home-switch ${ns.enabled?'on':''}"></i></button>
+    <div class="field"><label for="notifyTime">Время отправки</label><input id="notifyTime" class="input" type="time" value="${esc(ns.time||'08:00')}"></div>
+    <div class="field"><label>Дни недели</label><div class="day-picks">${TR_DAYS.map((d,k)=>`<button type="button" class="day-pick ${(ns.days||[]).includes(k)?'on':''}" data-a="notify-day" data-v="${k}" aria-pressed="${(ns.days||[]).includes(k)}">${d}</button>`).join('')}</div></div>
+    <button class="btn block" data-a="notify-test">${ico('bell')} Отправить сводку сейчас</button>
+    ${ns.bot_available?'':'<p class="meta">Бот сейчас недоступен для отправки из Mini App — сводка придёт по расписанию, пока бот запущен.</p>'}`:'<div class="meta">Не удалось загрузить настройки. Потяните экран вниз или откройте раздел заново.</div>'}
+    </div><p class="meta">В сводке: планы на сегодня из трекера привычек и задачи на сегодня и на завтра. Бот редактирует одно и то же сообщение, а не присылает новое каждый день.</p>`;
   if(settingsTab==='data')body=`${sectionHead('Данные приложения')}<div class="card"><div class="nm">Резервная копия</div><div class="meta backup-copy">Скачать копию текущей базы данных.</div><button class="btn block" data-a="backup">${ico('down')} Скачать копию</button></div>`;
-  return {title:'Настройки',sub:'Настройки приложения и разделов',html:`<div class="seg settings-tabs">${groups.map(([v,l])=>`<button class="${settingsTab===v?'on':''}" data-a="settings-tab" data-v="${v}">${l}</button>`).join('')}</div>${body}`,after:()=>{const f=$('#setForm');if(f){bindForm(f,fields);f.addEventListener('submit',async e=>{e.preventDefault();try{await savePrinterSettings(collect(f));toast('Настройки сохранены');hap()}catch(err){toast(err.message,'err')}})}const rest=$('#trDefaultRest');rest?.addEventListener('change',()=>localStorage.setItem('ga-training-rest',String(Math.max(0,Number(rest.value)||0))));const bpm=$('#setGuitarBpm');bpm?.addEventListener('change',()=>{guitarBpm=Math.max(40,Math.min(220,Number(bpm.value)||82));localStorage.setItem('ga-guitar-bpm',String(guitarBpm))});const meter=$('[name="guitarMeter"]');meter?.addEventListener('change',()=>{guitarMeter=meter.value;localStorage.setItem('ga-guitar-meter',guitarMeter)})}};
+  return {title:'Настройки',sub:'Настройки приложения и разделов',html:`<div class="seg settings-tabs">${groups.map(([v,l])=>`<button class="${settingsTab===v?'on':''}" data-a="settings-tab" data-v="${v}">${l}</button>`).join('')}</div>${body}`,after:()=>{const f=$('#setForm');if(f){bindForm(f,fields);f.addEventListener('submit',async e=>{e.preventDefault();try{await savePrinterSettings(collect(f));toast('Настройки сохранены');hap()}catch(err){toast(err.message,'err')}})}const rest=$('#trDefaultRest');rest?.addEventListener('change',()=>localStorage.setItem('ga-training-rest',String(Math.max(0,Number(rest.value)||0))));const bpm=$('#setGuitarBpm');bpm?.addEventListener('change',()=>{guitarBpm=Math.max(40,Math.min(220,Number(bpm.value)||82));localStorage.setItem('ga-guitar-bpm',String(guitarBpm))});const meter=$('[name="guitarMeter"]');meter?.addEventListener('change',()=>{guitarMeter=meter.value;localStorage.setItem('ga-guitar-meter',guitarMeter)});const nt=$('#notifyTime');nt?.addEventListener('change',async()=>{try{await send('notify/summary','PATCH',{time:nt.value});toast('Время сводки сохранено');hap()}catch(err){toast(err.message,'err')}})}};
 }
 
 
@@ -1159,6 +1205,27 @@ A['habit-emoji']=d=>{habitFormEmoji=d.v;$$('[data-a="habit-emoji"]').forEach(b=>
 A['habit-menu']=async(d)=>{const h=(await api('habits')).find(x=>String(x.id)===String(d.id));if(!h)return;const selected=await menu({title:h.name,items:[{key:'edit',label:'Изменить привычку',icon:'edit'},{key:'delete',label:'Удалить привычку',icon:'trash',danger:true}]});if(selected==='edit')habitForm(h);if(selected==='delete'&&await confirmDlg({title:'Удалить привычку?',text:h.name})){await send('habits/'+h.id,'DELETE');render()}};
 async function habitForm(edit){habitFormDays=edit?{...edit.days}:{};habitFormEmoji=edit?.emoji||'✨';habitFormMode=edit?.result_mode||'check';const emojis=['📚','🏃','💧','🧘','✍️','🥗','🎸','🌿','🛌','🧹','💊','🎯'];const days=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];const el=openSheet({title:edit?'Изменить привычку':'Новая привычка',html:`<form id="habitForm" novalidate><div class="field"><label>Название привычки</label><input class="input" name="name" required maxlength="80" value="${esc(edit?.name||'')}" placeholder="Например, читать 10 страниц"></div><div class="field"><label>Значок</label><div class="habit-emojis">${emojis.map(e=>`<button type="button" class="habit-emoji-pick ${habitFormEmoji===e?'on':''}" data-a="habit-emoji" data-v="${e}">${e}</button>`).join('')}</div></div><div class="field"><label>Как отмечать выполнение</label><div class="seg habit-result-modes"><button type="button" class="${habitFormMode==='check'?'on':''}" data-a="habit-result-mode" data-v="check">Отметка</button><button type="button" class="${habitFormMode==='time'?'on':''}" data-a="habit-result-mode" data-v="time">Время</button></div><div id="habitThreshold" class="${habitFormMode==='time'?'':'hide'}"><label for="habitMinMinutes">Минимальное время в минутах</label><input class="input" id="habitMinMinutes" type="number" min="1" max="1440" step="1" value="${edit?.min_minutes||30}"><div class="hint">Меньше порога — частичное выполнение: день станет оранжевым, а серия сохранится.</div></div></div><div class="field"><label>Дни недели · нажмите несколько раз, чтобы выбрать тип</label><div class="habit-day-picks">${days.map((d,i)=>`<button type="button" class="habit-day-pick ${habitFormDays[i]||''}" data-a="habit-day-pick" data-i="${i}">${d}</button>`).join('')}</div><div class="hint">Нажимайте: не запланировано → обязательно → по желанию. Необязательные дни не учитываются как пропуск.</div></div><div class="form-err hide" id="habitFormError"></div><button class="btn primary block" type="submit">${edit?'Сохранить':'Добавить привычку'}</button></form>`});const f=$('#habitForm',el);f.addEventListener('submit',async e=>{e.preventDefault();const name=$('[name="name"]',f).value.trim(),err=$('#habitFormError',f);if(!name){err.textContent='Введите название';err.classList.remove('hide');return}if(!Object.keys(habitFormDays).length){err.textContent='Выберите хотя бы один день';err.classList.remove('hide');return}const min_minutes=Number($('#habitMinMinutes',f)?.value||30);if(habitFormMode==='time'&&(!Number.isInteger(min_minutes)||min_minutes<1||min_minutes>1440)){err.textContent='Укажите порог от 1 до 1440 минут';err.classList.remove('hide');return}const payload={name,emoji:habitFormEmoji,days:habitFormDays,result_mode:habitFormMode,min_minutes};try{if(edit)await send('habits/'+edit.id,'PATCH',payload);else await send('habits','POST',payload);closeSheet();toast(edit?'Привычка обновлена':'Привычка добавлена');render()}catch(x){err.textContent=x.message;err.classList.remove('hide')}})}
 A['home-card-toggle']=d=>{HOME_CARDS[d.v]=!HOME_CARDS[d.v];try{localStorage.setItem('ga-home-cards',JSON.stringify(HOME_CARDS))}catch{}render()};
+A['home-move']=d=>{const i=HOME_ORDER.indexOf(d.v),j=i+Number(d.d);if(i<0||j<0||j>=HOME_ORDER.length)return;[HOME_ORDER[i],HOME_ORDER[j]]=[HOME_ORDER[j],HOME_ORDER[i]];try{localStorage.setItem('ga-home-order',JSON.stringify(HOME_ORDER))}catch{}render()};
+/* свои категории финансов */
+A['fincat-add']=async()=>{await finCatForm();render()};
+A['fincat-edit']=async d=>{const c=FIN_CATS.find(x=>String(x.id)===String(d.id));if(c){await finCatForm(c);render()}};
+A['fincat-del']=async d=>{const c=FIN_CATS.find(x=>String(x.id)===String(d.id));if(!c)return;if(await confirmDlg({title:'Удалить категорию?',text:`«${c.name}» исчезнет из списка категорий. Уже записанные операции останутся и будут видны как «Другое».`,ok:'Удалить'})){try{await send('finance/categories/'+c.id,'DELETE');await loadFinCats();toast('Категория удалена');render()}catch(e){toast(e.message,'err')}}};
+async function finCatForm(edit){
+  await form({title:edit?'Изменить категорию':'Новая категория',sub:'Своя категория операций',fields:[
+    {type:'text',name:'name',label:'Название',value:edit?.name||'',placeholder:'Например: Кафе',autofocus:!edit},
+    {type:'text',name:'emoji',label:'Значок (эмодзи)',value:edit?.emoji||'🏷️',placeholder:'Например: ☕'},
+    {type:'seg',name:'kind',label:'Тип',value:edit?.kind||'both',options:[{v:'expense',l:'Расход'},{v:'income',l:'Доход'},{v:'both',l:'Оба'}]}
+  ],submit:edit?'Сохранить':'Добавить',onSubmit:async v=>{
+    const payload={name:v.name,emoji:v.emoji||'🏷️',kind:v.kind};
+    if(edit)await send('finance/categories/'+edit.id,'PATCH',payload);else await send('finance/categories','POST',payload);
+    await loadFinCats();
+    return edit?'Категория обновлена':'Категория добавлена';
+  }});
+}
+/* утренняя сводка */
+A['notify-toggle']=async()=>{try{const cur=await api('notify/summary');await send('notify/summary','PATCH',{enabled:!cur.enabled});render()}catch(e){toast(e.message,'err')}};
+A['notify-day']=async d=>{try{const cur=await api('notify/summary'),k=Number(d.v);let days=[...(cur.days||[])];days=days.includes(k)?days.filter(x=>x!==k):[...days,k];await send('notify/summary','PATCH',{days});render()}catch(e){toast(e.message,'err')}};
+A['notify-test']=async()=>{try{await send('notify/summary/test','POST');toast('Сводка отправлена в Telegram');hap()}catch(e){toast(e.message||'Не удалось отправить сводку','err')}};
 A['section-toggle']=d=>{ENABLED_SECTIONS[d.v]=!ENABLED_SECTIONS[d.v];try{localStorage.setItem('ga-enabled-sections',JSON.stringify(ENABLED_SECTIONS))}catch{}if(S.tab===d.v)S.tab='home';NAV_EXPANDED=false;buildTabbar();render()};
 A['nav-more']=(d,el)=>{NAV_EXPANDED=!NAV_EXPANDED;const bar=$('#tabbar'),extra=$('.nav-extra',bar);bar.classList.toggle('expanded',NAV_EXPANDED);document.documentElement.style.setProperty('--nav-h',NAV_EXPANDED?'132px':'68px');extra?.classList.toggle('hide',!NAV_EXPANDED);el?.setAttribute('aria-expanded',String(NAV_EXPANDED))};
 A['nav-mode']=d=>{if(!['expand','rows','scroll'].includes(d.v))return;NAV_MODE=d.v;NAV_EXPANDED=false;try{localStorage.setItem('ga-tab-mode',NAV_MODE)}catch{}buildTabbar();render()};
@@ -1192,15 +1259,16 @@ function txForm(t,kind='expense'){
   const fields=[
     {type:'seg',name:'kind',label:'Тип',value:t?.kind||kind,options:[{v:'expense',l:'Расход'},{v:'income',l:'Доход'}]},
     {type:'text',name:'amount',label:'Сумма, ₽',value:t?String(t.amount/100):'',inputmode:'decimal',placeholder:'0,00',big:true,autofocus:!edit},
-    {type:'chips',name:'category',label:'Категория',value:t?.category||'store',options:Object.entries(cats).map(([v,l])=>({v,l,icon:catIcon[v]}))},
+    {type:'chips',name:'category',label:'Категория',value:txCatValue(t),options:txCatOptions()},
     {type:'text',name:'title',label:'Название',value:t?.custom_title||'',placeholder:'Например: подарок',showIf:v=>v.category==='other'},
     methodField(t?.method||'cash')
   ];
   if(edit)fields.push({type:'date',name:'date',label:'Дата',value:dayKey(t.created_at)});
   return form({title:edit?'Изменить операцию':'Новая операция',fields,submit:edit?'Сохранить':'Добавить',onSubmit:async v=>{
-    const title=v.category==='other'?v.title:'';
-    if(edit){await send('transactions/'+t.id,'PATCH',{amount:v.amount,title,category:v.category,method:v.method,date:v.date});return 'Операция обновлена'}
-    await send('transactions','POST',{kind:v.kind,method:v.method,category:v.category,title,amount:v.amount});
+    // Своя категория (v вида «c7») на сервере хранится как «Другое» с названием категории.
+    const fc=finCatById(v.category),category=fc?'other':v.category,title=fc?fc.name:v.category==='other'?v.title:'';
+    if(edit){await send('transactions/'+t.id,'PATCH',{amount:v.amount,title,category,method:v.method,date:v.date});return 'Операция обновлена'}
+    await send('transactions','POST',{kind:v.kind,method:v.method,category,title,amount:v.amount});
     return v.kind==='income'?'Доход добавлен':'Расход добавлен';
   }});
 }
@@ -1418,6 +1486,7 @@ async function init(){
   for(let i=0;i<10&&!tg?.initData;i++)await new Promise(r=>setTimeout(r,150));
   try{S.me=await api('me')}
   catch(e){$('#loading').innerHTML=`<div class="si">🔒</div><b>Нет доступа</b>${esc(e.message)} — откройте Mini App из меню бота.`;return}
+  await loadFinCats();
   $('#loading').classList.add('hide');
   buildTabbar();
   $('#backBtn').innerHTML=ico('back');$('#themeBtn').innerHTML=ico(document.documentElement.dataset.theme==='dark'?'sun':'moon');

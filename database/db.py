@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -78,6 +78,8 @@ MIGRATIONS: dict[int, str] = {
     9: "SELECT 1",  # v10 tables are created by SCHEMA below after migrations.
     # v11: managed habit linked to the union of active training plan days.
     10: "ALTER TABLE habits ADD COLUMN system_key TEXT",
+    # v12: свои категории финансов и настройки утренней сводки.
+    11: "SELECT 1",  # v12 tables are created by SCHEMA below after migrations.
 }
 
 # ----------------------------------------------------------------------------------
@@ -346,7 +348,30 @@ CREATE TABLE IF NOT EXISTS habits (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_habits_system_key ON habits(system_key) WHERE system_key IS NOT NULL;
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES
+FINANCE_CATEGORY_TABLES = """
+CREATE TABLE IF NOT EXISTS finance_categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL CHECK(length(trim(name)) > 0),
+    emoji TEXT NOT NULL DEFAULT '🏷️',
+    kind TEXT NOT NULL DEFAULT 'both' CHECK(kind IN ('expense','income','both')),
+    created_at TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_finance_categories_name ON finance_categories(name COLLATE NOCASE);
+"""
+
+NOTIFY_TABLES = """
+CREATE TABLE IF NOT EXISTS notify_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+    time TEXT NOT NULL DEFAULT '08:00',
+    days_json TEXT NOT NULL DEFAULT '[0,1,2,3,4,5,6]',
+    message_id INTEGER,
+    message_date TEXT,
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+"""
+
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES
 
 
 class Database:
