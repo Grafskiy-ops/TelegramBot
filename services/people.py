@@ -12,8 +12,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from database import Database
-from database import people, transactions, works
+from database import Database, people, transactions, works
 from database.models import Category, PaymentMethod, Person, TransactionKind, Work
 from services import works as works_service
 

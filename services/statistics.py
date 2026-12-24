@@ -1,8 +1,7 @@
 from dataclasses import dataclass
 from decimal import Decimal
 
-from database import Database
-from database import expenses, people, works
+from database import Database, expenses, people, works
 from database.models import Person, Work
 
 

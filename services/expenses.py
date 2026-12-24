@@ -8,8 +8,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from database import Database
-from database import expenses
+from database import Database, expenses
 from database.models import Expense, PaymentMethod
 
 

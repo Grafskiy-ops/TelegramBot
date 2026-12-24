@@ -3,6 +3,7 @@
 import re
 from datetime import date, timedelta
 
+
 class DateParseError(ValueError):
     """Базовая ошибка разбора даты или периода."""
 

@@ -10,8 +10,7 @@ from decimal import Decimal
 
 import aiosqlite
 
-from database import Database
-from database import people, transactions, works
+from database import Database, people, transactions, works
 from database.models import Category, PaymentMethod, TransactionKind, Work
 
 

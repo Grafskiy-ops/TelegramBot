@@ -1,5 +1,5 @@
 # Должен быть первым импортом: экономит ~100 МБ ОЗУ (см. utils/lean_aiogram.py).
-from utils import lean_aiogram
+from utils import lean_aiogram  # isort: skip
 
 import asyncio
 import logging
@@ -7,20 +7,20 @@ import os
 import sys
 from logging.handlers import RotatingFileHandler
 
+import uvicorn
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.types import ErrorEvent, MenuButtonWebApp, WebAppInfo
 
+import welcome
 from config import BASE_DIR, Settings, load_settings
 from database import Database
 from middlewares.access import AdminOnlyMiddleware
+from mobile_api import create_app
 from services.backup import create_daily_backup
 from services.notify import notify_error, notify_shutdown
 from utils.memory import release_memory
-from mobile_api import create_app
-import uvicorn
-import welcome
 
 logger = logging.getLogger(__name__)
 

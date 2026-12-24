@@ -2,8 +2,7 @@
 
 from decimal import Decimal
 
-from database import Database
-from database import printer_settings
+from database import Database, printer_settings
 from database.models import PriceMode, PrinterSettings
 from services.numbers import parse_money
 

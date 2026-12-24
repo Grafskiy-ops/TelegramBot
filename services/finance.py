@@ -7,18 +7,16 @@
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from decimal import Decimal
 from datetime import date, datetime, time, timedelta
+from decimal import Decimal
 
 import aiosqlite
 
-from database import Database
-from database import transactions
+from database import Database, transactions
 from database.models import Category, PaymentMethod, Transaction, TransactionKind
 from services.numbers import parse_decimal
 from services.pagination import PAGE_SIZE, Page, clamp_page, page_count
 from services.periods import ensure_not_future
-
 
 # ---- Ввод суммы --------------------------------------------------------------
 

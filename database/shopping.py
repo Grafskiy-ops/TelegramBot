@@ -10,7 +10,6 @@ from typing import Any
 
 import aiosqlite
 
-from database.money import from_cents, to_cents
 from database.models import (
     ShoppingCard,
     ShoppingItem,
@@ -18,6 +17,7 @@ from database.models import (
     ShoppingProduct,
     unit_price,
 )
+from database.money import from_cents, to_cents
 
 # «Не менять»: отличает «примечание не передали» от «примечание очистили» (None).
 _KEEP: Any = object()

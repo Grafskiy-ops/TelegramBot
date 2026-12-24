@@ -1,23 +1,40 @@
 """Telegram Mini App API sharing the bot's database and business services."""
 from __future__ import annotations
-import base64, hashlib, hmac, json, os, re, time, uuid
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import re
+import time
+import uuid
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, quote
-from fastapi import FastAPI, HTTPException, Request, UploadFile, File, Form
-from fastapi.responses import HTMLResponse, FileResponse, Response
-from starlette.background import BackgroundTask
-import aiosqlite
+
 from aiogram import Bot
-from io import BytesIO
-from database import people as people_db, works as works_db, transactions as tx_db, shopping as shopping_db, printer_settings as printer_settings_db
-from database.models import Category, PaymentMethod, TransactionKind, PriceMode
-from services import works as work_service, finance as finance_service, shopping as shop_service, people as people_service, expenses as expense_service
-from services.numbers import parse_money
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from pypdf import PdfReader
+from starlette.background import BackgroundTask
+
 from config import Settings
+from database import people as people_db
+from database import printer_settings as printer_settings_db
+from database import shopping as shopping_db
+from database import transactions as tx_db
+from database import works as works_db
+from database.models import Category, PaymentMethod, PriceMode, TransactionKind
+from services import expenses as expense_service
+from services import finance as finance_service
+from services import people as people_service
+from services import shopping as shop_service
+from services import works as work_service
+from services.numbers import parse_money
 
 MAX_UPLOAD = 25 * 1024 * 1024
 
@@ -625,7 +642,7 @@ def create_app(db, settings: Settings) -> FastAPI:
     async def set_printer_settings(request:Request):
         b=await request.json()
         try: mode=PriceMode(b.get("mode","auto")); price=_cents(b.get("price_per_page"),allow_zero=False)
-        except (ValueError,TypeError) as e: raise HTTPException(422,"Проверьте цену и режим")
+        except (ValueError,TypeError): raise HTTPException(422,"Проверьте цену и режим")
         async with db.transaction() as c:
             await printer_settings_db.set_price_per_page(c,price)
             await printer_settings_db.set_mode(c,mode)

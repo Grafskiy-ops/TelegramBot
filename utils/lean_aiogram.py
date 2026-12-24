@@ -27,8 +27,8 @@ def _import_aiogram_without_rebuild() -> None:
     original = pydantic.BaseModel.__dict__["model_rebuild"]
     pydantic.BaseModel.model_rebuild = classmethod(lambda cls, *args, **kwargs: None)
     try:
-        import aiogram  # noqa: F401
-        import aiogram.methods  # noqa: F401
+        import aiogram
+        import aiogram.methods
         import aiogram.types  # noqa: F401
     finally:
         pydantic.BaseModel.model_rebuild = original
