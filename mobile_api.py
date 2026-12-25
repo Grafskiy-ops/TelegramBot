@@ -547,7 +547,10 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
     @app.get("/api/notify/summary")
     async def get_summary_settings():
         cfg = await summary_service.get_notify_settings(db.conn)
+        evening = await summary_service.get_evening_settings(db.conn)
         cfg["bot_available"] = bot is not None
+        cfg["evening_enabled"] = evening["enabled"]
+        cfg["evening_time"] = evening["time"]
         return cfg
 
     @app.patch("/api/notify/summary")
@@ -576,8 +579,15 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
                 time_value = str(b["time"]).strip()
                 if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", time_value): raise HTTPException(422, "Время укажите в формате ЧЧ:ММ")
                 schedule = {k: time_value for k in schedule}
+        evening = await summary_service.get_evening_settings(db.conn)
+        evening_enabled = bool(b.get("evening_enabled", evening["enabled"]))
+        evening_time = evening["time"]
+        if "evening_time" in b:
+            evening_time = str(b["evening_time"]).strip()
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", evening_time): raise HTTPException(422, "Время вечерней сводки укажите в формате ЧЧ:ММ")
         async with db.transaction() as c:
             await summary_service.save_notify_settings(c, enabled=enabled, schedule=schedule)
+            await summary_service.save_evening_settings(c, enabled=evening_enabled, time_value=evening_time)
         return {"ok": True}
 
     @app.post("/api/notify/summary/test")

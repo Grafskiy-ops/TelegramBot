@@ -5,6 +5,7 @@ import asyncio
 import logging
 import os
 import sys
+from datetime import datetime
 from logging.handlers import RotatingFileHandler
 
 import uvicorn
@@ -20,8 +21,9 @@ from middlewares.access import AdminOnlyMiddleware
 from mobile_api import create_app
 from services.backup import create_daily_backup
 from services.notify import notify_error, notify_shutdown
-from services.summary import morning_summary_loop
+from services.summary import summary_loop
 from utils.memory import release_memory
+from utils.timezone import apply_timezone
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +85,8 @@ def _watch_api_task(task: asyncio.Task, bot: Bot, settings: Settings) -> None:
 async def run(bot: Bot, settings: Settings) -> None:
     """Основная работа бота: база, резервная копия, Mini App и polling."""
     logger.info("Экономия памяти aiogram: %s", lean_aiogram.STATUS)
+    logger.info("Часовой пояс: %s, сейчас %s", settings.timezone,
+                datetime.now().strftime("%d.%m.%Y %H:%M:%S"))
 
     settings.storage_dir.mkdir(parents=True, exist_ok=True)
 
@@ -145,10 +149,10 @@ async def run(bot: Bot, settings: Settings) -> None:
     api_server = uvicorn.Server(api_config)
     api_task = asyncio.create_task(api_server.serve(), name="mobile-api")
     api_task.add_done_callback(lambda t: _watch_api_task(t, bot, settings))
-    # Утренняя сводка: в назначенное время бот отправляет (или редактирует)
-    # сообщение с планами на сегодня и задачами на сегодня и завтра.
+    # Сводки: утренняя (одно сообщение, которое редактируется) и вечерняя (новое
+    # сообщение каждый день) — в назначенное время, решения пишутся в лог.
     summary_task = asyncio.create_task(
-        morning_summary_loop(bot, db, settings), name="morning-summary"
+        summary_loop(bot, db, settings), name="summaries"
     )
     try:
         await dp.start_polling(bot)
@@ -170,6 +174,8 @@ async def main() -> None:
     setup_logging()
 
     settings = load_settings()
+    # Часовой пояс — до любых datetime.now(): иначе «08:00» считается по поясу сервера.
+    apply_timezone(settings.timezone)
     bot = Bot(
         token=settings.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),

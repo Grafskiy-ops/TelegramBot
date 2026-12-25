@@ -32,6 +32,7 @@ class Settings:
     db_path: Path
     backups_dir: Path
     backups_keep: int
+    timezone: str
 
     def resolve_path(self, relative_path: str) -> Path:
         """Превращает путь из БД (относительный) в абсолютный путь к файлу."""
@@ -93,4 +94,5 @@ def load_settings() -> Settings:
         db_path=storage_dir / "database.db",
         backups_dir=BASE_DIR / "backups",
         backups_keep=int(os.getenv("BACKUPS_KEEP", "14")),
+        timezone=os.getenv("TIMEZONE", "Europe/Moscow").strip() or "Europe/Moscow",
     )

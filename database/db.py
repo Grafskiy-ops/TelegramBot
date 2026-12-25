@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 15
+SCHEMA_VERSION = 16
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -86,6 +86,8 @@ MIGRATIONS: dict[int, str] = {
     13: "SELECT 1",  # v14 tables are created by SCHEMA below after migrations.
     # v15: защита сумм финансов PIN-кодом (таблица finance_crypto).
     14: "SELECT 1",  # v15 tables are created by SCHEMA below after migrations.
+    # v16: вечерняя сводка (таблица evening_summary).
+    15: "SELECT 1",  # v16 tables are created by SCHEMA below after migrations.
 }
 
 # ----------------------------------------------------------------------------------
@@ -365,6 +367,17 @@ CREATE TABLE IF NOT EXISTS finance_categories (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_finance_categories_name ON finance_categories(name COLLATE NOCASE);
 """
 
+EVENING_TABLES = """
+-- Вечерняя сводка: одно время для всех дней, last_date — за какой день уже отправлена.
+CREATE TABLE IF NOT EXISTS evening_summary (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
+    time TEXT NOT NULL DEFAULT '23:00',
+    last_date TEXT,
+    updated_at TEXT NOT NULL DEFAULT ''
+);
+"""
+
 NOTIFY_TABLES = """
 CREATE TABLE IF NOT EXISTS notify_settings (
     id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -404,7 +417,7 @@ CREATE TABLE IF NOT EXISTS finance_crypto (
 );
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES + BALANCE_TABLES + FINANCE_CRYPTO_TABLES
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES + EVENING_TABLES + BALANCE_TABLES + FINANCE_CRYPTO_TABLES
 
 
 class Database:

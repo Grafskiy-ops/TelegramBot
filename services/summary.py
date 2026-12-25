@@ -10,12 +10,14 @@ import asyncio
 import html
 import json
 import logging
+import time
 from datetime import date, datetime, timedelta
 
 import aiosqlite
 from aiogram import Bot
 
 from config import Settings
+from database.crypto import ENC_PREFIX
 
 logger = logging.getLogger(__name__)
 
@@ -172,12 +174,14 @@ async def send_or_update_summary(bot: Bot, conn: aiosqlite.Connection, chat_id: 
     if message_id:
         try:
             await bot.edit_message_text(text=text, chat_id=chat_id, message_id=message_id)
+            logger.info("Утренняя сводка отредактирована (message_id=%s)", message_id)
             return message_id
         except Exception as exc:
             if "message is not modified" in str(exc):
                 return message_id  # текст не изменился — это не ошибка
             logger.warning("Не удалось отредактировать сводку %s: %s — отправляю новое", message_id, exc)
     msg = await bot.send_message(chat_id, text)
+    logger.info("Утренняя сводка отправлена новым сообщением (message_id=%s)", msg.message_id)
     await conn.execute(
         "INSERT INTO notify_settings (id, updated_at) VALUES (1, '') ON CONFLICT(id) DO NOTHING"
     )
@@ -186,39 +190,203 @@ async def send_or_update_summary(bot: Bot, conn: aiosqlite.Connection, chat_id: 
     return msg.message_id
 
 
+# Чтобы лог не засорялся: одинаковое решение («жду 08:00», «выходной») пишется один раз.
+_last_note: str | None = None
+
+
+def _note(key: str, message: str, *args) -> None:
+    global _last_note
+    if key != _last_note:
+        _last_note = key
+        logger.info(message, *args)
+
+
 async def maybe_send_summary(bot: Bot, db, settings: Settings, now: datetime | None = None) -> bool:
-    """Отправляет сводку, если сегодня её ещё не было и наступило нужное время.
+    """Отправляет утреннюю сводку, если сегодня её ещё не было и наступило нужное время.
 
     Время у каждого дня своё (см. schedule); день без времени в расписании
     считается выходным — сводка в него не приходит.
     """
     now = now or datetime.now()
     cfg = await get_notify_settings(db.conn)
-    if not cfg["enabled"] or not cfg["schedule"]:
-        return False
     today = now.date()
+    if not cfg["enabled"] or not cfg["schedule"]:
+        _note(f"morning-off-{today}", "Утренняя сводка выключена в настройках — не отправляю")
+        return False
     day_time = cfg["schedule"].get(str(today.weekday()))
     if not day_time:
-        return False  # сегодня по расписанию выходной
+        _note(f"morning-dayoff-{today}", "Утренняя сводка: %s — выходной по расписанию", today.isoformat())
+        return False
     if cfg["message_date"] == today.isoformat():
-        return False  # сегодня уже отправляли
+        _note(f"morning-sent-{today}", "Утренняя сводка за %s уже отправлена", today.isoformat())
+        return False
     # «>=», а не «==»: если бот был выключен в назначенную минуту,
     # сводка придёт позже в тот же день, а не потеряется.
     if now.strftime("%H:%M") < day_time:
+        _note(f"morning-wait-{today}-{day_time}",
+              "Утренняя сводка: сегодня в %s, сейчас %s — жду", day_time, now.strftime("%H:%M"))
         return False
+    _note(f"morning-try-{today}", "Утренняя сводка: время %s наступило (сейчас %s) — отправляю",
+          day_time, now.strftime("%H:%M"))
     message_id = await send_or_update_summary(bot, db.conn, settings.admin_id, today)
     await _save_message_state(db.conn, message_id, today.isoformat())
     await db.conn.commit()
     return True
 
 
-async def morning_summary_loop(bot: Bot, db, settings: Settings, poll_seconds: int = 30) -> None:
-    """Фоновый цикл бота: раз в poll_seconds проверяет, не пора ли отправить сводку."""
-    while True:
+# ── Вечерний отчёт ──────────────────────────────────────────────────────────
+
+EVENING_DEFAULT_TIME = "23:00"
+
+
+async def get_evening_settings(conn: aiosqlite.Connection) -> dict:
+    async with conn.execute("SELECT enabled,time,last_date FROM evening_summary WHERE id=1") as c:
+        row = await c.fetchone()
+    if not row:
+        return {"enabled": True, "time": EVENING_DEFAULT_TIME, "last_date": None}
+    time_value = row["time"] if _valid_time(row["time"]) else EVENING_DEFAULT_TIME
+    return {"enabled": bool(row["enabled"]), "time": time_value, "last_date": row["last_date"]}
+
+
+async def save_evening_settings(conn: aiosqlite.Connection, *, enabled: bool, time_value: str) -> None:
+    if not _valid_time(time_value):
+        raise ValueError("Время вечерней сводки должно быть в формате ЧЧ:ММ")
+    now = datetime.now().isoformat(timespec="seconds")
+    await conn.execute(
+        """
+        INSERT INTO evening_summary (id, enabled, time, updated_at) VALUES (1, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, time=excluded.time,
+            updated_at=excluded.updated_at
+        """,
+        (int(enabled), time_value, now),
+    )
+
+
+def _rub(cents: int) -> str:
+    """1234050 -> '12 340.50 ₽' (суммы в БД — целые копейки)."""
+    value = abs(int(cents))
+    rub, kop = divmod(value, 100)
+    text = f"{rub:,}".replace(",", " ")
+    if kop:
+        text += f",{kop:02d}"
+    return f"{'-' if cents < 0 else ''}{text} ₽"
+
+
+async def build_evening_text(conn: aiosqlite.Connection, today: date) -> str:
+    """Текст вечернего отчёта (HTML): задачи, привычки и деньги за сегодня."""
+    day = today.isoformat()
+    dow = str(today.weekday())
+    lines = [f"🌙 <b>Итоги дня — {format_date_ru(today)}</b>"]
+
+    # Задачи, отмеченные выполненными сегодня (по дате последнего изменения).
+    async with conn.execute(
+        "SELECT title FROM tasks WHERE is_done=1 AND substr(updated_at,1,10)=? ORDER BY updated_at, id",
+        (day,),
+    ) as c:
+        done_tasks = await c.fetchall()
+    lines.append("")
+    lines.append(f"✅ <b>Задачи выполнены ({len(done_tasks)})</b>")
+    if done_tasks:
+        lines.extend(f"• {_esc(t['title'])}" for t in done_tasks)
+    else:
+        lines.append("<i>Нет выполненных задач</i>")
+
+    # Привычки, запланированные на сегодня.
+    async with conn.execute("SELECT name,emoji,days_json,checks_json FROM habits ORDER BY id") as c:
+        habits = await c.fetchall()
+    done, missed = [], []
+    for h in habits:
         try:
-            await maybe_send_summary(bot, db, settings)
-        except asyncio.CancelledError:
-            raise
-        except Exception:
-            logger.exception("Ошибка утренней сводки")
+            kinds = json.loads(h["days_json"] or "{}")
+        except ValueError:
+            kinds = {}
+        if kinds.get(dow) not in ("required", "optional"):
+            continue
+        label = f"{_esc(h['emoji'])} {_esc(h['name'])}"
+        (done if _habit_done_today(h, today) else missed).append(label)
+    lines.append("")
+    lines.append(f"🎯 <b>Привычки: выполнено {len(done)}, не выполнено {len(missed)}</b>")
+    lines.extend(f"✅ {x}" for x in done)
+    lines.extend(f"❌ {x}" for x in missed)
+    if not done and not missed:
+        lines.append("<i>Сегодня привычек нет</i>")
+
+    # Деньги за сегодня. При включённой защите PIN-кодом суммы в БД зашифрованы,
+    # а ключа на сервере нет — честно сообщаем, а не выводим неверные цифры.
+    async with conn.execute(
+        "SELECT kind,amount FROM transactions WHERE substr(created_at,1,10)=?", (day,)
+    ) as c:
+        rows = await c.fetchall()
+    lines.append("")
+    lines.append("💰 <b>Деньги за день</b>")
+    if any(isinstance(r["amount"], str) and r["amount"].startswith(ENC_PREFIX) for r in rows):
+        lines.append("🔒 Суммы защищены PIN-кодом — в сводке не показываются")
+    else:
+        income = sum(int(r["amount"]) for r in rows if r["kind"] == "income")
+        expense = sum(int(r["amount"]) for r in rows if r["kind"] == "expense")
+        lines.append(f"Заработано: <b>{_rub(income)}</b>")
+        lines.append(f"Потрачено: <b>{_rub(expense)}</b>")
+    return "\n".join(lines)
+
+
+async def maybe_send_evening(bot: Bot, db, settings: Settings, now: datetime | None = None) -> bool:
+    """Отправляет вечерний отчёт один раз в день, когда наступило его время (новым сообщением)."""
+    now = now or datetime.now()
+    cfg = await get_evening_settings(db.conn)
+    today = now.date()
+    if not cfg["enabled"]:
+        _note(f"evening-off-{today}", "Вечерняя сводка выключена в настройках — не отправляю")
+        return False
+    if cfg["last_date"] == today.isoformat():
+        _note(f"evening-sent-{today}", "Вечерняя сводка за %s уже отправлена", today.isoformat())
+        return False
+    if now.strftime("%H:%M") < cfg["time"]:
+        _note(f"evening-wait-{today}-{cfg['time']}",
+              "Вечерняя сводка: сегодня в %s, сейчас %s — жду", cfg["time"], now.strftime("%H:%M"))
+        return False
+    _note(f"evening-try-{today}", "Вечерняя сводка: время %s наступило (сейчас %s) — отправляю",
+          cfg["time"], now.strftime("%H:%M"))
+    text = await build_evening_text(db.conn, today)
+    msg = await bot.send_message(settings.admin_id, text)
+    logger.info("Вечерняя сводка отправлена (message_id=%s)", msg.message_id)
+    async with db.transaction() as c:
+        cur = await c.execute("UPDATE evening_summary SET last_date=? WHERE id=1", (today.isoformat(),))
+        if cur.rowcount == 0:  # строки ещё нет — создаём её со значениями по умолчанию
+            await c.execute(
+                "INSERT INTO evening_summary (id, enabled, time, last_date, updated_at) VALUES (1,1,?,?,?)",
+                (EVENING_DEFAULT_TIME, today.isoformat(), datetime.now().isoformat(timespec="seconds")),
+            )
+    return True
+
+
+# ── Цикл бота ───────────────────────────────────────────────────────────────
+
+RETRY_SECONDS = 300  # после ошибки отправки ждём 5 минут, а не пытаемся каждые 30 секунд
+
+
+async def summary_loop(bot: Bot, db, settings: Settings, poll_seconds: int = 30) -> None:
+    """Фоновый цикл бота: раз в poll_seconds проверяет утреннюю и вечернюю сводки."""
+    morning = await get_notify_settings(db.conn)
+    evening = await get_evening_settings(db.conn)
+    logger.info(
+        "Сводки запущены. Сейчас %s (пояс %s). Утро: %s. Вечер: %s",
+        datetime.now().strftime("%d.%m %H:%M"), settings.timezone,
+        ", ".join(f"{WEEKDAYS_RU[int(k)][:2]} {v}" for k, v in sorted(morning["schedule"].items()))
+        if morning["enabled"] else "выключена",
+        evening["time"] if evening["enabled"] else "выключена",
+    )
+    retry_at = {"утреннюю": 0.0, "вечернюю": 0.0}
+    senders = (("утреннюю", maybe_send_summary), ("вечернюю", maybe_send_evening))
+    while True:
+        for name, send in senders:
+            if time.monotonic() < retry_at[name]:
+                continue
+            try:
+                await send(bot, db, settings)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                retry_at[name] = time.monotonic() + RETRY_SECONDS
+                logger.exception("Не удалось отправить %s сводку — повтор через %d мин",
+                                 name, RETRY_SECONDS // 60)
         await asyncio.sleep(poll_seconds)
