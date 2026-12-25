@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import logging
 import json
 import os
 import re
@@ -36,6 +37,8 @@ from services import finance as finance_service
 from services import people as people_service
 from services import shopping as shop_service
 from services import summary as summary_service
+
+logger = logging.getLogger(__name__)
 from services import works as work_service
 from services.numbers import parse_money
 from services.periods import ensure_not_future
@@ -590,15 +593,24 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
             await summary_service.save_evening_settings(c, enabled=evening_enabled, time_value=evening_time)
         return {"ok": True}
 
-    @app.post("/api/notify/summary/test")
-    async def test_summary():
-        """Отправляет сводку прямо сейчас (или обновляет уже отправленную)."""
+    async def _send_now_api(kind: str):
         if bot is None: raise HTTPException(503, "Бот сейчас недоступен — сводка отправится по расписанию, когда он будет запущен")
         try:
-            await summary_service.send_or_update_summary(bot, db.conn, settings.admin_id)
-        except Exception:
-            raise HTTPException(502, "Не удалось отправить сообщение в Telegram")
-        return {"ok": True}
+            message_id, how = await summary_service.send_now(bot, db, settings, kind)
+        except Exception as exc:
+            logger.exception("Не удалось отправить сводку вручную (%s)", kind)
+            raise HTTPException(502, f"Telegram не принял сообщение: {exc}")
+        return {"ok": True, "result": how, "message_id": message_id}
+
+    @app.post("/api/notify/summary/test")
+    async def test_morning_summary():
+        """Утренняя сводка прямо сейчас: редактирует общее сообщение (или шлёт новое)."""
+        return await _send_now_api("morning")
+
+    @app.post("/api/notify/summary/evening/test")
+    async def test_evening_summary():
+        """Вечерний отчёт прямо сейчас: дописывается в то же общее сообщение."""
+        return await _send_now_api("evening")
 
     @app.get("/api/recipes")
     async def list_recipes():
