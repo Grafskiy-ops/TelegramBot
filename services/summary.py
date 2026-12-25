@@ -17,7 +17,6 @@ import aiosqlite
 from aiogram import Bot
 
 from config import Settings
-from database.crypto import ENC_PREFIX
 
 logger = logging.getLogger(__name__)
 
@@ -163,38 +162,28 @@ async def build_summary_text(conn: aiosqlite.Connection, today: date) -> str:
     return "\n".join(lines)
 
 
-SEPARATOR = "\n\n➖➖➖\n\n"
-
-
 async def publish_report(bot: Bot, conn: aiosqlite.Connection, chat_id: int, text: str) -> tuple[int, str]:
-    """Единое сообщение для утренней и вечерней сводок: редактирует его, а если его нет — шлёт новое.
+    """Каждый раз отправляет сводку новым сообщением (с уведомлением) и удаляет предыдущее.
 
-    Возвращает (message_id, что сделано): «отредактировано», «без изменений» или «отправлено новое».
+    Сначала отправка нового, потом удаление старого: если Telegram не принял новое,
+    старая сводка остаётся на месте. Возвращает (message_id нового, что сделано).
     """
     async with conn.execute("SELECT message_id FROM notify_settings WHERE id=1") as c:
         row = await c.fetchone()
-    message_id = row["message_id"] if row else None
-    if message_id:
-        try:
-            await bot.edit_message_text(text=text, chat_id=chat_id, message_id=message_id)
-            return message_id, "отредактировано"
-        except Exception as exc:
-            if "message is not modified" in str(exc):
-                return message_id, "без изменений (текст тот же)"
-            logger.warning("Не удалось отредактировать сообщение %s (%s) — отправляю новое", message_id, exc)
+    old_id = row["message_id"] if row else None
     msg = await bot.send_message(chat_id, text)
     await conn.execute("INSERT INTO notify_settings (id, updated_at) VALUES (1, '') ON CONFLICT(id) DO NOTHING")
     await conn.execute("UPDATE notify_settings SET message_id=? WHERE id=1", (msg.message_id,))
     await conn.commit()
-    return msg.message_id, "отправлено новое сообщение"
-
-
-async def build_report(conn: aiosqlite.Connection, today: date, with_evening: bool) -> str:
-    """Текст общего сообщения: утренняя сводка, а при with_evening — ещё и вечерний отчёт под ней."""
-    text = await build_summary_text(conn, today)
-    if with_evening:
-        text += SEPARATOR + await build_evening_text(conn, today)
-    return text
+    how = "отправлено новое сообщение"
+    if old_id:
+        try:
+            await bot.delete_message(chat_id=chat_id, message_id=old_id)
+            how += ", старое удалено"
+        except Exception as exc:
+            logger.warning("Старую сводку %s не удалось удалить (%s) — оставлена в чате", old_id, exc)
+            how += ", старое не удалось удалить"
+    return msg.message_id, how
 
 
 async def maybe_send_summary(bot: Bot, db, settings: Settings, now: datetime | None = None) -> bool:
@@ -215,7 +204,7 @@ async def maybe_send_summary(bot: Bot, db, settings: Settings, now: datetime | N
         return False
     if now.strftime("%H:%M") < day_time:
         return False
-    text = await build_report(db.conn, today, with_evening=False)
+    text = await build_summary_text(db.conn, today)
     message_id, how = await publish_report(bot, db.conn, settings.admin_id, text)
     logger.info("Утренняя сводка по расписанию: %s (message_id=%s, сейчас %s)",
                 how, message_id, now.strftime("%H:%M"))
@@ -228,19 +217,15 @@ async def send_now(bot: Bot, db, settings: Settings, kind: str) -> tuple[int, st
     """Кнопки «Отправить сейчас» в приложении. kind: 'morning' или 'evening'."""
     today = datetime.now().date()
     if kind == "evening":
-        text = await build_report(db.conn, today, with_evening=True)
+        text = await build_evening_text(db.conn, today)
         label = "Вечерняя"
     else:
-        ev = await get_evening_settings(db.conn)
-        text = await build_report(db.conn, today, with_evening=ev["last_date"] == today.isoformat())
+        text = await build_summary_text(db.conn, today)
         label = "Утренняя"
     message_id, how = await publish_report(bot, db.conn, settings.admin_id, text)
-    await db.conn.commit()
     logger.info("%s сводка, отправка вручную из приложения: %s (message_id=%s)", label, how, message_id)
     return message_id, how
 
-
-# ── Вечерний отчёт ──────────────────────────────────────────────────────────
 
 EVENING_DEFAULT_TIME = "23:00"
 
@@ -266,16 +251,6 @@ async def save_evening_settings(conn: aiosqlite.Connection, *, enabled: bool, ti
         """,
         (int(enabled), time_value, now),
     )
-
-
-def _rub(cents: int) -> str:
-    """1234050 -> '12 340.50 ₽' (суммы в БД — целые копейки)."""
-    value = abs(int(cents))
-    rub, kop = divmod(value, 100)
-    text = f"{rub:,}".replace(",", " ")
-    if kop:
-        text += f",{kop:02d}"
-    return f"{'-' if cents < 0 else ''}{text} ₽"
 
 
 async def build_evening_text(conn: aiosqlite.Connection, today: date) -> str:
@@ -317,21 +292,6 @@ async def build_evening_text(conn: aiosqlite.Connection, today: date) -> str:
     if not done and not missed:
         lines.append("<i>Сегодня привычек нет</i>")
 
-    # Деньги за сегодня. При включённой защите PIN-кодом суммы в БД зашифрованы,
-    # а ключа на сервере нет — честно сообщаем, а не выводим неверные цифры.
-    async with conn.execute(
-        "SELECT kind,amount FROM transactions WHERE substr(created_at,1,10)=?", (day,)
-    ) as c:
-        rows = await c.fetchall()
-    lines.append("")
-    lines.append("💰 <b>Деньги за день</b>")
-    if any(isinstance(r["amount"], str) and r["amount"].startswith(ENC_PREFIX) for r in rows):
-        lines.append("🔒 Суммы защищены PIN-кодом — в сводке не показываются")
-    else:
-        income = sum(int(r["amount"]) for r in rows if r["kind"] == "income")
-        expense = sum(int(r["amount"]) for r in rows if r["kind"] == "expense")
-        lines.append(f"Заработано: <b>{_rub(income)}</b>")
-        lines.append(f"Потрачено: <b>{_rub(expense)}</b>")
     return "\n".join(lines)
 
 
@@ -346,7 +306,7 @@ async def maybe_send_evening(bot: Bot, db, settings: Settings, now: datetime | N
         return False
     if now.strftime("%H:%M") < cfg["time"]:
         return False
-    text = await build_report(db.conn, today, with_evening=True)
+    text = await build_evening_text(db.conn, today)
     message_id, how = await publish_report(bot, db.conn, settings.admin_id, text)
     logger.info("Вечерняя сводка по расписанию: %s (message_id=%s, сейчас %s)",
                 how, message_id, now.strftime("%H:%M"))
