@@ -305,7 +305,21 @@ async def build_evening_text(conn: aiosqlite.Connection, today: date) -> str:
     if done_tasks:
         lines.extend(f"• {_esc(t['title'])}" for t in done_tasks)
     else:
-        lines.append("<i>Нет выполненных задач</i>")
+        lines.append("<i>Задач не было</i>")
+
+    # Задачи, запланированные на сегодня (срок — сегодня), но не выполненные.
+    async with conn.execute(
+        "SELECT title,priority FROM tasks WHERE is_done=0 AND due_date=? "
+        "ORDER BY CASE priority WHEN 'high' THEN 0 WHEN 'normal' THEN 1 ELSE 2 END, id",
+        (day,),
+    ) as c:
+        undone_tasks = await c.fetchall()
+    lines.append("")
+    lines.append(f"📋 <b>Задачи не выполнены ({len(undone_tasks)})</b>")
+    if undone_tasks:
+        lines.extend(f"• {_esc(t['title'])}" for t in undone_tasks)
+    else:
+        lines.append("<i>Задач не было</i>")
 
     # Привычки, запланированные на сегодня.
     async with conn.execute("SELECT name,emoji,days_json,checks_json FROM habits ORDER BY id") as c:
@@ -321,11 +335,11 @@ async def build_evening_text(conn: aiosqlite.Connection, today: date) -> str:
         label = f"{_esc(h['emoji'])} {_esc(h['name'])}"
         (done if _habit_done_today(h, today) else missed).append(label)
     lines.append("")
-    lines.append(f"🎯 <b>Привычки: выполнено {len(done)}, не выполнено {len(missed)}</b>")
+    lines.append("🎯 <b>Планы на сегодня</b>")
     lines.extend(f"✅ {x}" for x in done)
     lines.extend(f"❌ {x}" for x in missed)
     if not done and not missed:
-        lines.append("<i>Сегодня привычек нет</i>")
+        lines.append("<i>Ничего не было запланировано</i>")
 
     return "\n".join(lines)
 

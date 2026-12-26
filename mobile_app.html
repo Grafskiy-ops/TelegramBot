@@ -490,6 +490,12 @@ function dayLabel(k){const d=new Date(k+'T00:00:00');if(isNaN(d))return k;const 
 
 const cats={store:'Магазины',flat:'Квартира',subscriptions:'Подписки',scholarship:'Стипендия',pension:'Пенсия',ozon_dad:'Ozon папа',ozon_mom:'Ozon мама',printer:'Принтер',other:'Другое'};
 const catIcon={store:'🛒',flat:'🏠',subscriptions:'🔁',scholarship:'🎓',pension:'🧓',ozon_dad:'📦',ozon_mom:'📦',printer:'🖨️',other:'✨'};
+/* Пополнения вкладов: доход отдельной категорией. В формах её нет (txCatOptions берёт только cats),
+   а в фильтрах и статистике она есть — её можно выключить как любую категорию. */
+const DD_EXTRA={deposit_topup:{l:'Пополнение вкладов',icon:'🏦'}};
+const ddKeys=()=>[...Object.keys(cats),...Object.keys(DD_EXTRA)];
+const catLabel=k=>cats[k]||DD_EXTRA[k]?.l||k;
+const catIconOf=k=>catIcon[k]||DD_EXTRA[k]?.icon||'';
 const methods={cash:'Наличные',cashless:'Безнал'};
 /* Свои категории (Настройки → Финансы → Категории). Операция с такой категорией
    хранится на сервере как «Другое» с названием категории в custom_title. */
@@ -1133,8 +1139,8 @@ const periodHTML=sc=>{
   return `<div class="btn-row period-fields"><div class="field period-field"><label>С</label><input class="input" type="date" data-change="range" data-scope="${sc}" data-k="start" value="${esc(p.start)}" ${p.end?`max="${esc(p.end)}"`:''}></div><div class="field period-field"><label>По</label><input class="input" type="date" data-change="range" data-scope="${sc}" data-k="end" value="${esc(p.end)}" ${p.start?`min="${esc(p.start)}"`:''}></div></div>${sc==='ops'||sc==='pstats'?'<div class="per-hint">Чтобы увидеть один день, выберите одну и ту же дату в обоих полях. Пустое поле — без ограничения.</div>':''}`;
 };
 const catDropdown=sc=>{
-  const ex=S.ex[sc],keys=Object.keys(cats),on=keys.length-ex.size,open=S.dd[sc];
-  return `<div class="dd" id="dd-${sc}"><div class="dd-bar"><button class="dd-btn ${open?'open':''}" data-a="dd" data-scope="${sc}" aria-expanded="${open}"><span class="dd-l">${DD_LABEL[sc]}</span><span class="dd-v">${ex.size?on+' из '+keys.length:'Все'}</span><span class="dd-ch">${ico('chev')}</span></button><button class="btn sm" data-a="excl-reset" data-scope="${sc}" ${ex.size?'':'disabled'}>Сбросить</button></div>${open?`<div class="dd-panel">${keys.map(k=>`<button class="dd-row ${ex.has(k)?'':'on'}" data-a="excl" data-scope="${sc}" data-v="${k}"><span class="cb">${ico('check')}</span><span>${catIcon[k]} ${cats[k]}</span></button>`).join('')}</div>`:''}</div>`;
+  const ex=S.ex[sc],keys=ddKeys(),on=keys.length-ex.size,open=S.dd[sc];
+  return `<div class="dd" id="dd-${sc}"><div class="dd-bar"><button class="dd-btn ${open?'open':''}" data-a="dd" data-scope="${sc}" aria-expanded="${open}"><span class="dd-l">${DD_LABEL[sc]}</span><span class="dd-v">${ex.size?on+' из '+keys.length:'Все'}</span><span class="dd-ch">${ico('chev')}</span></button><button class="btn sm" data-a="excl-reset" data-scope="${sc}" ${ex.size?'':'disabled'}>Сбросить</button></div>${open?`<div class="dd-panel">${keys.map(k=>`<button class="dd-row ${ex.has(k)?'':'on'}" data-a="excl" data-scope="${sc}" data-v="${k}"><span class="cb">${ico('check')}</span><span>${catIconOf(k)} ${catLabel(k)}</span></button>`).join('')}</div>`:''}</div>`;
 };
 /* выбор клиентов в «Принтер → Статистика» — устроен так же, как выбор категорий */
 const pplQuery=()=>encodeURIComponent([...S.exPeople].join(','));
@@ -1144,7 +1150,7 @@ const peopleDropdown=()=>{
   return `<div class="dd" id="dd-ppl"><div class="dd-bar"><button class="dd-btn ${open?'open':''}" data-a="dd" data-scope="ppl" aria-expanded="${open}"><span class="dd-l">Клиенты</span><span class="dd-v">${ex.size?on+' из '+list.length:'Все'}</span><span class="dd-ch">${ico('chev')}</span></button><button class="btn sm" data-a="pex-reset" ${ex.size?'':'disabled'}>Сбросить</button></div>${open?`<div class="dd-panel">${panel}</div>`:''}${ex.size?'<div class="per-hint dd-help">Не учитываются оплаты отключённых клиентов. Расходы принтера не привязаны к клиентам и учитываются всегда.</div>':''}</div>`;
 };
 const redrawDD=sc=>{const el=$('#dd-'+sc);if(el)el.outerHTML=sc==='ppl'?peopleDropdown():catDropdown(sc)};
-function syncCategoryDropdown(sc){const root=$('#dd-'+sc);if(!root)return;const ex=S.ex[sc],keys=Object.keys(cats),value=$('.dd-v',root),reset=$('[data-a="excl-reset"]',root);if(value)value.textContent=ex.size?(keys.length-ex.size)+' из '+keys.length:'Все';if(reset)reset.disabled=!ex.size;$$('[data-a="excl"]',root).forEach(b=>b.classList.toggle('on',!ex.has(b.dataset.v)))}
+function syncCategoryDropdown(sc){const root=$('#dd-'+sc);if(!root)return;const ex=S.ex[sc],keys=ddKeys(),value=$('.dd-v',root),reset=$('[data-a="excl-reset"]',root);if(value)value.textContent=ex.size?(keys.length-ex.size)+' из '+keys.length:'Все';if(reset)reset.disabled=!ex.size;$$('[data-a="excl"]',root).forEach(b=>b.classList.toggle('on',!ex.has(b.dataset.v)))}
 
 /* список операций, сгруппированный по дням (общий для «Финансы → Операции» и «Принтер → Статистика») */
 function txGroupsHTML(list){
@@ -1152,7 +1158,7 @@ function txGroupsHTML(list){
   const row=t=>{
     const inc=t.kind==='income',fc=t.category==='other'?finCatByName(t.custom_title):null,name=t.custom_title||cats[t.category]||t.category;
     const sub=[t.custom_title&&!fc?cats[t.category]:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · ');
-    return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${fc?fc.emoji:catIcon[t.category]||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${t.amount==null?'—':(inc?'+':'−')+money(t.amount)}</span></button>`;
+    return `<button class="item" data-a="tx-menu" data-id="${t.id}"><span class="av">${fc?fc.emoji:catIconOf(t.category)||'•'}</span><span class="grow"><span class="nm">${esc(name)}</span><span class="meta">${esc(sub)}</span></span><span class="amt ${inc?'pos':''}">${t.amount==null?'—':(inc?'+':'−')+money(t.amount)}</span></button>`;
   };
   return Object.keys(groups).sort().reverse().map(k=>`<div class="day"><span>${esc(dayLabel(k))}</span></div><div class="card list">${groups[k].map(row).join('')}</div>`).join('');
 }
@@ -1176,7 +1182,7 @@ async function financeStats(seg){
     return sectionHead(label,`<span class="muted">${money(tot)}</span>`)+`<div class="card list">${rows.map(r=>{
       const pc=tot?Math.round(r.amount/tot*100):0;
       const fc=r.category==='other'&&r.title?finCatByName(r.title):null;
-      return `<div class="stat" role="button" tabindex="0" data-a="stat-open" data-kind="${kind}" data-cat="${esc(r.category)}" data-title="${esc(r.title||'')}"><div class="stat-top"><span class="nm">${fc?fc.emoji:catIcon[r.category]||''} ${esc(r.title||cats[r.category]||r.category)}</span><b class="amt">${money(r.amount)}</b></div><div class="bar ${kind==='expense'?'bad':''}"><i style="width:${Math.max(2,pc)}%"></i></div><div class="stat-go"><span class="meta">${r.title&&!fc?esc(cats[r.category]||r.category)+' · ':''}${r.n} опер. · ${pc}%</span>${ico('chev')}</div></div>`}).join('')}</div>`;
+      return `<div class="stat" role="button" tabindex="0" data-a="stat-open" data-kind="${kind}" data-cat="${esc(r.category)}" data-title="${esc(r.title||'')}"><div class="stat-top"><span class="nm">${fc?fc.emoji:catIconOf(r.category)} ${esc(r.title||catLabel(r.category))}</span><b class="amt">${money(r.amount)}</b></div><div class="bar ${kind==='expense'?'bad':''}"><i style="width:${Math.max(2,pc)}%"></i></div><div class="stat-go"><span class="meta">${r.title&&!fc?esc(cats[r.category]||r.category)+' · ':''}${r.n} опер. · ${pc}%</span>${ico('chev')}</div></div>`}).join('')}</div>`;
   };
   return {title:'Финансы',sub:'Статистика',html:`${seg}${perModeHTML('stats')}${periodHTML('stats')}${catDropdown('stats')}
     <div id="finance-results">${s?heroHTML(month?monthLabel(S.month):perTitle('stats'),s.income,s.expense,s.balance)+(block('expense','Расходы')+block('income','Доходы')||emptyHTML('📊','Нет данных','За выбранный период операций нет.')):emptyHTML('📅','Выберите даты','Укажите начало и/или конец периода.')}</div>`};
@@ -1519,6 +1525,12 @@ A['add-tx']=async()=>{if(await txForm(null,S.txKind||'expense'))render()};
 A['qa-tx']=async d=>{if(await txForm(null,d.kind))render()};
 A['tx-menu']=async d=>{
   const t=C.tx[d.id];if(!t)return;
+  if(t.source==='movement'){
+    // Пополнение вклада: менять нельзя, удалить можно — балансы пересчитаются.
+    const k=await menu({title:money(t.amount),sub:t.custom_title+' · '+dayLabel(dayKey(t.created_at)),items:[{key:'del',label:'Удалить',icon:'trash',danger:true}]});
+    if(k==='del'&&await confirmDlg({title:'Удалить запись?',text:`«${t.custom_title}» на ${money(t.amount)} будет удалена, балансы пересчитаются.`})){try{await send('finance/movements/'+String(t.id).slice(1),'DELETE');toast('Запись удалена');render()}catch(e){toast(e.message,'err')}}
+    return;
+  }
   const k=await menu({title:money(t.amount),sub:(t.custom_title||cats[t.category]||'')+' · '+dayLabel(dayKey(t.created_at)),items:[{key:'edit',label:'Изменить',icon:'edit'},{key:'del',label:'Удалить',icon:'trash',danger:true}]});
   if(k==='edit'){if(await txForm(t))render()}
   if(k==='del'&&await confirmDlg({title:'Удалить операцию?',text:`${t.kind==='income'?'Доход':'Расход'} на ${money(t.amount)} будет удалён.`})){await send('transactions/'+t.id,'DELETE');toast('Операция удалена');render()}

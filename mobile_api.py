@@ -945,6 +945,25 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
             args+=[len(suffix),len(suffix),suffix]
         return sql,args
 
+    async def _movement_rows(start, end, month, key):
+        """Пополнения вкладов (операция «Вклад») — как доход отдельной категорией deposit_topup.
+        Переводы в ленту операций не попадают. Строки только для чтения и удаления."""
+        sql="SELECT id,kind,src,dst,amount,created_at FROM finance_movements WHERE kind='deposit'";args=[]
+        if start: sql+=" AND substr(created_at,1,10)>=?";args.append(start)
+        if end: sql+=" AND substr(created_at,1,10)<=?";args.append(end)
+        if not start and not end and month: sql+=" AND substr(created_at,1,7)=?";args.append(month)
+        async with db.conn.execute("SELECT id,name FROM finance_accounts WHERE kind='deposit'") as c:
+            deposit_names={str(r["id"]):r["name"] for r in await c.fetchall()}
+        out=[]
+        async with db.conn.execute(sql,args) as c: rows=await c.fetchall()
+        for r in rows:
+            ref=r["dst"] or ""
+            name=deposit_names.get(ref[8:], "?") if ref.startswith("deposit:") else "?"
+            out.append({"id":f"m{r['id']}","kind":"income","method":None,"category":"deposit_topup",
+                        "custom_title":f"Пополнение вклада «{name}»","amount":dec_amount(key,r["amount"]),
+                        "created_at":r["created_at"],"source":"movement"})
+        return out
+
     @app.get("/api/transactions")
     async def get_transactions(request:Request, month:str|None=None, kind:str|None=None, start:str|None=None, end:str|None=None,
                                category:str|None=None, title:str|None=None, excluded:str="", excluded_people:str=""):
@@ -971,6 +990,13 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         key=await fin_key(request)
         async with db.conn.execute(sql,args) as c: rows=[dict(r) for r in await c.fetchall()]
         for r in rows: r["amount"]=dec_amount(key,r["amount"])
+        # Пополнения вкладов — это доход категории deposit_topup: видны во «Все» и в «Доходы»,
+        # скрываются фильтром категории, «Расходы», категорией принтера и своим исключением.
+        excluded_set={x for x in excluded.split(",") if x}
+        if kind!="expense" and (not category or category=="deposit_topup") and title in (None,"") and "deposit_topup" not in excluded_set:
+            rows=rows+await _movement_rows(start,end,month,key)
+            rows.sort(key=lambda r:r["created_at"],reverse=True)
+            rows=rows[:500]
         return rows
 
     @app.post("/api/transactions")
@@ -1333,6 +1359,12 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
                 value=dec_amount(key,r["amount"])
                 g["amount"]+=value or 0
                 g["n"]+=1
+        if not category or category=="deposit_topup":
+            async with db.conn.execute("SELECT amount FROM finance_movements WHERE kind='deposit' AND substr(created_at,1,10)>=? AND substr(created_at,1,10)<?",(start,end)) as c:
+                for r in await c.fetchall():
+                    value=dec_amount(key,r["amount"])
+                    g=groups.setdefault(("income","deposit_topup",""),{"amount":0,"n":0})
+                    g["amount"]+=value or 0; g["n"]+=1
         raw=[{"kind":k[0],"category":k[1],"title":k[2],"amount":v["amount"],"n":v["n"]} for k,v in groups.items()]
         raw.sort(key=lambda r:(r["kind"],-r["amount"]))
         excluded_set={x for x in excluded.split(",") if x}
