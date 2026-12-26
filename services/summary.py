@@ -50,12 +50,12 @@ async def get_notify_settings(conn: aiosqlite.Connection) -> dict:
     расписании — сводка в этот день не приходит.
     """
     async with conn.execute(
-        "SELECT enabled,time,days_json,times_json,message_id,message_date,weather_city FROM notify_settings WHERE id=1"
+        "SELECT enabled,time,days_json,times_json,message_id,message_date,weather_city,weather_coords FROM notify_settings WHERE id=1"
     ) as c:
         row = await c.fetchone()
     if not row:
         return {"enabled": False, "time": DEFAULT_TIME, "days": [], "schedule": {},
-                "message_id": None, "message_date": None, "weather_city": ""}
+                "message_id": None, "message_date": None, "weather_city": "", "weather_coords": ""}
     default_time = row["time"] if _valid_time(row["time"]) else DEFAULT_TIME
     schedule: dict[str, str] = {}
     # Основной формат (v13): своё время для каждого дня.
@@ -77,16 +77,18 @@ async def get_notify_settings(conn: aiosqlite.Connection) -> dict:
     return {"enabled": bool(row["enabled"]), "time": default_time,
             "days": sorted(int(k) for k in schedule), "schedule": schedule,
             "message_id": row["message_id"], "message_date": row["message_date"],
-            "weather_city": row["weather_city"] or ""}
+            "weather_city": row["weather_city"] or "", "weather_coords": row["weather_coords"] or ""}
 
 
-async def save_weather_city(conn: aiosqlite.Connection, city: str) -> None:
-    """Город для прогноза погоды в утренней сводке; пустая строка — погоды нет."""
+async def save_weather(conn: aiosqlite.Connection, city: str, coords: str) -> None:
+    """Место для прогноза погоды в утренней сводке: название и координаты «lat,lon».
+    Пустая строка — погоды в сводке нет."""
     now = datetime.now().isoformat(timespec="seconds")
     await conn.execute(
-        "INSERT INTO notify_settings (id, weather_city, updated_at) VALUES (1, ?, ?) "
-        "ON CONFLICT(id) DO UPDATE SET weather_city=excluded.weather_city, updated_at=excluded.updated_at",
-        (city, now),
+        "INSERT INTO notify_settings (id, weather_city, weather_coords, updated_at) VALUES (1, ?, ?, ?) "
+        "ON CONFLICT(id) DO UPDATE SET weather_city=excluded.weather_city, "
+        "weather_coords=excluded.weather_coords, updated_at=excluded.updated_at",
+        (city, coords, now),
     )
 
 
@@ -134,9 +136,10 @@ async def build_summary_text(conn: aiosqlite.Connection, today: date) -> str:
     # Погода на сегодня — только если город задан в настройках уведомлений.
     cfg = await get_notify_settings(conn)
     if cfg["weather_city"]:
-        fc = await weather.today_forecast(cfg["weather_city"])
+        fc = await weather.today_forecast(cfg["weather_city"], cfg["weather_coords"])
         if fc:
-            lines.append(f"🌤 <b>Погода — {_esc(fc['city'])}</b>: {_esc(weather.format_forecast_line(fc))}")
+            lines.append(f"🌤 <b>Погода — {_esc(fc['city'])}</b>")
+            lines.extend(_esc(x) for x in weather.format_forecast_lines(fc))
         else:
             lines.append(f"🌤 <i>Погода для «{_esc(cfg['weather_city'])}» сейчас недоступна</i>")
 

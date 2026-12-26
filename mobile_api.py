@@ -558,6 +558,12 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         cfg["evening_schedule"] = evening["schedule"]
         return cfg
 
+    @app.get("/api/notify/weather/search")
+    async def search_weather_places(city: str = ""):
+        query = " ".join(str(city or "").split())
+        if len(query) > 80: raise HTTPException(422, "Название города слишком длинное (до 80 символов)")
+        return {"results": await weather_service.search(query)}
+
     @app.patch("/api/notify/summary")
     async def update_summary_settings(request: Request):
         b = await request.json()
@@ -604,16 +610,29 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         if evening_enabled and not evening_schedule: raise HTTPException(422, "Выберите хотя бы один день для вечернего отчёта")
         # Город для погоды: пустая строка — погоды в сводке нет. Непустой проверяем геокодером,
         # чтобы сразу сказать, что город не найден, а не получать ошибку каждое утро.
-        weather_city = cfg["weather_city"]
+        weather_city, weather_coords = cfg["weather_city"], cfg["weather_coords"]
         if "weather_city" in b:
-            weather_city = " ".join(str(b["weather_city"] or "").split())
-            if len(weather_city) > 80: raise HTTPException(422, "Название города слишком длинное (до 80 символов)")
-            if weather_city and not await weather_service.geocode(weather_city):
-                raise HTTPException(422, "Город не найден. Проверьте название, например: Липецк")
+            query = " ".join(str(b["weather_city"] or "").split())
+            if len(query) > 80: raise HTTPException(422, "Название города слишком длинное (до 80 символов)")
+            if not query:
+                weather_city, weather_coords = "", ""
+            elif "weather_lat" in b and "weather_lon" in b:
+                # Место уже выбрано из списка: сохраняем его координаты.
+                point = weather_service.parse_coords(f"{b['weather_lat']},{b['weather_lon']}") if b["weather_lat"] is not None and b["weather_lon"] is not None else None
+                if point is None: raise HTTPException(422, "Не удалось определить координаты места")
+                weather_city, weather_coords = query, f"{point[0]:.5f},{point[1]:.5f}"
+            else:
+                found = await weather_service.search(query)
+                if not found:
+                    raise HTTPException(422, "Город не найден. Например: Липецк или Грязи, Липецкая область")
+                if len(found) > 1:
+                    raise HTTPException(409, "Найдено несколько городов с таким названием. Выберите нужный в списке.")
+                weather_city = found[0]["label"]
+                weather_coords = f"{found[0]['lat']:.5f},{found[0]['lon']:.5f}"
         async with db.transaction() as c:
             await summary_service.save_notify_settings(c, enabled=enabled, schedule=schedule)
             await summary_service.save_evening_settings(c, enabled=evening_enabled, schedule=evening_schedule)
-            await summary_service.save_weather_city(c, weather_city)
+            await summary_service.save_weather(c, weather_city, weather_coords)
         return {"ok": True}
 
     async def _send_now_api(kind: str):
