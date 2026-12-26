@@ -228,28 +228,63 @@ async def send_now(bot: Bot, db, settings: Settings, kind: str) -> tuple[int, st
 
 
 EVENING_DEFAULT_TIME = "23:00"
+WEEK_KEYS = [str(d) for d in range(7)]
+
+
+def _evening_schedule_from(raw_json, fallback_time: str) -> dict[str, str]:
+    """times_json -> {день: время}.
+
+    NULL (строка из v16, где было одно время) — одно время на все дни.
+    Пустой объект {} — отчёт не запланирован ни в один день."""
+    if raw_json is None:
+        return {k: fallback_time for k in WEEK_KEYS}
+    schedule: dict[str, str] = {}
+    try:
+        raw = json.loads(raw_json)
+        if isinstance(raw, dict):
+            for k, v in raw.items():
+                if str(k) in WEEK_KEYS and _valid_time(v):
+                    schedule[str(k)] = str(v)
+    except (ValueError, TypeError):
+        return {k: fallback_time for k in WEEK_KEYS}
+    return schedule
 
 
 async def get_evening_settings(conn: aiosqlite.Connection) -> dict:
-    async with conn.execute("SELECT enabled,time,last_date FROM evening_summary WHERE id=1") as c:
+    """Настройки вечернего отчёта.
+
+    schedule — {день недели: время}; дня нет в расписании — отчёта в этот день нет.
+    time — общее время (первое из расписания), оставлено для совместимости."""
+    async with conn.execute(
+        "SELECT enabled,time,times_json,last_date FROM evening_summary WHERE id=1"
+    ) as c:
         row = await c.fetchone()
     if not row:
-        return {"enabled": True, "time": EVENING_DEFAULT_TIME, "last_date": None}
-    time_value = row["time"] if _valid_time(row["time"]) else EVENING_DEFAULT_TIME
-    return {"enabled": bool(row["enabled"]), "time": time_value, "last_date": row["last_date"]}
+        schedule = {k: EVENING_DEFAULT_TIME for k in WEEK_KEYS}
+        return {"enabled": True, "time": EVENING_DEFAULT_TIME, "schedule": schedule, "last_date": None}
+    fallback = row["time"] if _valid_time(row["time"]) else EVENING_DEFAULT_TIME
+    schedule = _evening_schedule_from(row["times_json"], fallback)
+    return {
+        "enabled": bool(row["enabled"]),
+        "time": schedule[min(schedule, key=int)] if schedule else fallback,
+        "schedule": schedule,
+        "last_date": row["last_date"],
+    }
 
 
-async def save_evening_settings(conn: aiosqlite.Connection, *, enabled: bool, time_value: str) -> None:
-    if not _valid_time(time_value):
-        raise ValueError("Время вечерней сводки должно быть в формате ЧЧ:ММ")
+async def save_evening_settings(conn: aiosqlite.Connection, *, enabled: bool, schedule: dict[str, str]) -> None:
+    clean = {str(k): str(v) for k, v in schedule.items() if str(k) in WEEK_KEYS and _valid_time(v)}
+    if enabled and not clean:
+        raise ValueError("Выберите хотя бы один день для вечернего отчёта")
     now = datetime.now().isoformat(timespec="seconds")
+    first_time = clean[min(clean, key=int)] if clean else EVENING_DEFAULT_TIME
     await conn.execute(
         """
-        INSERT INTO evening_summary (id, enabled, time, updated_at) VALUES (1, ?, ?, ?)
+        INSERT INTO evening_summary (id, enabled, time, times_json, updated_at) VALUES (1, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET enabled=excluded.enabled, time=excluded.time,
-            updated_at=excluded.updated_at
+            times_json=excluded.times_json, updated_at=excluded.updated_at
         """,
-        (int(enabled), time_value, now),
+        (int(enabled), first_time, json.dumps(clean, ensure_ascii=False), now),
     )
 
 
@@ -304,7 +339,10 @@ async def maybe_send_evening(bot: Bot, db, settings: Settings, now: datetime | N
         return False
     if cfg["last_date"] == today.isoformat():
         return False
-    if now.strftime("%H:%M") < cfg["time"]:
+    day_time = cfg["schedule"].get(str(today.weekday()))
+    if day_time is None:  # в этот день недели отчёт не запланирован
+        return False
+    if now.strftime("%H:%M") < day_time:
         return False
     text = await build_evening_text(db.conn, today)
     message_id, how = await publish_report(bot, db.conn, settings.admin_id, text)
@@ -334,7 +372,8 @@ async def summary_loop(bot: Bot, db, settings: Settings, poll_seconds: int = 30)
         datetime.now().strftime("%d.%m %H:%M"), settings.timezone,
         ", ".join(f"{WEEKDAYS_RU[int(k)][:2]} {v}" for k, v in sorted(morning["schedule"].items()))
         if morning["enabled"] else "выключена",
-        evening["time"] if evening["enabled"] else "выключена",
+        ", ".join(f"{WEEKDAYS_RU[int(k)][:2]} {v}" for k, v in sorted(evening["schedule"].items(), key=lambda kv: int(kv[0])))
+        if evening["enabled"] else "выключен",
     )
     retry_at = {"утреннюю": 0.0, "вечернюю": 0.0}
     senders = (("утреннюю", maybe_send_summary), ("вечернюю", maybe_send_evening))

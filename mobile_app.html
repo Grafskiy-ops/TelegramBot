@@ -425,6 +425,7 @@ tgTry(()=>tg&&tg.ready());tgTry(()=>tg&&tg.expand());
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const rub=v=>v==null?'—':money(Math.round(Number(v)*100));
 const money=v=>v==null?'—':(Number(v||0)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' ₽';
 const signed=v=>v==null?'—':(v>0?'+':v<0?'−':'')+money(Math.abs(v));
 const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
@@ -1068,9 +1069,9 @@ async function finance(){
   await loadFinCats();
   await finStatus();
   if(FIN.setup&&!FIN.unlocked)return financeLockScreen();
-  const seg=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'},{v:'balances',l:'Балансы'}],S.sub.finance);
+  const seg=segHTML('fin-sub',[{v:'ops',l:'Операции'},{v:'stats',l:'Статистика'},{v:'balances',l:'Баланс'},{v:'transfers',l:'Переводы'}],S.sub.finance);
   const secLink=FIN.setup?`<button class="link finsec-link" data-a="finsec-open">🔒 Защита сумм включена · управление ›</button>`:`<button class="finsec-banner" data-a="finsec-open">${ico('cash')}<span>Суммы хранятся открыто. <b>Защитить PIN-кодом</b></span>${ico('chev')}</button>`;
-  const out=S.sub.finance==='ops'?await financeOps(seg):S.sub.finance==='stats'?await financeStats(seg):await financeBalances(seg);
+  const out=S.sub.finance==='ops'?await financeOps(seg):S.sub.finance==='stats'?await financeStats(seg):S.sub.finance==='transfers'?await financeTransfers(seg):await financeBalances(seg);
   out.html+=secLink;
   return out;
 }
@@ -1082,11 +1083,11 @@ function financeLockScreen(){
 /* ── Финансы → Балансы: наличные, карта и вклады ── */
 async function financeBalances(seg){
   const b=await api('finance/balances'),t=b.totals;
-  const hero=`<section class="hero"><span class="ctag">Балансы</span><div class="lbl">Общий баланс средств</div><div class="big ${t.total<0?'neg':''}">${t.configured?money(t.total):'—'}</div><div class="duo"><div><span class="lbl">Наличные</span><b>${b.cash.set?money(b.cash.current):'—'}</b></div><div><span class="lbl">На карте всего</span><b>${t.card_total!=null?money(t.card_total):'—'}</b></div></div></section>`;
+  const hero=`<section class="hero"><span class="ctag">Баланс</span><div class="lbl">Общий баланс средств</div><div class="big ${t.total<0?'neg':''}">${t.configured?money(t.total):'—'}</div><div class="duo"><div><span class="lbl">Наличные</span><b>${b.cash.set?money(b.cash.current):'—'}</b></div><div><span class="lbl">На карте всего</span><b>${t.card_total!=null?money(t.card_total):'—'}</b></div></div></section>`;
   const cashCard=`${sectionHead('Наличные')}<div class="card"><div class="bal-line"><span class="grow"><b class="bal-amt ${b.cash.current<0?'neg':''}">${b.cash.set?money(b.cash.current):'Не задано'}</b><small class="muted bal-sub">${b.cash.set?'меняется от операций «наличные»':'укажите, сколько наличных сейчас'}</small></span><button class="btn sm" data-a="bal-set" data-v="cash">${b.cash.set?'Изменить':'Задать'}</button></div></div>`;
   const depRows=b.deposits.length?b.deposits.map(d=>`<div class="bal-line bal-dep"><span class="grow"><b class="bal-dep-name">${esc(d.name)}</b></span><b>${money(d.amount)}</b><button class="icon-btn sm" data-a="bal-dep-menu" data-id="${d.id}" aria-label="Меню вклада">${ico('dots')}</button></div>`).join(''):'';
   const cardCard=`${sectionHead('Карта')}<div class="card"><div class="bal-line"><span class="grow"><b class="bal-amt ${b.card.current<0?'neg':''}">${b.card.set?money(b.card.current):'Не задано'}</b><small class="muted bal-sub">${b.card.set?'меняется от операций «безнал»':'укажите, сколько на карте сейчас'}</small></span><button class="btn sm" data-a="bal-set" data-v="card">${b.card.set?'Изменить':'Задать'}</button></div>${depRows?`<div class="bal-deps"><div class="bal-deps-head"><span class="muted">Вклады</span><b>${money(t.deposits)}</b></div>${depRows}</div>`:''}<button class="btn block bal-dep-add" data-a="bal-dep-add">${ico('plus')} Добавить вклад</button></div>`;
-  const hint=`<p class="meta">Укажите, сколько денег есть прямо сейчас, — дальше баланс меняется автоматически с каждым доходом и расходом: наличные — от операций «наличные», карта — от операций «безнал». Вклады ведутся вручную. Общий баланс: наличные + карта + вклады.</p>`;
+  const hint=`<p class="meta">Укажите, сколько денег есть прямо сейчас, — дальше баланс меняется автоматически с каждым доходом и расходом: наличные — от операций «наличные», карта — от операций «безнал». Вклады меняются вручную, переводами («Финансы → Переводы») и операцией «Вклад». Общий баланс: наличные + карта + вклады.</p>`;
   return {title:'Финансы',sub:'Наличные, карта и вклады',html:`${seg}${hero}${cashCard}${cardCard}${hint}`};
 }
 async function balanceHomeCard(){
@@ -1098,6 +1099,26 @@ async function balanceHomeCard(){
   const masked=localStorage.getItem('ga-hide-home-amounts')==='on',show=v=>masked?'••••':v;
   return `<section class="hero"><span class="ctag">Баланс</span><div class="lbl">Общий баланс средств</div><div class="big ${t.total<0?'neg':''}">${show(money(t.total))}</div><div class="duo"><div><span class="lbl">Наличные</span><b>${show(b.cash.set?money(b.cash.current):'—')}</b></div><div><span class="lbl">На карте</span><b>${show(t.card_total!=null?money(t.card_total):'—')}</b></div></div></section>`;
 }
+/* ── Финансы → Переводы: карта↔вклад, карта↔наличные, наличные→карта, вклад→карта ── */
+async function financeTransfers(seg){
+  const [b,mv]=await Promise.all([api('finance/balances'),api('finance/movements')]);
+  const nameOf=ref=>ref==='cash'?'Наличные':ref==='card'?'Карта':(b.deposits.find(d=>'deposit:'+d.id===ref)?.name||'Вклад');
+  const rows=mv.items.map(m=>{
+    const title=m.kind==='deposit'?`${nameOf(m.dst)} · пополнение`:`${nameOf(m.src)} → ${nameOf(m.dst)}`;
+    return `<div class="bal-line"><span class="grow"><b>${esc(title)}</b><small class="muted bal-sub">${esc(dayLabel(dayKey(m.created_at)))}</small></span><b>${money(m.amount)}</b><button class="icon-btn sm" data-a="mv-del" data-id="${m.id}" aria-label="Удалить перевод">${ico('trash')}</button></div>`;
+  }).join('');
+  return {title:'Финансы',sub:'Переводы между картой, наличными и вкладами',html:`${seg}${sectionHead('Новый перевод')}<div class="card"><button class="btn block" data-a="transfer-add">${ico('plus')} Перевести</button></div>${sectionHead('История переводов')}<div class="card">${rows||'<div class="meta">Переводов пока нет.</div>'}</div><p class="meta">Перевод меняет балансы: сумма уходит с одного счёта и попадает на другой. Удаление перевода возвращает суммы обратно.</p>`};
+}
+async function transferForm(b){
+  const opts=[{v:'card>cash',l:'Карта → Наличные'},{v:'cash>card',l:'Наличные → Карта'}];
+  b.deposits.forEach(d=>opts.push({v:'card>deposit:'+d.id,l:`Карта → ${d.name}`},{v:`deposit:${d.id}>card`,l:`${d.name} → Карта`}));
+  return form({title:'Новый перевод',sub:'Сумма спишется с одного счёта и зачислится на другой',fields:[
+    {type:'select',name:'dir',label:'Направление',value:opts[0].v,options:opts},
+    {type:'text',name:'amount',label:'Сумма, ₽',value:'',inputmode:'decimal',placeholder:'0,00',big:true,autofocus:true}
+  ],submit:'Перевести',onSubmit:async v=>{const [src,dst]=String(v.dir).split('>');await send('finance/transfers','POST',{src,dst,amount:v.amount});return 'Перевод выполнен'}});
+}
+A['transfer-add']=async()=>{const b=await api('finance/balances');if(await transferForm(b))render()};
+A['mv-del']=async d=>{if(await confirmDlg({title:'Удалить перевод?',text:'Балансы пересчитаются без него.'})){try{await send('finance/movements/'+d.id,'DELETE');toast('Перевод удалён');render()}catch(e){toast(e.message,'err')}}};
 /* период и категории — общие для «Операций» и «Статистики» (scope: 'ops' | 'stats') */
 const DD_LABEL={ops:'Категории',stats:'Учитывать категории'};
 const fullDate=k=>{const d=new Date(k+'T00:00:00');return isNaN(d)?k:d.toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})};
@@ -1252,7 +1273,7 @@ async function shopping(){
   if(sub==='history'){
     const a=await api('shopping/history');
     return {...head,html:`${chips}<input class="input search-field" placeholder="Поиск по товарам" data-input="filter" data-target="#hisList">
-      ${a.length?`<div class="card list" id="hisList">${a.map(x=>`<details class="stat" data-n="${esc(x.name.toLowerCase())}"><summary class="stat-top"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.count} цен</span></span><b class="amt">${x.min_price==null?'—':money(x.min_price)+(x.min_price!==x.max_price?' — '+money(x.max_price):'')}</b></summary><div class="meta price-history-details">${x.history.map(p=>`${esc(dayKey(p.created_at))}: <b class="text-primary">${money(p.price)}</b>${p.note?` · <span class="pnote">${esc(p.note)}</span>`:''}`).join('<br>')||'Истории нет'}</div><button class="btn danger block history-delete"> data-a="s-del-product" data-id="${x.id}" data-name="${esc(x.name)}">${ico('trash')}Удалить товар из базы</button></details>`).join('')}</div>`:emptyHTML('📈','Истории нет','Цены появятся после первых покупок.')}`};
+      ${a.length?`<div class="card list" id="hisList">${a.map(x=>`<details class="stat" data-n="${esc(x.name.toLowerCase())}"><summary class="stat-top"><span class="grow"><span class="nm">${esc(x.name)}</span><span class="meta">${x.count} цен</span></span><b class="amt">${x.min_price==null?'—':money(x.min_price)+(x.min_price!==x.max_price?' — '+money(x.max_price):'')}</b></summary><div class="meta price-history-details">${x.history.map(p=>`${esc(dayKey(p.created_at))}: <b class="text-primary">${money(p.price)}</b>${p.note?` · <span class="pnote">${esc(p.note)}</span>`:''}`).join('<br>')||'Истории нет'}</div><button class="btn danger block history-delete" data-a="s-del-product" data-id="${x.id}" data-name="${esc(x.name)}">${ico('trash')}Удалить товар из базы</button></details>`).join('')}</div>`:emptyHTML('📈','Истории нет','Цены появятся после первых покупок.')}`};
   }
   if(sub==='receipts'){
     const a=await api('receipts');
@@ -1264,8 +1285,8 @@ async function shopping(){
 }
 async function receiptView(day){
   const r=await api('receipts/'+day);C.rcpt={};r.items.forEach(i=>C.rcpt[i.id]=i);
-  return {title:'Чек',sub:dayLabel(day),back:true,html:`<section class="hero"><div class="lbl">Итого</div><div class="big">${money(Number(r.total)||0)}</div><div class="meta">Позиций: ${r.items.length}</div></section>
-    ${r.items.length?`<div class="card list">${r.items.map(i=>`<button class="item" data-a="r-menu" data-id="${i.id}" data-day="${esc(day)}"><span class="grow"><span class="nm">${esc(i.name)}</span><span class="meta">× ${esc(i.quantity)}</span></span><span class="amt ${i.price==null?'muted':''}">${i.price==null?'без цены':money(Number(i.price)||0)}</span></button>`).join('')}</div>`:emptyHTML('🧾','Чек пуст','Все строки удалены.')}`};
+  return {title:'Чек',sub:dayLabel(day),back:true,html:`<section class="hero"><div class="lbl">Итого</div><div class="big">${rub(r.total)}</div><div class="meta">Позиций: ${r.items.length}</div></section>
+    ${r.items.length?`<div class="card list">${r.items.map(i=>`<button class="item" data-a="r-menu" data-id="${i.id}" data-day="${esc(day)}"><span class="grow"><span class="nm">${esc(i.name)}</span><span class="meta">× ${esc(i.quantity)}</span></span><span class="amt ${i.price==null?'muted':''}">${i.price==null?'без цены':rub(i.price)}</span></button>`).join('')}</div>`:emptyHTML('🧾','Чек пуст','Все строки удалены.')}`};
 }
 
 /* ── Настройки ── */
@@ -1290,14 +1311,21 @@ async function settings(){
   if(settingsTab==='habits')body=`${sectionHead('Отслеживание привычек')}<div class="card home-settings"><button class="home-setting-row" data-a="habit-past-toggle" aria-pressed="${ALLOW_PAST_HABIT_EDITS}"><span>Разрешить менять прошедшие дни</span><i class="home-switch ${ALLOW_PAST_HABIT_EDITS?'on':''}"></i></button></div>`;
   if(settingsTab==='training')body=`${sectionHead('Тренировки')}<div class="card"><div class="field"><label for="trDefaultRest">Отдых по умолчанию, секунд</label><input id="trDefaultRest" class="input" type="number" min="0" max="600" value="${Number(localStorage.getItem('ga-training-rest')||60)}"></div><button class="home-setting-row" data-a="tr-sound-toggle" aria-pressed="${localStorage.getItem('ga-training-sound')!=='off'}"><span>Звуковой сигнал отдыха</span><i class="home-switch ${localStorage.getItem('ga-training-sound')==='off'?'':'on'}"></i></button></div>`;
   if(settingsTab==='guitar')body=`${sectionHead('Гитара')}<div class="card"><div class="field"><label>Темп метронома по умолчанию, BPM</label><input class="input" type="number" min="40" max="220" value="${guitarBpm}" id="setGuitarBpm"></div><div class="field"><label>Размер по умолчанию</label>${styledSelect("guitarMeter",guitarMeter,['2/4','3/4','4/4','5/4','6/8','7/8'].map(x=>({v:x,l:x})),"setGuitarMeter")}</div><p class="meta">Эти значения применяются к метрономe в разделе «Гитара».</p></div>`;
-  if(settingsTab==='notify')body=ns?`${sectionHead('Утренняя сводка')}<div class="card home-settings">
-    <button class="home-setting-row" data-a="notify-toggle" aria-pressed="${!!ns.enabled}"><span>Присылать сводку в Telegram</span><i class="home-switch ${ns.enabled?'on':''}"></i></button>
-    </div>${sectionHead('Расписание по дням')}<div class="card notify-sched">
-    ${['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'].map((d,k)=>{const t=(ns.schedule||{})[String(k)]||'';return `<div class="notify-sched-row"><button class="home-switch ${t?'on':''}" data-a="notify-day-toggle" data-v="${k}" aria-pressed="${!!t}" aria-label="Сводка: ${d}"></button><b class="notify-sched-day">${d}</b><input class="input notify-sched-time" type="time" data-day="${k}" value="${esc(t||'08:00')}" ${t?'':'disabled'} aria-label="Время сводки: ${d}"></div>`}).join('')}
-    </div>${sectionHead('Вечерний отчёт')}<div class="card home-settings"><button class="home-setting-row" data-a="evening-toggle" aria-pressed="${!!ns.evening_enabled}"><span>Присылать вечерний отчёт в 23:00</span><i class="home-switch ${ns.evening_enabled?'on':''}"></i></button><div class="home-setting-row"><span>Время отправки (для всех дней)</span><input class="input notify-eve-time" type="time" value="${esc(ns.evening_time||'23:00')}" aria-label="Время вечернего отчёта" ${ns.evening_enabled?'':'disabled'}></div></div><div class="card"><button class="btn block" data-a="notify-test">${ico('bell')} Отправить утреннюю сводку сейчас</button><button class="btn block" data-a="notify-test-evening" style="margin-top:8px">${ico('bell')} Отправить вечернюю сводку сейчас</button></div>
+  if(settingsTab==='notify')body=ns?`<div class="card home-settings">
+    <button class="home-setting-row" data-a="notify-toggle" aria-pressed="${!!ns.enabled}"><span>Присылать утреннюю сводку</span><i class="home-switch ${ns.enabled?'on':''}"></i></button>
+    <button class="home-setting-row" data-a="evening-toggle" aria-pressed="${!!ns.evening_enabled}"><span>Присылать вечерний отчёт</span><i class="home-switch ${ns.evening_enabled?'on':''}"></i></button>
+    </div>${sectionHead('Расписание утренней сводки')}<div class="card notify-sched">
+    ${NOTIFY_DAYS.map((d,k)=>{const t=(ns.schedule||{})[String(k)]||'';return `<div class="notify-sched-row"><button class="home-switch ${t?'on':''}" data-a="notify-day-toggle" data-v="${k}" aria-pressed="${!!t}" aria-label="Утренняя сводка: ${d}"></button><b class="notify-sched-day">${d}</b><input class="input notify-sched-time" type="time" data-day="${k}" value="${esc(t||'08:00')}" ${t?'':'disabled'} aria-label="Время утренней сводки: ${d}"></div>`}).join('')}
+    </div>${sectionHead('Расписание вечернего отчёта')}<div class="card notify-sched">
+    ${NOTIFY_DAYS.map((d,k)=>{const t=(ns.evening_schedule||{})[String(k)]||'';return `<div class="notify-sched-row"><button class="home-switch ${t?'on':''}" data-a="evening-day-toggle" data-v="${k}" aria-pressed="${!!t}" aria-label="Вечерний отчёт: ${d}"></button><b class="notify-sched-day">${d}</b><input class="input notify-eve-sched-time" type="time" data-eday="${k}" value="${esc(t||'23:00')}" ${t?'':'disabled'} aria-label="Время вечернего отчёта: ${d}"></div>`}).join('')}
+    </div>
+    <div class="card">
+      <button class="btn block" data-a="notify-test">${ico('bell')} Отправить утреннюю сводку сейчас</button>
+      <button class="btn block" data-a="notify-test-evening" style="margin-top:8px">${ico('bell')} Отправить вечерний отчёт сейчас</button>
+    </div>
     ${ns.bot_available?'':'<p class="meta">Бот сейчас недоступен для отправки из Mini App — сводка придёт по расписанию, пока бот запущен.</p>'}
-    <p class="meta">Включите нужные дни и задайте для каждого своё время. В сводке: планы на сегодня из трекера привычек и задачи на сегодня и на завтра. Бот редактирует одно и то же сообщение, а не присылает новое каждый день.</p>`
-    :`${sectionHead('Утренняя сводка')}<div class="card"><div class="meta">Не удалось загрузить настройки. Откройте раздел заново.</div></div>`;
+    <p class="meta">Для каждого дня включите отправку и задайте своё время. Вечерний отчёт — за текущий день, без утренней сводки и без финансов. Бот присылает новое сообщение и удаляет предыдущее.</p>`
+    :`${sectionHead('Уведомления')}<div class="card"><div class="meta">Не удалось загрузить настройки. Откройте раздел заново.</div></div>`;
   if(settingsTab==='data')body=`${sectionHead('Данные приложения')}<div class="card"><div class="nm">Резервная копия</div><div class="meta backup-copy">Скачать копию текущей базы данных.</div><button class="btn block" data-a="backup">${ico('down')} Скачать копию</button></div>`;
   return {title:'Настройки',sub:'Настройки приложения и разделов',html:`<div class="settings-tabs" role="tablist">${groups.map(([v,l,s,ic])=>`<button role="tab" aria-selected="${settingsTab===v}" aria-label="${l}" class="${settingsTab===v?'on':''}" data-a="settings-tab" data-v="${v}"><span class="stab-ic">${ico(ic)}</span><span>${s}</span></button>`).join('')}</div>${body}`,after:()=>{const f=$('#setForm');if(f){bindForm(f,fields);f.addEventListener('submit',async e=>{e.preventDefault();try{await savePrinterSettings(collect(f));toast('Настройки сохранены');hap()}catch(err){toast(err.message,'err')}})}const rest=$('#trDefaultRest');rest?.addEventListener('change',()=>localStorage.setItem('ga-training-rest',String(Math.max(0,Number(rest.value)||0))));const bpm=$('#setGuitarBpm');bpm?.addEventListener('change',()=>{guitarBpm=Math.max(40,Math.min(220,Number(bpm.value)||82));localStorage.setItem('ga-guitar-bpm',String(guitarBpm))});const meter=$('[name="guitarMeter"]');meter?.addEventListener('change',()=>{guitarMeter=meter.value;localStorage.setItem('ga-guitar-meter',guitarMeter)});$$('.notify-sched-time').forEach(inp=>inp.addEventListener('change',async()=>{try{const cur=await api('notify/summary'),schedule={...(cur.schedule||{})};if(schedule[inp.dataset.day]!==undefined){schedule[inp.dataset.day]=inp.value;await send('notify/summary','PATCH',{schedule});toast('Время сводки сохранено');hap()}}catch(err){toast(err.message,'err')}}));const evt=$('.notify-eve-time');evt?.addEventListener('change',async()=>{try{await send('notify/summary','PATCH',{evening_time:evt.value});toast('Время вечернего отчёта сохранено');hap()}catch(err){toast(err.message,'err')}})}};
 }
@@ -1418,9 +1446,11 @@ async function finResetFlow(){
   try{await send('finance/crypto/reset','POST',{confirm:'reset'});clearFinKey();FIN.setup=false;toast('Защита сброшена');render()}catch(e){toast(e.message,'err')}
 }
 /* утренняя сводка */
+const NOTIFY_DAYS=['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
 A['notify-toggle']=async()=>{try{const cur=await api('notify/summary');await send('notify/summary','PATCH',{enabled:!cur.enabled});render()}catch(e){toast(e.message,'err')}};
 A['notify-day-toggle']=async d=>{try{const cur=await api('notify/summary'),k=String(d.v),schedule={...(cur.schedule||{})};if(schedule[k])delete schedule[k];else schedule[k]=$(`.notify-sched-time[data-day="${k}"]`)?.value||'08:00';await send('notify/summary','PATCH',{schedule});render()}catch(e){toast(e.message,'err')}};
 A['evening-toggle']=async()=>{try{const cur=await api('notify/summary');await send('notify/summary','PATCH',{evening_enabled:!cur.evening_enabled});render()}catch(e){toast(e.message,'err')}};
+A['evening-day-toggle']=async d=>{try{const cur=await api('notify/summary'),k=String(d.v),schedule={...(cur.evening_schedule||{})};if(schedule[k])delete schedule[k];else schedule[k]=$(`.notify-eve-sched-time[data-eday="${k}"]`)?.value||'23:00';await send('notify/summary','PATCH',{evening_schedule:schedule});render()}catch(e){toast(e.message,'err')}};
 A['notify-test']=async()=>{try{const r=await send('notify/summary/test','POST');toast(`Утренняя сводка: ${r.result}`);hap()}catch(e){toast(e.message||'Не удалось отправить утреннюю сводку','err')}};
 A['notify-test-evening']=async()=>{try{const r=await send('notify/summary/evening/test','POST');toast(`Вечерняя сводка: ${r.result}`);hap()}catch(e){toast(e.message||'Не удалось отправить вечернюю сводку','err')}};
 A['section-toggle']=d=>{ENABLED_SECTIONS[d.v]=!ENABLED_SECTIONS[d.v];try{localStorage.setItem('ga-enabled-sections',JSON.stringify(ENABLED_SECTIONS))}catch{}if(S.tab===d.v)S.tab='home';NAV_EXPANDED=false;buildTabbar();render()};
@@ -1451,23 +1481,33 @@ A['stat-open']=async d=>{
   const rows=list.map(t=>`<div class="item"><span class="grow"><span class="nm">${esc(dayLabel(dayKey(t.created_at)))}</span><span class="meta">${esc([t.custom_title&&t.custom_title!==d.title?t.custom_title:null,methods[t.method],timeOf(t.created_at)].filter(Boolean).join(' · '))}</span></span><span class="amt ${inc?'pos':''}">${inc?'+':'−'}${money(t.amount)}</span></div>`).join('');
   openSheet({title:`${catIcon[d.cat]||''} ${name}`.trim(),sub:`${perTitle('stats')} · ${list.length} опер. · ${money(total)}`,html:list.length?`<div class="card list no-bottom-margin">${rows}</div>${list.length>=500?'<div class="hint">Показаны последние 500 операций.</div>':''}`:emptyHTML('🧾','Операций нет','В этом периоде записей не найдено.')});
 };
-function txForm(t,kind='expense'){
+async function txForm(t,kind='expense'){
   const edit=!!t;
+  // Список вкладов нужен только для новой операции «Вклад»; без доступа к суммам список пуст.
+  let deps=[];
+  if(!edit){try{deps=(await api('finance/balances',{quiet:true})).deposits||[]}catch{deps=[]}}
   const fields=[
-    {type:'seg',name:'kind',label:'Тип',value:t?.kind||kind,options:[{v:'expense',l:'Расход'},{v:'income',l:'Доход'}]},
+    {type:'seg',name:'kind',label:'Тип',value:t?.kind||kind,options:[{v:'expense',l:'Расход'},{v:'income',l:'Доход'},...(edit?[]:[{v:'deposit',l:'Вклад'}])]},
     {type:'text',name:'amount',label:'Сумма, ₽',value:t?String(t.amount/100):'',inputmode:'decimal',placeholder:'0,00',big:true,autofocus:!edit},
-    {type:'chips',name:'category',label:'Категория',value:txCatValue(t),options:txCatOptions(t?.kind||kind),dynamicOptions:v=>{
+    {type:'select',name:'deposit_id',label:'Вклад',value:String(deps[0]?.id??''),options:deps.map(d=>({v:String(d.id),l:d.name})),showIf:v=>v.kind==='deposit'},
+    {type:'chips',name:'category',label:'Категория',value:txCatValue(t),options:txCatOptions(t?.kind||kind),showIf:v=>v.kind!=='deposit',dynamicOptions:v=>{
       // Свои категории фильтруются по типу операции; текущая категория редактируемой
       // операции остаётся в списке, даже если её тип с тех пор изменился.
       const opts=txCatOptions(v.kind),cur=txCatValue(t);
       if(edit&&String(cur).startsWith('c')&&!opts.some(o=>String(o.v)===String(cur))){const fc=finCatById(cur);if(fc)opts.push({v:'c'+fc.id,l:fc.name,icon:fc.emoji})}
       return opts;
     }},
-    {type:'text',name:'title',label:'Название',value:t?.custom_title||'',placeholder:'Например: подарок',showIf:v=>v.category==='other'},
-    methodField(t?.method||'cash')
+    {type:'text',name:'title',label:'Название',value:t?.custom_title||'',placeholder:'Например: подарок',showIf:v=>v.kind!=='deposit'&&v.category==='other'},
+    {...methodField(t?.method||'cash'),showIf:v=>v.kind!=='deposit'}
   ];
   if(edit)fields.push({type:'date',name:'date',label:'Дата',value:dayKey(t.created_at)});
   return form({title:edit?'Изменить операцию':'Новая операция',fields,submit:edit?'Сохранить':'Добавить',onSubmit:async v=>{
+    if(v.kind==='deposit'){
+      // «Вклад»: сумма всегда прибавляется к вкладу; карта и наличные не меняются.
+      if(!v.deposit_id)throw Error('Сначала добавьте вклад в «Финансы → Баланс»');
+      await send('finance/deposit-topups','POST',{deposit_id:v.deposit_id,amount:v.amount});
+      return 'Сумма добавлена на вклад';
+    }
     // Своя категория (v вида «c7») на сервере хранится как «Другое» с названием категории.
     const fc=finCatById(v.category),category=fc?'other':v.category,title=fc?fc.name:v.category==='other'?v.title:'';
     if(edit){await send('transactions/'+t.id,'PATCH',{amount:v.amount,title,category,method:v.method,date:v.date});return 'Операция обновлена'}
@@ -1664,7 +1704,16 @@ document.addEventListener('click',async e=>{
   try{await fn(el.dataset,el,e)}catch(err){toast(err.message,'err')}
   finally{delete el.dataset.busy}
 });
-document.addEventListener('change',e=>{
+document.addEventListener('change',async e=>{
+  // Время расписания сводок: сохраняем, если день включён (выключенный день поле не редактирует).
+  const st=e.target.closest?.('.notify-sched-time,.notify-eve-sched-time');
+  if(st){
+    const morning=st.classList.contains('notify-sched-time'),key=morning?'schedule':'evening_schedule',k=String(morning?st.dataset.day:st.dataset.eday);
+    if(!/^\d\d:\d\d$/.test(st.value))return;
+    try{const cur=await api('notify/summary');const schedule={...(cur[key]||{})};if(!schedule[k])return;schedule[k]=st.value;await send('notify/summary','PATCH',{[key]:schedule});render()}
+    catch(err){toast(err.message,'err')}
+    return;
+  }
   const el=e.target.closest('[data-change="range"]');if(!el)return;
   const p=S.per[el.dataset.scope];p[el.dataset.k]=el.value;
   if(p.start&&p.end&&p.start>p.end){if(el.dataset.k==='start')p.end=p.start;else p.start=p.end}

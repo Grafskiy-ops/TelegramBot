@@ -554,6 +554,7 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         cfg["bot_available"] = bot is not None
         cfg["evening_enabled"] = evening["enabled"]
         cfg["evening_time"] = evening["time"]
+        cfg["evening_schedule"] = evening["schedule"]
         return cfg
 
     @app.patch("/api/notify/summary")
@@ -584,13 +585,25 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
                 schedule = {k: time_value for k in schedule}
         evening = await summary_service.get_evening_settings(db.conn)
         evening_enabled = bool(b.get("evening_enabled", evening["enabled"]))
-        evening_time = evening["time"]
-        if "evening_time" in b:
+        evening_schedule = dict(evening["schedule"])
+        if "evening_schedule" in b:
+            # Вечерний отчёт: своё время для каждого дня недели; дня нет — отчёта в этот день нет.
+            raw = b["evening_schedule"]
+            if not isinstance(raw, dict): raise HTTPException(422, "Расписание вечернего отчёта должно быть объектом «день: время»")
+            evening_schedule = {}
+            for k, v in raw.items():
+                if str(k) not in {"0","1","2","3","4","5","6"}: raise HTTPException(422, "Дни недели должны быть числами от 0 до 6")
+                v = str(v).strip()
+                if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v): raise HTTPException(422, "Время вечернего отчёта укажите в формате ЧЧ:ММ")
+                evening_schedule[str(k)] = v
+        elif "evening_time" in b:
             evening_time = str(b["evening_time"]).strip()
             if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", evening_time): raise HTTPException(422, "Время вечерней сводки укажите в формате ЧЧ:ММ")
+            evening_schedule = {str(d): evening_time for d in range(7)}  # старый формат: одно время для всех дней
+        if evening_enabled and not evening_schedule: raise HTTPException(422, "Выберите хотя бы один день для вечернего отчёта")
         async with db.transaction() as c:
             await summary_service.save_notify_settings(c, enabled=enabled, schedule=schedule)
-            await summary_service.save_evening_settings(c, enabled=evening_enabled, time_value=evening_time)
+            await summary_service.save_evening_settings(c, enabled=evening_enabled, schedule=evening_schedule)
         return {"ok": True}
 
     async def _send_now_api(kind: str):
@@ -604,12 +617,12 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
 
     @app.post("/api/notify/summary/test")
     async def test_morning_summary():
-        """Утренняя сводка прямо сейчас: редактирует общее сообщение (или шлёт новое)."""
+        """Утренняя сводка прямо сейчас: присылает новое сообщение, старое удаляет."""
         return await _send_now_api("morning")
 
     @app.post("/api/notify/summary/evening/test")
     async def test_evening_summary():
-        """Вечерний отчёт прямо сейчас: дописывается в то же общее сообщение."""
+        """Вечерний отчёт прямо сейчас: присылает новое сообщение, старое удаляет."""
         return await _send_now_api("evening")
 
     @app.get("/api/recipes")
@@ -1094,7 +1107,7 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         now=datetime.now().isoformat(timespec="seconds")
         async with db.transaction() as c:
             # Перешифровываем существующие открытые суммы; «lost» не трогаем.
-            for table in ("transactions","finance_accounts"):
+            for table in ("transactions","finance_accounts","finance_movements"):
                 async with c.execute(f"SELECT id,amount FROM {table}") as q: rows=await q.fetchall()
                 for r in rows:
                     if isinstance(r["amount"],int):
@@ -1131,6 +1144,7 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
             await c.execute("DELETE FROM finance_crypto WHERE id=1")
             await c.execute("UPDATE transactions SET amount=? WHERE amount LIKE 'enc:v1:%'",(fin_crypto.LOST_MARK,))
             await c.execute("UPDATE finance_accounts SET amount=? WHERE amount LIKE 'enc:v1:%'",(fin_crypto.LOST_MARK,))
+            await c.execute("UPDATE finance_movements SET amount=? WHERE amount LIKE 'enc:v1:%'",(fin_crypto.LOST_MARK,))
         await db.vacuum()
         return {"ok":True}
 
@@ -1139,17 +1153,27 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
     # текущий баланс = заданная сумма + доходы − расходы, записанные ПОСЛЕ T:
     # наличные меняются от операций 'cash', карта — от операций 'cashless'.
     # Вклады ведутся вручную и операциями не меняются. Суммы хранятся в копейках.
-    async def balance_current(method, row, key):
-        """Текущий баланс = заданная сумма + доходы − расходы после updated_at."""
+    async def balance_current(method, row, key, ref):
+        """Текущий баланс = заданная сумма + доходы − расходы + переводы/пополнения после updated_at.
+
+        method — способ оплаты операций (None для вкладов); ref — счёт в движениях:
+        'cash', 'card' или 'deposit:<id>'."""
         if row is None: return None
         base=dec_amount(key,row["amount"])
         if base is None: return None
         delta=0
-        async with db.conn.execute("SELECT kind,amount FROM transactions WHERE method=? AND created_at>?",(method,row["updated_at"])) as c:
+        if method is not None:
+            async with db.conn.execute("SELECT kind,amount FROM transactions WHERE method=? AND created_at>?",(method,row["updated_at"])) as c:
+                for r in await c.fetchall():
+                    value=dec_amount(key,r["amount"])
+                    if value is None: continue
+                    delta+=value if r["kind"]=="income" else -value
+        async with db.conn.execute("SELECT src,dst,amount FROM finance_movements WHERE (src=? OR dst=?) AND created_at>?",(ref,ref,row["updated_at"])) as c:
             for r in await c.fetchall():
                 value=dec_amount(key,r["amount"])
                 if value is None: continue
-                delta+=value if r["kind"]=="income" else -value
+                if r["dst"]==ref: delta+=value
+                if r["src"]==ref: delta-=value
         return base+delta
 
     @app.get("/api/finance/balances")
@@ -1159,9 +1183,9 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
         cash=next((r for r in rows if r["kind"]=="cash"),None)
         card=next((r for r in rows if r["kind"]=="card"),None)
         deposits=[r for r in rows if r["kind"]=="deposit"]
-        cash_cur=await balance_current("cash",cash,key)
-        card_cur=await balance_current("cashless",card,key)
-        dep_list=[{"id":r["id"],"name":r["name"],"amount":dec_amount(key,r["amount"])} for r in deposits]
+        cash_cur=await balance_current("cash",cash,key,"cash")
+        card_cur=await balance_current("cashless",card,key,"card")
+        dep_list=[{"id":r["id"],"name":r["name"],"amount":await balance_current(None,r,key,f"deposit:{r['id']}")} for r in deposits]
         dep_sum=sum(d["amount"] or 0 for d in dep_list)
         card_total=None if card_cur is None and not deposits else (card_cur or 0)+dep_sum
         return {
@@ -1219,8 +1243,67 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
     @app.delete("/api/finance/deposits/{did}")
     async def delete_deposit(did:int,request:Request):
         await fin_key(request)
-        async with db.transaction() as c: cur=await c.execute("DELETE FROM finance_accounts WHERE id=? AND kind='deposit'",(did,))
-        if not cur.rowcount: raise HTTPException(404,"Вклад не найден")
+        async with db.transaction() as c:
+            cur=await c.execute("DELETE FROM finance_accounts WHERE id=? AND kind='deposit'",(did,))
+            if not cur.rowcount: raise HTTPException(404,"Вклад не найден")
+            await c.execute("DELETE FROM finance_movements WHERE src=? OR dst=?",(f"deposit:{did}",f"deposit:{did}"))
+        return {"ok":True}
+
+    # ── Переводы между картой, наличными и вкладами ──────────────────────────
+    # Допустимые направления: карта→вклад, карта→наличные, наличные→карта, вклад→карта.
+    # Счёт задаётся строкой: 'cash', 'card' или 'deposit:<id>'.
+    async def _account_exists(ref: str) -> bool:
+        if ref in ("cash","card"):
+            kind = ref
+            async with db.conn.execute("SELECT 1 FROM finance_accounts WHERE kind=?",(kind,)) as c: return await c.fetchone() is not None
+        if ref.startswith("deposit:") and ref[8:].isdigit():
+            async with db.conn.execute("SELECT 1 FROM finance_accounts WHERE kind='deposit' AND id=?",(int(ref[8:]),)) as c: return await c.fetchone() is not None
+        return False
+
+    def _is_deposit_ref(ref: str) -> bool:
+        return ref.startswith("deposit:")
+
+    @app.get("/api/finance/movements")
+    async def list_movements(request:Request):
+        key=await fin_key(request)
+        async with db.conn.execute("SELECT id,kind,src,dst,amount,created_at FROM finance_movements ORDER BY created_at DESC,id DESC LIMIT 60") as c: rows=await c.fetchall()
+        return {"items":[{"id":r["id"],"kind":r["kind"],"src":r["src"],"dst":r["dst"],"amount":dec_amount(key,r["amount"]),"created_at":r["created_at"]} for r in rows]}
+
+    @app.post("/api/finance/transfers")
+    async def add_transfer(request:Request):
+        b=await request.json()
+        src=str(b.get("src","")); dst=str(b.get("dst",""))
+        allowed=(src=="card" and (dst=="cash" or _is_deposit_ref(dst))) or (src=="cash" and dst=="card") or (_is_deposit_ref(src) and dst=="card")
+        if not allowed: raise HTTPException(422,"Такой перевод не поддерживается")
+        amount=_cents(b.get("amount",0),allow_zero=False)
+        if amount<=0: raise HTTPException(422,"Сумма перевода должна быть больше нуля")
+        for ref in (src,dst):
+            if not await _account_exists(ref): raise HTTPException(422,"Сначала задайте баланс счёта или выберите вклад")
+        key=await fin_key(request)
+        now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            cur=await c.execute("INSERT INTO finance_movements(kind,src,dst,amount,created_at) VALUES('transfer',?,?,?,?)",(src,dst,fin_crypto.encrypt_amount(key,to_cents(amount)),now))
+        return {"id":cur.lastrowid}
+
+    @app.post("/api/finance/deposit-topups")
+    async def add_deposit_topup(request:Request):
+        # Операция «Вклад»: сумма всегда прибавляется к выбранному вкладу; карта и наличные не меняются.
+        b=await request.json()
+        dst=f"deposit:{b.get('deposit_id')}" if str(b.get("deposit_id","")).isdigit() else ""
+        if not await _account_exists(dst): raise HTTPException(422,"Выберите вклад")
+        amount=_cents(b.get("amount",0),allow_zero=False)
+        if amount<=0: raise HTTPException(422,"Сумма должна быть больше нуля")
+        key=await fin_key(request)
+        now=datetime.now().isoformat(timespec="seconds")
+        async with db.transaction() as c:
+            cur=await c.execute("INSERT INTO finance_movements(kind,src,dst,amount,created_at) VALUES('deposit',NULL,?,?,?)",(dst,fin_crypto.encrypt_amount(key,to_cents(amount)),now))
+        return {"id":cur.lastrowid}
+
+    @app.delete("/api/finance/movements/{mid}")
+    async def delete_movement(mid:int,request:Request):
+        await fin_key(request)
+        async with db.transaction() as c: cur=await c.execute("DELETE FROM finance_movements WHERE id=?",(mid,))
+        if not cur.rowcount: raise HTTPException(404,"Операция не найдена")
         return {"ok":True}
 
 

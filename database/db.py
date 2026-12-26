@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 16
+SCHEMA_VERSION = 17
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -88,6 +88,8 @@ MIGRATIONS: dict[int, str] = {
     14: "SELECT 1",  # v15 tables are created by SCHEMA below after migrations.
     # v16: вечерняя сводка (таблица evening_summary).
     15: "SELECT 1",  # v16 tables are created by SCHEMA below after migrations.
+    # v17: расписание вечернего отчёта по дням и движения денег (переводы, вклады).
+    16: "ALTER TABLE evening_summary ADD COLUMN times_json TEXT",
 }
 
 # ----------------------------------------------------------------------------------
@@ -374,6 +376,7 @@ CREATE TABLE IF NOT EXISTS evening_summary (
     enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
     time TEXT NOT NULL DEFAULT '23:00',
     last_date TEXT,
+    times_json TEXT,
     updated_at TEXT NOT NULL DEFAULT ''
 );
 """
@@ -389,6 +392,21 @@ CREATE TABLE IF NOT EXISTS notify_settings (
     message_date TEXT,
     updated_at TEXT NOT NULL DEFAULT ''
 );
+"""
+
+MOVEMENT_TABLES = """
+-- Движения денег между счетами: переводы (карта/наличные/вклад) и пополнения вкладов.
+-- src/dst: 'cash', 'card', 'deposit:<id>'; src пустой у пополнения вклада.
+-- amount — копейки или зашифрованное значение (enc:v1:...), поэтому без типа колонки.
+CREATE TABLE IF NOT EXISTS finance_movements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('transfer', 'deposit')),
+    src TEXT,
+    dst TEXT NOT NULL,
+    amount NOT NULL,
+    created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_finance_movements_created ON finance_movements(created_at);
 """
 
 BALANCE_TABLES = """
@@ -417,7 +435,7 @@ CREATE TABLE IF NOT EXISTS finance_crypto (
 );
 """
 
-SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES + EVENING_TABLES + BALANCE_TABLES + FINANCE_CRYPTO_TABLES
+SCHEMA = FINANCE_TABLES + PRINTER_TABLES + SHOPPING_TABLES + TASKS_TABLES + RECIPES_TABLES + GUITAR_TABLES + TRAINING_TABLES + HABITS_TABLES + FINANCE_CATEGORY_TABLES + NOTIFY_TABLES + EVENING_TABLES + MOVEMENT_TABLES + BALANCE_TABLES + FINANCE_CRYPTO_TABLES
 
 
 class Database:
