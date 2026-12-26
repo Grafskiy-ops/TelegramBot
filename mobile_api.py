@@ -731,7 +731,9 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
                 "UPDATE guitar_songs SET title=?,artist=?,chords_json=?,lyrics=?,notes=?,capo=?,transpose=?,updated_at=? WHERE id=?",
                 (title, artist, json.dumps(chords, ensure_ascii=False), lyrics, notes, capo, transpose, now, song_id),
             )
-        return {"ok": True}
+        # Возвращаем полную запись, как POST: фронтенд кладёт ответ прямо в список песен.
+        async with db.conn.execute("SELECT * FROM guitar_songs WHERE id=?", (song_id,)) as c:
+            return guitar_song_payload(await c.fetchone())
 
     @app.delete("/api/guitar/songs/{song_id}")
     async def delete_guitar_song(song_id: int):
