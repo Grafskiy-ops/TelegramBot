@@ -1117,8 +1117,6 @@ async function transferForm(b){
     {type:'text',name:'amount',label:'Сумма, ₽',value:'',inputmode:'decimal',placeholder:'0,00',big:true,autofocus:true}
   ],submit:'Перевести',onSubmit:async v=>{const [src,dst]=String(v.dir).split('>');await send('finance/transfers','POST',{src,dst,amount:v.amount});return 'Перевод выполнен'}});
 }
-A['transfer-add']=async()=>{const b=await api('finance/balances');if(await transferForm(b))render()};
-A['mv-del']=async d=>{if(await confirmDlg({title:'Удалить перевод?',text:'Балансы пересчитаются без него.'})){try{await send('finance/movements/'+d.id,'DELETE');toast('Перевод удалён');render()}catch(e){toast(e.message,'err')}}};
 /* период и категории — общие для «Операций» и «Статистики» (scope: 'ops' | 'stats') */
 const DD_LABEL={ops:'Категории',stats:'Учитывать категории'};
 const fullDate=k=>{const d=new Date(k+'T00:00:00');return isNaN(d)?k:d.toLocaleDateString('ru-RU',{day:'numeric',month:'short',year:'numeric'})};
@@ -1461,6 +1459,8 @@ A.go=d=>{S.tab=d.tab;S.view=null;if(d.sub)S.sub[d.tab]=d.sub;if(d.filter)S.workF
 
 /* финансы */
 A['fin-sub']=(d,el)=>{S.sub.finance=d.v;el?.parentElement?.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===el));render()};
+A['transfer-add']=async()=>{const b=await api('finance/balances');if(await transferForm(b))render()};
+A['mv-del']=async d=>{if(await confirmDlg({title:'Удалить перевод?',text:'Балансы пересчитаются без него.'})){try{await send('finance/movements/'+d.id,'DELETE');toast('Перевод удалён');render()}catch(e){toast(e.message,'err')}}};
 A.month=d=>{S.month=shiftMonth(S.month,+d.d);render()};
 A['tx-kind']=d=>{S.txKind=d.v;render()};
 A['ptx-kind']=d=>{S.ptxKind=d.v;render()};
