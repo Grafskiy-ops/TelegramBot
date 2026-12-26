@@ -13,7 +13,7 @@ from database.money import to_cents
 # Версия схемы лежит в самой базе (PRAGMA user_version). Базу создаёт бот при первом
 # запуске. Меняете схему - поднимите номер и либо пересоздайте файл storage/database.db,
 # либо добавьте миграцию в MIGRATIONS (ключ - версия, С КОТОРОЙ она обновляет базу).
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 
 # Миграции: версия N -> N + 1. Выполняются при запуске по цепочке, пока база не
 # дойдёт до SCHEMA_VERSION, поэтому данные существующей базы сохраняются.
@@ -90,6 +90,8 @@ MIGRATIONS: dict[int, str] = {
     15: "SELECT 1",  # v16 tables are created by SCHEMA below after migrations.
     # v17: расписание вечернего отчёта по дням и движения денег (переводы, вклады).
     16: "ALTER TABLE evening_summary ADD COLUMN times_json TEXT",
+    # v18: город для прогноза погоды в утренней сводке; таблица app_state (служебные даты).
+    17: "ALTER TABLE notify_settings ADD COLUMN weather_city TEXT NOT NULL DEFAULT ''",
 }
 
 # ----------------------------------------------------------------------------------
@@ -390,7 +392,13 @@ CREATE TABLE IF NOT EXISTS notify_settings (
     times_json TEXT NOT NULL DEFAULT '{}',
     message_id INTEGER,
     message_date TEXT,
+    weather_city TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT ''
+);
+-- Служебные значения (например, дата последнего переноса задач на новый день).
+CREATE TABLE IF NOT EXISTS app_state (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT ''
 );
 """
 

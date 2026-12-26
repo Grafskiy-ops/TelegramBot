@@ -17,6 +17,7 @@ import aiosqlite
 from aiogram import Bot
 
 from config import Settings
+from services import weather
 
 logger = logging.getLogger(__name__)
 
@@ -49,12 +50,12 @@ async def get_notify_settings(conn: aiosqlite.Connection) -> dict:
     расписании — сводка в этот день не приходит.
     """
     async with conn.execute(
-        "SELECT enabled,time,days_json,times_json,message_id,message_date FROM notify_settings WHERE id=1"
+        "SELECT enabled,time,days_json,times_json,message_id,message_date,weather_city FROM notify_settings WHERE id=1"
     ) as c:
         row = await c.fetchone()
     if not row:
         return {"enabled": False, "time": DEFAULT_TIME, "days": [], "schedule": {},
-                "message_id": None, "message_date": None}
+                "message_id": None, "message_date": None, "weather_city": ""}
     default_time = row["time"] if _valid_time(row["time"]) else DEFAULT_TIME
     schedule: dict[str, str] = {}
     # Основной формат (v13): своё время для каждого дня.
@@ -75,7 +76,18 @@ async def get_notify_settings(conn: aiosqlite.Connection) -> dict:
         schedule = {str(d): default_time for d in days}
     return {"enabled": bool(row["enabled"]), "time": default_time,
             "days": sorted(int(k) for k in schedule), "schedule": schedule,
-            "message_id": row["message_id"], "message_date": row["message_date"]}
+            "message_id": row["message_id"], "message_date": row["message_date"],
+            "weather_city": row["weather_city"] or ""}
+
+
+async def save_weather_city(conn: aiosqlite.Connection, city: str) -> None:
+    """Город для прогноза погоды в утренней сводке; пустая строка — погоды нет."""
+    now = datetime.now().isoformat(timespec="seconds")
+    await conn.execute(
+        "INSERT INTO notify_settings (id, weather_city, updated_at) VALUES (1, ?, ?) "
+        "ON CONFLICT(id) DO UPDATE SET weather_city=excluded.weather_city, updated_at=excluded.updated_at",
+        (city, now),
+    )
 
 
 async def save_notify_settings(conn: aiosqlite.Connection, *, enabled: bool, schedule: dict[str, str]) -> None:
@@ -118,6 +130,15 @@ async def build_summary_text(conn: aiosqlite.Connection, today: date) -> str:
     dow = str(today.weekday())
 
     lines = [f"🌅 <b>Доброе утро! Сводка на {format_date_ru(today)}</b>"]
+
+    # Погода на сегодня — только если город задан в настройках уведомлений.
+    cfg = await get_notify_settings(conn)
+    if cfg["weather_city"]:
+        fc = await weather.today_forecast(cfg["weather_city"])
+        if fc:
+            lines.append(f"🌤 <b>Погода — {_esc(fc['city'])}</b>: {_esc(weather.format_forecast_line(fc))}")
+        else:
+            lines.append(f"🌤 <i>Погода для «{_esc(cfg['weather_city'])}» сейчас недоступна</i>")
 
     # Планы на сегодня — из трекера привычек (обязательные и «по желанию»).
     async with conn.execute(
@@ -377,6 +398,41 @@ async def maybe_send_evening(bot: Bot, db, settings: Settings, now: datetime | N
 RETRY_SECONDS = 300  # после ошибки отправки ждём 5 минут, а не пытаемся каждые 30 секунд
 
 
+ROLLOVER_KEY = "tasks_rollover_date"
+
+
+async def roll_over_tasks_if_new_day(db, now: datetime | None = None) -> int:
+    """В 00:00 (первая проверка после полуночи) переносит невыполненные задачи,
+    у которых срок — вчера, на сегодня. Возвращает число перенесённых задач.
+
+    Дата последнего переноса хранится в app_state, поэтому за один день перенос
+    выполняется один раз, даже если бот перезапускали. Задачи со сроком раньше
+    вчера не трогаются.
+    """
+    now = now or datetime.now()
+    today = now.date()
+    yesterday = today - timedelta(days=1)
+    async with db.conn.execute("SELECT value FROM app_state WHERE key=?", (ROLLOVER_KEY,)) as c:
+        row = await c.fetchone()
+    if row and row["value"] == today.isoformat():
+        return 0
+    stamp = now.isoformat(timespec="seconds")
+    async with db.transaction() as c:
+        cur = await c.execute(
+            "UPDATE tasks SET due_date=?, updated_at=? WHERE is_done=0 AND due_date=?",
+            (today.isoformat(), stamp, yesterday.isoformat()),
+        )
+        moved = cur.rowcount
+        await c.execute(
+            "INSERT INTO app_state (key, value) VALUES (?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (ROLLOVER_KEY, today.isoformat()),
+        )
+    if moved:
+        logger.info("Перенос задач на %s: перенесено %d", today.isoformat(), moved)
+    return moved
+
+
 async def summary_loop(bot: Bot, db, settings: Settings, poll_seconds: int = 30) -> None:
     """Фоновый цикл бота: раз в poll_seconds проверяет утреннюю и вечернюю сводки."""
     morning = await get_notify_settings(db.conn)
@@ -392,6 +448,12 @@ async def summary_loop(bot: Bot, db, settings: Settings, poll_seconds: int = 30)
     retry_at = {"утреннюю": 0.0, "вечернюю": 0.0}
     senders = (("утреннюю", maybe_send_summary), ("вечернюю", maybe_send_evening))
     while True:
+        try:
+            await roll_over_tasks_if_new_day(db)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Не удалось перенести задачи на новый день — повтор при следующей проверке")
         for name, send in senders:
             if time.monotonic() < retry_at[name]:
                 continue

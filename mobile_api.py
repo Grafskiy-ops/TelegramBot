@@ -24,6 +24,7 @@ from pypdf import PdfReader
 from starlette.background import BackgroundTask
 
 from config import Settings
+from services import weather as weather_service
 from database import people as people_db
 from database import printer_settings as printer_settings_db
 from database import shopping as shopping_db
@@ -601,9 +602,18 @@ def create_app(db, settings: Settings, bot: Bot | None = None) -> FastAPI:
             if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", evening_time): raise HTTPException(422, "Время вечерней сводки укажите в формате ЧЧ:ММ")
             evening_schedule = {str(d): evening_time for d in range(7)}  # старый формат: одно время для всех дней
         if evening_enabled and not evening_schedule: raise HTTPException(422, "Выберите хотя бы один день для вечернего отчёта")
+        # Город для погоды: пустая строка — погоды в сводке нет. Непустой проверяем геокодером,
+        # чтобы сразу сказать, что город не найден, а не получать ошибку каждое утро.
+        weather_city = cfg["weather_city"]
+        if "weather_city" in b:
+            weather_city = " ".join(str(b["weather_city"] or "").split())
+            if len(weather_city) > 80: raise HTTPException(422, "Название города слишком длинное (до 80 символов)")
+            if weather_city and not await weather_service.geocode(weather_city):
+                raise HTTPException(422, "Город не найден. Проверьте название, например: Липецк")
         async with db.transaction() as c:
             await summary_service.save_notify_settings(c, enabled=enabled, schedule=schedule)
             await summary_service.save_evening_settings(c, enabled=evening_enabled, schedule=evening_schedule)
+            await summary_service.save_weather_city(c, weather_city)
         return {"ok": True}
 
     async def _send_now_api(kind: str):
